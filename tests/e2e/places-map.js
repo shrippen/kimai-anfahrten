@@ -46,9 +46,43 @@ async function wide(page, { check, texts }) {
   check(await target.getAttribute('data-kpu-active') !== null, 'hover on an area highlights its row');
   check(await inView(target), 'and scrolls it into view, not below the table head');
 
+  // from the top of the page the map moves away under the mouse while the list scrolls
+  await page.mouse.move(5, 5);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  const last = await page.locator('tbody tr').last().locator('td').first().innerText();
+  await (await pinOf(page, last)).hover();
+  await page.waitForTimeout(900);
+  check(await inView(row(page, last)) && await row(page, last).getAttribute('data-kpu-active') !== null, 'the row stays highlighted when the map moves away under the mouse');
+  await page.mouse.move(5, 5);
+  check(await page.locator('.kpu-split ' + ACTIVE).count() === 0, 'until the mouse leaves');
+
+  await page.evaluate(() => window.scrollTo(0, 400));
   await (await pinOf(page, first)).click();
   await page.waitForSelector('.modal.show input[name*="[radius]"]');
   check(true, 'click on an area opens the place, its radius is in there');
+}
+
+// Between phone and desktop: the map lies above the list and may not cover what the keyboard reaches.
+async function middle(page, { check }) {
+  await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' }); // no waiting for each step
+  await page.locator('tbody tr').nth(25).locator('td.actions a, td.actions button').first().focus();
+  const covered = [];
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('Shift+Tab');
+    await page.waitForTimeout(30);
+    const free = await page.evaluate(() => {
+      const box = document.activeElement.getBoundingClientRect();
+      return document.activeElement.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    });
+    if (!free) { covered.push(i); }
+  }
+  check(covered.length === 0, 'keyboard focus never hides behind the map' + (covered.length ? `, but for ${covered.length} of 20` : ''));
+
+  await page.addStyleTag({ content: '.kpu-split-list td { white-space: nowrap; padding-right: 20rem !important; }' });
+  await page.waitForTimeout(100);
+  const sizes = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, window: innerWidth }));
+  check(sizes.page <= sizes.window, `a wide table scrolls in its own box (page ${sizes.page} px in ${sizes.window} px)`);
 }
 
 async function narrow(page, { check }) {
@@ -82,7 +116,7 @@ module.exports = async (browser, tools) => {
   }
   tools.check(before.length === 0 && ids.every(Boolean), `${COUNT} places created`);
 
-  for (const [check, options] of [[wide, {}], [narrow, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
+  for (const [check, options] of [[wide, {}], [middle, { viewport: { width: 1000, height: 800 } }], [narrow, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
     const page = await tools.login(browser, 'hans', options);
     await page.goto(tools.BASE + '/de/mileage/places');
     await page.waitForSelector('.kpu-map-pin');

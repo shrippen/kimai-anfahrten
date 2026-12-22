@@ -554,6 +554,8 @@
     Verknüpfung: Zeilen mit data-kpu-map-id="<id>", dazu im Skript der Seite, nach Leaflet und dem Kit:
         map.fitBounds(KimaiPluginUi.MapList.bounds(items), {padding: [20, 20], maxZoom: 15});
         new KimaiPluginUi.MapList(map, items);   // items: [{id, lat, lng, radius, label, color, provisional}]
+    Lädt die Tabelle per Ereignis neu, ersetzt Kimai auch die Karte: dann beides bei 'kimai.reloadedContent' neu anlegen.
+    Die Liste ist ab xl höchstens 600 px breit: wenige Spalten. Eine breitere Tabelle rollt waagerecht, ihr Kopf klebt dann nicht.
     Beispiel: {% set list %}{{ parent() }}{% endset %}{{ kit.split(list, include('@…/_map.html.twig')) }}
 #}
 {% macro split(list, map) -%}
