@@ -12,7 +12,7 @@
             {% block modal_body %}
                 <p><strong>{{ vehicle.label }}</strong></p>
                 <p>{{ 'mileage.vehicle.delete_locked'|trans }}</p>
-                <p>{{ (vehicle.active ? 'mileage.vehicle.retire_help' : 'mileage.vehicle.retired')|trans }}</p>
+                {% if can_retire %}<p>{{ 'mileage.vehicle.retire_help'|trans }}</p>{% elseif not vehicle.active %}<p>{{ 'mileage.vehicle.retired'|trans }}</p>{% endif %}
                 {{ form_widget(form) }}
             {% endblock %}
             {% block modal_footer %}
@@ -28,7 +28,7 @@
             {% block box_body %}
                 <p><strong>{{ vehicle.label }}</strong></p>
                 <p>{{ 'mileage.vehicle.delete_locked'|trans }}</p>
-                <p>{{ (vehicle.active ? 'mileage.vehicle.retire_help' : 'mileage.vehicle.retired')|trans }}</p>
+                {% if can_retire %}<p>{{ 'mileage.vehicle.retire_help'|trans }}</p>{% elseif not vehicle.active %}<p>{{ 'mileage.vehicle.retired'|trans }}</p>{% endif %}
             {% endblock %}
             {% block box_footer %}
                 {% if can_retire %}<button type="submit" class="btn btn-primary modal-form-save" id="form_modal_save">{{ 'mileage.vehicle.retire'|trans }}</button>{% endif %}
