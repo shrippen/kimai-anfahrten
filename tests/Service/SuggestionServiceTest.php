@@ -37,18 +37,12 @@ use Symfony\Component\HttpClient\MockHttpClient;
 
 class SuggestionServiceTest extends TestCase
 {
-    /** @var list<TripSuggestion> what the suggestion repository knows */
-    private array $accepted = [];
-
     private function service(?TripService $tripService = null, ?TripRepository $tripRepository = null, ?EntityManagerInterface $entityManager = null, ?DawarichClient $dawarich = null, ?PlaceRepository $places = null): SuggestionService
     {
         $config = new MileageConfiguration(new SystemConfiguration());
         $distance = new DistanceCalculator();
         $http = new MockHttpClient();
         $client = $dawarich ?? new DawarichClient($http, $config, new TrackAnalyzer($distance, new TransportModeFilter()));
-
-        $suggestions = $this->createMock(TripSuggestionRepository::class);
-        $suggestions->method('findAcceptedAs')->willReturnCallback(fn (Trip $trip): array => array_values(array_filter($this->accepted, static fn (TripSuggestion $s) => $s->getTrip() === $trip)));
 
         return new SuggestionService(
             $client,
@@ -58,7 +52,7 @@ class SuggestionServiceTest extends TestCase
             new AddressFinder($client, new GeocoderClient($http, $config), $config),
             $config,
             $places ?? $this->createMock(PlaceRepository::class),
-            $suggestions,
+            $this->createMock(TripSuggestionRepository::class),
             $tripRepository ?? $this->createMock(TripRepository::class),
             $entityManager ?? $this->createMock(EntityManagerInterface::class),
             $tripService ?? $this->createMock(TripService::class),
@@ -187,42 +181,6 @@ class SuggestionServiceTest extends TestCase
         self::assertNull($trip->getEndCoordinates());
     }
 
-    /**
-     * @return iterable<string, array{list<array{string, bool}>, int}>
-     */
-    public static function familyWays(): iterable
-    {
-        // [start, way home?] in the order of accepting => number of trips
-        yield 'home and back, next week home' => [[['2026-03-06 16:00', true], ['2026-03-09 05:00', false], ['2026-03-13 16:00', true]], 2];
-        yield 'only the way back was detected in the second week' => [[['2026-03-06 16:00', true], ['2026-03-08 16:00', false], ['2026-03-15 16:00', false]], 2];
-        yield 'way back accepted first' => [[['2026-03-09 05:00', false], ['2026-03-06 16:00', true]], 1];
-        yield 'two weekends backwards' => [[['2026-03-15 16:00', false], ['2026-03-13 16:00', true], ['2026-03-08 16:00', false], ['2026-03-06 16:00', true]], 2];
-    }
-
-    /**
-     * @dataProvider familyWays
-     *
-     * @param list<array{string, bool}> $ways
-     */
-    public function testBothWaysAreOneFamilyTrip(array $ways, int $expected): void
-    {
-        $flat = (new Place())->setName('Zweitwohnung')->setLatitude(52.4)->setLongitude(13.06);
-        $family = (new Place())->setName('Zuhause')->setLatitude(53.54)->setLongitude(9.98);
-        $saved = [];
-        $service = $this->acceptingService($saved);
-
-        foreach ($ways as [$start, $isWayHome]) {
-            [$from, $to] = $isWayHome ? [$flat, $family] : [$family, $flat];
-            $suggestion = (new TripSuggestion(new \DateTimeImmutable($start), new \DateTimeImmutable($start . ' +3 hours')))
-                ->setUser(new User(1))->setDistanceKm(300)->setStartPlace($from)->setEndPlace($to)->setStartLabel($from->getName())->setEndLabel($to->getName());
-            $this->accepted[] = $suggestion;
-            $service->acceptTracked($suggestion, TripPurpose::FAMILY, VehicleType::OWN_CAR);
-        }
-
-        self::assertCount($expected, $saved);
-        self::assertSame(600.0, $saved[0]->getTotalDistanceKm());
-    }
-
     public function testSuggestionDateUsesUserTimezone(): void
     {
         $user = new User(1);
@@ -235,7 +193,7 @@ class SuggestionServiceTest extends TestCase
     }
 
     /**
-     * Service whose TripService hands out plain trips and whose repository has the saved trips only.
+     * Service whose TripService hands out plain trips and whose repository has no trips yet.
      *
      * @param list<Trip> $saved receives the saved trips
      */
@@ -244,11 +202,9 @@ class SuggestionServiceTest extends TestCase
         $tripService = $this->createMock(TripService::class);
         $tripService->method('createTrip')->willReturnCallback(static fn (User $user, \DateTimeImmutable $date) => (new Trip())->setUser($user)->setDate($date));
         $repository = $this->createMock(TripRepository::class);
+        $repository->method('findByUserBetween')->willReturn([]);
         $repository->method('save')->willReturnCallback(static function (Trip $trip) use (&$saved): void {
             $saved[] = $trip;
-        });
-        $repository->method('findByUserBetween')->willReturnCallback(static function () use (&$saved): array {
-            return $saved;
         });
 
         return $this->service($tripService, $repository);

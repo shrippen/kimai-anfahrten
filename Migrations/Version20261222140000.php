@@ -25,8 +25,8 @@ final class Version20261222140000 extends AbstractMigration
 
     public function down(Schema $schema): void
     {
-        // private: older versions deduct nothing for it; there and back as before
-        $this->addSql("UPDATE kimai2_ext_mileage_trip SET purpose = 'private', round_trip = 1 WHERE purpose = 'family'");
+        // private: older versions deduct nothing for it
+        $this->addSql("UPDATE kimai2_ext_mileage_trip SET purpose = 'private' WHERE purpose = 'family'");
         $this->addSql("UPDATE kimai2_ext_mileage_suggestion SET purpose = 'private' WHERE purpose = 'family'");
     }
 }

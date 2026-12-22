@@ -480,7 +480,7 @@ class TripController extends AbstractController
         $trip->setPointCount($result->pointCount);
 
         // A time window measures everything that was driven, so it is not a single direction.
-        if (!$trip->getPurpose()->isThereAndBack()) {
+        if ($trip->getPurpose() !== TripPurpose::COMMUTE) {
             $trip->setRoundTrip(false);
         }
 
