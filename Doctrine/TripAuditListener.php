@@ -16,7 +16,6 @@ use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\TripAudit;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\AuditSubject;
-use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -53,7 +52,6 @@ class TripAuditListener
         private readonly MonthLockService $lockService,
         private readonly TokenStorageInterface $tokenStorage,
         private readonly ClosedAmountService $closedAmounts,
-        private readonly TripRepository $tripRepository,
     ) {
     }
 
@@ -181,7 +179,7 @@ class TripAuditListener
             }
 
             // the database clears it from these trips
-            foreach ($this->tripRepository->findByVehicle($entity) as $trip) {
+            foreach ($this->closedAmounts->tripsWith($entity) as $trip) {
                 $audit = new TripAudit((int) $trip->getId(), $trip->getUser(), $this->currentUser(), TripAudit::UPDATE, ['assignedVehicle' => [self::normalize($entity), null]], false);
                 $em->persist($audit);
                 $uow->computeChangeSet($em->getClassMetadata(TripAudit::class), $audit);

@@ -72,7 +72,7 @@ class TripAuditListenerTest extends TestCase
         }
         $service = new MonthLockService($locks, $trips, $tokens, $authorization);
         $closed = new ClosedAmountService($service, $locks, $trips);
-        (new TripAuditListener($service, $tokens, $closed, $trips))->onFlush(new OnFlushEventArgs($entityManager));
+        (new TripAuditListener($service, $tokens, $closed))->onFlush(new OnFlushEventArgs($entityManager));
 
         return $written;
     }

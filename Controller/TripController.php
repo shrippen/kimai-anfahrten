@@ -142,7 +142,7 @@ class TripController extends AbstractController
             'target_user' => $user,
             'user_param' => $userParam,
             'km' => $km,
-            'summary' => $this->taxCalculator->summarize($trips, $year, $this->configuration->getTaxProfile($user), $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year), places: $this->placeRepository->findByUser($user), rentalTrips: $this->tripRepository->findSharingRental($trips)),
+            'summary' => $this->taxCalculator->summarize($trips, $year, $this->configuration->getTaxProfile($user), $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year), places: $this->placeRepository->findByUser($user), rentalTrips: $this->tripRepository->findSharingRental($trips), month: $month),
             'can_edit' => $canEdit,
             'can_delete' => $this->canDeleteTripsOf($user),
             'dawarich_configured' => $this->configuration->isDawarichConfigured($user),

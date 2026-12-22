@@ -116,6 +116,22 @@ class TaxTest extends TestCase
         self::assertSame([1320.0, []], [$this->calculator()->summarize($trips, 2025)['total'], $this->calculator()->summarize($trips, 2025)['corrections']]);
     }
 
+    public function testOneMonthIsNettedWithTheRateOfOneMonth(): void
+    {
+        // electric car: 40000 € × 0.25 × 0.03 % × 20 km = 60 € a month
+        $car = (new Vehicle())->setType(VehicleType::OWN_CAR)->setBusinessAsset(true)->setPrivateUse(PrivateUseMethod::ONE_PERCENT)->setListPrice(40000)->setListPriceFactor(0.25);
+        $year = [];
+        $months = 0.0;
+        for ($month = 1; $month <= 12; $month++) {
+            $trips = array_map(fn (int $day) => $this->commute(\sprintf('2025-%02d-%02d', $month, $day), 20)->setAssignedVehicle($car), range(1, 18));
+            array_push($year, ...$trips);
+            $months += $this->calculator()->summarize($trips, 2025, month: $month)['total'];
+        }
+
+        // 18 × 6 € - 60 € = 48 € a month
+        self::assertSame([576.0, 576.0], [$this->calculator()->summarize($year, 2025)['total'], $months]);
+    }
+
     public function testOnlyTheAllowanceOfTheOnePercentCarIsNetted(): void
     {
         $car = (new Vehicle())->setType(VehicleType::OWN_CAR)->setBusinessAsset(true)->setPrivateUse(PrivateUseMethod::ONE_PERCENT)->setListPrice(40000);

@@ -145,6 +145,14 @@ class ClosedAmountService
     }
 
     /**
+     * @return Trip[] trips that lose the vehicle when it is deleted
+     */
+    public function tripsWith(Vehicle $vehicle): array
+    {
+        return $this->tripRepository->findByVehicle($vehicle);
+    }
+
+    /**
      * @param array<string, mixed> $before
      * @param list<string> $changed
      */

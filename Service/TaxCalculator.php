@@ -37,19 +37,19 @@ class TaxCalculator
     }
 
     /**
-     * @param Trip[] $trips trips of one user in one year
+     * @param Trip[] $trips trips of one user in one year, or in $month of it
      * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirmOvernight see MealAllowanceCalculator
      * @param array<string, list<ProvidedMeal>> $providedMeals keyed by day ("YYYY-MM-DD")
      * @param Place[] $places all places of the user, for the home and the workplace
      * @param Trip[] $rentalTrips all trips of the rentals of $trips, see {@see RentalCostAllocator::allocateAll()}
      * @return array<string, mixed>
      */
-    public function summarize(array $trips, int $year, TaxProfile $profile = TaxProfile::SELF_EMPLOYED, ?\DateTimeZone $timezone = null, ?callable $confirmOvernight = null, array $providedMeals = [], array $places = [], array $rentalTrips = []): array
+    public function summarize(array $trips, int $year, TaxProfile $profile = TaxProfile::SELF_EMPLOYED, ?\DateTimeZone $timezone = null, ?callable $confirmOvernight = null, array $providedMeals = [], array $places = [], array $rentalTrips = [], ?int $month = null): array
     {
         $rates = $this->rateSchedule->forYear($year);
         $allocation = $this->rentalCostAllocator->allocateAll($trips, $rentalTrips);
 
-        $privateUse = $this->privateUse($trips, $rates, $profile);
+        $privateUse = $this->privateUse($trips, $rates, $profile, $month);
         $commute = $this->summarizeCommute($trips, $rates, $privateUse);
         $family = $this->familyCalculator->summarize($trips, $rates, $profile);
         $business = [];
@@ -325,7 +325,7 @@ class TaxCalculator
      * @param Trip[] $trips
      * @return list<array<string, mixed>>
      */
-    private function privateUse(array $trips, TaxRates $rates, TaxProfile $profile): array
+    private function privateUse(array $trips, TaxRates $rates, TaxProfile $profile, ?int $month): array
     {
         if ($profile !== TaxProfile::SELF_EMPLOYED) {
             return [];
@@ -353,7 +353,7 @@ class TaxCalculator
                 }
             }
             $total = array_sum($km);
-            $months = self::monthsInUse($vehicle, $rates->year);
+            $months = self::monthsInUse($vehicle, $rates->year, $month);
             $row = [
                 'vehicle' => $vehicle,
                 'method' => $vehicle->getPrivateUse(),
@@ -390,10 +390,10 @@ class TaxCalculator
         return $result;
     }
 
-    public static function monthsInUse(Vehicle $vehicle, int $year): int
+    public static function monthsInUse(Vehicle $vehicle, int $year, ?int $month = null): int
     {
-        $from = max(new \DateTimeImmutable(\sprintf('%d-01-01', $year)), $vehicle->getValidFrom() ?? new \DateTimeImmutable('1970-01-01'));
-        $to = min(new \DateTimeImmutable(\sprintf('%d-12-31', $year)), $vehicle->getValidTo() ?? new \DateTimeImmutable('9999-12-31'));
+        $from = max(new \DateTimeImmutable(\sprintf('%d-%02d-01', $year, $month ?? 1)), $vehicle->getValidFrom() ?? new \DateTimeImmutable('1970-01-01'));
+        $to = min(new \DateTimeImmutable(\sprintf('last day of %d-%02d', $year, $month ?? 12)), $vehicle->getValidTo() ?? new \DateTimeImmutable('9999-12-31'));
         if ($to < $from) {
             return 0;
         }
