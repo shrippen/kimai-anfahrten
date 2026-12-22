@@ -122,6 +122,39 @@ class TaxTest extends TestCase
             ->setDepartureAt(new \DateTimeImmutable("$day $from:00 UTC"))->setArrivalAt(new \DateTimeImmutable("$day $to:00 UTC"));
     }
 
+    /**
+     * Nights nobody could confirm do not count, but they are still days at the same place: without them the three months
+     * would start later and the year would be too high.
+     */
+    public function testASilentServerDoesNotMoveTheThreeMonths(): void
+    {
+        $home = (new Place())->setName('Daheim')->setType(PlaceType::HOME);
+        $trips = [];
+        for ($week = 0, $monday = new \DateTimeImmutable('2025-01-06'); $week < 27; ++$week, $monday = $monday->modify('+7 days')) {
+            // 14 weeks with a night there, then 13 weeks with three days of 12 hours each
+            foreach ($week < 14 ? [0, 1] : [0, 1, 2] as $offset) {
+                $day = $monday->modify("+$offset days")->format('Y-m-d');
+                if ($week >= 14 || $offset === 0) {
+                    $trips[] = $this->journey($day, 8, 10, 'Daheim', 'Hamburg')->setStartPlace($home);
+                }
+                if ($week >= 14 || $offset === 1) {
+                    $trips[] = $this->journey($day, 18, 20, 'Hamburg', 'Daheim')->setEndPlace($home);
+                }
+            }
+        }
+        $amount = fn (OvernightCheck $answer) => $this->calculator()->summarize($trips, 2025, timezone: new \DateTimeZone('UTC'), confirmOvernight: static fn () => $answer)['meals']['amount'];
+
+        // 13 weeks of two days with 14 € each until the three months are over
+        self::assertSame(364.0, $amount(OvernightCheck::CONFIRMED));
+        self::assertSame(0.0, $amount(OvernightCheck::UNAVAILABLE));
+
+        // the same with an unknown home
+        foreach ($trips as $trip) {
+            $trip->setStartPlace(null)->setEndPlace(null);
+        }
+        self::assertSame(0.0, $amount(OvernightCheck::CONFIRMED));
+    }
+
     public function testTheReportSaysWhatChangedInTheMeals(): void
     {
         $utc = new \DateTimeZone('UTC');

@@ -60,7 +60,7 @@
 
     {% if summary.corrections|length > 0 or summary.corrections_open %}
         <div class="card mb-3" id="mileage-corrections">
-            {{ _self.section('mileage.tax.corrections.title'|trans, 'mileage.tax.corrections.hint'|trans) }}
+            {{ _self.section('mileage.tax.corrections.title'|trans, summary.corrections|length > 0 ? 'mileage.tax.corrections.hint'|trans : '') }}
             <div class="table-responsive">
                 <table class="table card-table table-vcenter mb-0">
                     <tbody>

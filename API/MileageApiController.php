@@ -318,7 +318,6 @@ class MileageApiController extends AbstractController
             'businessTotal' => $summary['business_total'],
             'meals' => array_diff_key($summary['meals'], ['days' => true, 'review' => true]) + ['review_count' => \count($summary['meals']['review'])],
             'corrections' => (object) $summary['corrections'],
-            'correctionsOpen' => $summary['corrections_open'],
             'privateKm' => $summary['private']['km'],
             'totalKm' => $summary['total_km'],
             'total' => $summary['total'],
