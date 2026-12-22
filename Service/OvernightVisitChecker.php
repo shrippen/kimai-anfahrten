@@ -63,9 +63,8 @@ class OvernightVisitChecker
             $visits = $this->dawarichClient->fetchVisits($user, $arrival->modify('-1 hour'), $departure);
             $timezone = $user->getDateTimezone();
         } catch (\Exception $e) {
-            if ($e->getPrevious() instanceof TransportExceptionInterface) {
-                $this->unanswered[$user->getId()] = ($this->unanswered[$user->getId()] ?? 0) + 1;
-            }
+            $answered = !$e->getPrevious() instanceof TransportExceptionInterface;
+            $this->unanswered[$user->getId()] = $answered ? 0 : ($this->unanswered[$user->getId()] ?? 0) + 1;
 
             return null;
         }
