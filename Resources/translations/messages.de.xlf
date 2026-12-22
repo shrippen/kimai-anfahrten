@@ -2162,6 +2162,10 @@
         <source>mileage.place.label</source>
         <target>Ort</target>
       </trans-unit>
+      <trans-unit id="m543" resname="mileage.plausibility.family_home_missing">
+        <source>mileage.plausibility.family_home_missing</source>
+        <target>{1}Vor einer Rückfahrt von der Familie fehlt die Heimfahrt. Nur sie bringt die Entfernungspauschale.|[0,Inf[Vor %count% Rückfahrten von der Familie fehlt die Heimfahrt. Nur sie bringt die Entfernungspauschale.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

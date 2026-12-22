@@ -31,7 +31,7 @@ class TripCsvImporter
         'entfernungkm' => 'distanceKm', 'entfernung' => 'distanceKm', 'km' => 'distanceKm', 'strecke' => 'distanceKm', 'distance' => 'distanceKm', 'distancekm' => 'distanceKm', 'kilometer' => 'distanceKm', 'gefahrenekm' => 'distanceKm',
         'hinundrück' => 'roundTrip', 'hinundrueck' => 'roundTrip', 'roundtrip' => 'roundTrip',
         'kosten' => 'costs', 'costs' => 'costs', 'betrag' => 'costs',
-        'anlassbemerkung' => 'comment', 'bemerkung' => 'comment', 'kommentar' => 'comment', 'reisezweck' => 'comment', 'anlass' => 'comment', 'comment' => 'comment', 'notiz' => 'comment', 'zweck' => 'comment',
+        'anlassbemerkung' => 'comment', 'bemerkung' => 'comment', 'kommentar' => 'comment', 'reisezweck' => 'comment', 'anlass' => 'comment', 'comment' => 'comment', 'purposecomment' => 'comment', 'notiz' => 'comment', 'zweck' => 'comment',
         'kmstandbeginn' => 'odometerStart', 'kmstandstart' => 'odometerStart', 'odometerstart' => 'odometerStart', 'anfangskm' => 'odometerStart',
         'kmstandende' => 'odometerEnd', 'odometerend' => 'odometerEnd', 'endkm' => 'odometerEnd',
         'übernachtung' => 'overnight', 'auswärtsübernachtet' => 'overnight', 'overnight' => 'overnight',

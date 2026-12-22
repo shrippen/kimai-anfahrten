@@ -175,9 +175,9 @@ class TripMapper
 
         return TripPurpose::tryFrom($value) ?? match ($value) {
             'arbeitsweg', 'pendeln', 'wohnung-arbeit' => TripPurpose::COMMUTE,
-            'familienheimfahrt' => TripPurpose::FAMILY,
-            'rückfahrt von der familie' => TripPurpose::FAMILY_BACK,
-            'dienstreise', 'dienstlich', 'geschäftlich', 'geschaeftlich', 'betrieblich' => TripPurpose::BUSINESS,
+            'familienheimfahrt', 'trip home to the family' => TripPurpose::FAMILY,
+            'rückfahrt von der familie', 'way back from the family' => TripPurpose::FAMILY_BACK,
+            'dienstreise', 'dienstlich', 'geschäftlich', 'geschaeftlich', 'betrieblich', 'business trip' => TripPurpose::BUSINESS,
             'privat' => TripPurpose::PRIVATE,
             default => null,
         };
@@ -191,12 +191,12 @@ class TripMapper
         $value = mb_strtolower(trim((string) $value));
 
         return VehicleType::tryFrom($value) ?? match ($value) {
-            'pkw', 'auto', 'eigener pkw', 'car' => VehicleType::OWN_CAR,
-            'mietwagen', 'rental' => VehicleType::RENTAL_CAR,
-            'firmenwagen', 'dienstwagen' => VehicleType::COMPANY_CAR,
-            'motorrad', 'roller' => VehicleType::MOTORCYCLE,
+            'pkw', 'auto', 'eigener pkw', 'car', 'own car' => VehicleType::OWN_CAR,
+            'mietwagen', 'rental', 'rental car' => VehicleType::RENTAL_CAR,
+            'firmenwagen', 'dienstwagen', 'company car' => VehicleType::COMPANY_CAR,
+            'motorrad', 'roller', 'motorrad / roller', 'motorcycle / scooter' => VehicleType::MOTORCYCLE,
             'fahrrad', 'rad', 'bike' => VehicleType::BICYCLE,
-            'bahn', 'öpnv', 'oepnv', 'zug', 'bus', 'train' => VehicleType::PUBLIC_TRANSPORT,
+            'bahn', 'öpnv', 'oepnv', 'zug', 'bus', 'train', 'bahn / öpnv', 'public transport' => VehicleType::PUBLIC_TRANSPORT,
             'sonstiges' => VehicleType::OTHER,
             default => null,
         };

@@ -16,6 +16,36 @@ use PHPUnit\Framework\TestCase;
 
 class PlausibilityCheckerTest extends TestCase
 {
+    public function testAWayBackWithoutAWayHome(): void
+    {
+        $trip = static fn (string $date, TripPurpose $purpose) => (new Trip())->setDate(new \DateTimeImmutable($date))->setPurpose($purpose);
+        $home = TripPurpose::FAMILY;
+        $back = TripPurpose::FAMILY_BACK;
+        $dates = fn (array $trips) => array_column($this->checker()->evaluate(new User(1), 2026, $trips, [], []), 'dates', 'key')['mileage.plausibility.family_home_missing'] ?? null;
+
+        // three ways home, four ways back
+        self::assertSame(['2026-03-22'], $dates([
+            $trip('2026-03-29', $back), $trip('2026-03-06', $home), $trip('2026-03-08', $back), $trip('2026-03-13', $home),
+            $trip('2026-03-15', $back), $trip('2026-03-22', $back), $trip('2026-03-27', $home),
+        ]));
+        // back from Christmas: the way home is in the year before
+        self::assertNull($dates([$trip('2026-01-06', $back), $trip('2026-01-16', $home), $trip('2026-01-18', $back)]));
+        self::assertSame(['2026-01-18'], $dates([$trip('2026-01-06', $back), $trip('2026-01-18', $back)]));
+        self::assertSame(['2026-02-01'], $dates([$trip('2026-02-01', $back)]));
+        // entered as there and back in one, or home and back on one day
+        self::assertNull($dates([$trip('2026-03-06', $home), $trip('2026-03-13', $home), $trip('2026-03-20', $back), $trip('2026-03-20', $home)]));
+    }
+
+    private function checker(): PlausibilityChecker
+    {
+        return new PlausibilityChecker(
+            $this->createMock(EntityManagerInterface::class),
+            new MileageConfiguration(new SystemConfiguration()),
+            $this->createMock(MonthLockRepository::class),
+            $this->createMock(TripSuggestionRepository::class),
+        );
+    }
+
     public function testFindings(): void
     {
         $user = new User(1);
@@ -33,12 +63,7 @@ class PlausibilityCheckerTest extends TestCase
         $workdays = ['2026-03-02' => true, '2026-03-07' => true, '2026-03-09' => true];
         $absences = ['2026-03-09' => true];
 
-        $checker = new PlausibilityChecker(
-            $this->createMock(EntityManagerInterface::class),
-            new MileageConfiguration(new SystemConfiguration()),
-            $this->createMock(MonthLockRepository::class),
-            $this->createMock(TripSuggestionRepository::class),
-        );
+        $checker = $this->checker();
         $findings = array_column($checker->evaluate($user, 2026, $trips, $workdays, $absences), null, 'key');
 
         self::assertSame(1, $findings['mileage.plausibility.more_commutes_than_workdays']['count']);

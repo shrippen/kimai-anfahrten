@@ -138,6 +138,8 @@ async function closedVehicles(browser) {
   await (await rowAction(page, 'Open Car', 'Löschen')).click();
   await submit(page, '#remote_form_modal.show [type=submit]');
   check(!(await texts(page, 'tbody tr')).some((r) => r.startsWith('Open Car')), 'vehicle of open months can be deleted');
+  await page.goto(BASE + '/de/mileage/history');
+  check((await texts(page, 'tbody tr')).some((r) => /Open Car.*→\s*–/s.test(r)), 'its trip has an entry in the history');
   await page.close();
 }
 

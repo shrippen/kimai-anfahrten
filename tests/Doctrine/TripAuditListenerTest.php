@@ -14,6 +14,7 @@ use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\ProvidedMeals;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Entity\TripAudit;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
@@ -36,8 +37,10 @@ class TripAuditListenerTest extends TestCase
     /**
      * @param array{insert?: list<object>, update?: list<object>, delete?: list<object>} $scheduled
      * @param array<string, array{mixed, mixed}> $changes
+     * @param string $linkedTrip date of the trip that every vehicle and every saved rental and place has
+     * @return list<object> what was written beside it
      */
-    private function flush(array $scheduled, array $changes = [], bool $mayEditLocked = false): void
+    private function flush(array $scheduled, array $changes = [], bool $mayEditLocked = false, string $linkedTrip = '2026-07-01'): array
     {
         $locks = $this->createMock(MonthLockRepository::class);
         $locks->method('findLock')->willReturnCallback(
@@ -54,19 +57,24 @@ class TripAuditListenerTest extends TestCase
         $unitOfWork->method('getScheduledEntityDeletions')->willReturn($scheduled['delete'] ?? []);
         $unitOfWork->method('getEntityChangeSet')->willReturn($changes);
         $entityManager = $this->createMock(EntityManagerInterface::class);
+        $written = [];
+        $entityManager->method('persist')->willReturnCallback(static function (object $record) use (&$written): void {
+            $written[] = $record;
+        });
         $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
         $entityManager->method('getClassMetadata')->willReturnCallback(static fn (string $class) => new ClassMetadata($class));
 
         $locks->method('findByUser')->willReturn([new MonthLock(new User(1), 2026, 7, null)]);
 
-        // every vehicle and every saved rental and place has a trip of the closed month
         $trips = $this->createMock(TripRepository::class);
         foreach (['findByVehicle', 'findByRental', 'findByPlace'] as $method) {
-            $trips->method($method)->willReturn([$this->trip('2026-07-01')]);
+            $trips->method($method)->willReturn([$this->saved($this->trip($linkedTrip))]);
         }
         $service = new MonthLockService($locks, $trips, $tokens, $authorization);
         $closed = new ClosedAmountService($service, $locks, $trips);
-        (new TripAuditListener($service, $tokens, $closed))->onFlush(new OnFlushEventArgs($entityManager));
+        (new TripAuditListener($service, $tokens, $closed, $trips))->onFlush(new OnFlushEventArgs($entityManager));
+
+        return $written;
     }
 
     private function rental(string $start, string $end): Rental
@@ -138,6 +146,17 @@ class TripAuditListenerTest extends TestCase
         $this->expectException(AccessDeniedException::class);
 
         $this->flush(['delete' => [new Vehicle()]], [], self::MAY_EDIT_LOCKED);
+    }
+
+    public function testTripsOfOpenMonthsSayThatTheirVehicleIsGone(): void
+    {
+        $vehicle = $this->saved((new Vehicle())->setUser(new User(1))->setName('Kombi')->setLicensePlate('M-AB 1'));
+        $written = $this->flush(['delete' => [$vehicle]], linkedTrip: '2026-08-01');
+
+        self::assertCount(1, $written);
+        self::assertInstanceOf(TripAudit::class, $written[0]);
+        self::assertSame([5, TripAudit::UPDATE, false], [$written[0]->getTripId(), $written[0]->getAction(), $written[0]->isLockedMonth()]);
+        self::assertSame(['assignedVehicle' => [$vehicle->getLabel() . ' (#5)', null]], $written[0]->getChanges());
     }
 
     public function testMealsOfAClosedMonthAreRefused(): void

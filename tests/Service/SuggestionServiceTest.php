@@ -252,14 +252,16 @@ class SuggestionServiceTest extends TestCase
     public function testAFlightGetsNoVehicleOfTheUser(): void
     {
         // the only vehicle of the user is of the same type as a detected flight
-        $van = (new Vehicle())->setType(VehicleType::OTHER);
+        $van = (new Vehicle())->setType(VehicleType::OTHER)->setLicensePlate('M-AB 1');
         $tripService = $this->createMock(TripService::class);
         $tripService->method('createTrip')->willReturnCallback(static fn (User $user, \DateTimeImmutable $date) => (new Trip())->setUser($user)->setDate($date)->setAssignedVehicle($van));
         $service = $this->service($tripService);
         $user = new User(1);
 
         $flight = $service->accept($this->commuteSuggestion($user)->setVehicle(VehicleType::OTHER), TripPurpose::FAMILY, VehicleType::OTHER);
-        self::assertSame([null, VehicleType::OTHER], [$flight->getAssignedVehicle(), $flight->getVehicle()]);
+        self::assertSame([null, VehicleType::OTHER, null], [$flight->getAssignedVehicle(), $flight->getVehicle(), $flight->getLicensePlate()]);
+        // nor does another kind of vehicle
+        self::assertNull($service->accept($this->commuteSuggestion($user), TripPurpose::BUSINESS, VehicleType::PUBLIC_TRANSPORT)->getLicensePlate());
 
         // a drive has no detected type: the vehicle stays
         self::assertSame($van, $service->accept($this->commuteSuggestion($user), TripPurpose::FAMILY, VehicleType::OTHER)->getAssignedVehicle());

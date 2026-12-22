@@ -16,6 +16,7 @@ use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\TripAudit;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\AuditSubject;
+use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -36,7 +37,7 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  * Provided meals: they cut the meal allowance of their day, so in a closed month they need "edit_locked_mileage".
  *
  * Vehicles: one that a trip of a closed month has cannot be deleted, whatever the permission. The database
- * would clear it from the trip without an entry in the audit log.
+ * would clear it from the trip without an entry in the audit log. Trips of open months get that entry.
  */
 #[AsDoctrineListener(event: Events::onFlush, priority: 50)]
 #[AsDoctrineListener(event: Events::postFlush)]
@@ -52,6 +53,7 @@ class TripAuditListener
         private readonly MonthLockService $lockService,
         private readonly TokenStorageInterface $tokenStorage,
         private readonly ClosedAmountService $closedAmounts,
+        private readonly TripRepository $tripRepository,
     ) {
     }
 
@@ -65,7 +67,7 @@ class TripAuditListener
         $uow = $em->getUnitOfWork();
         $auditMeta = $em->getClassMetadata(TripAudit::class);
 
-        $this->guardVehicles($uow);
+        $this->guardVehicles($args);
         $this->guardAmounts($args);
         $this->guardProvidedMeals($uow);
 
@@ -166,11 +168,23 @@ class TripAuditListener
         return $this->lockService->isTripLocked($trip) || $this->closedAmounts->touchesClosed($trip, $this->before($uow, $trip));
     }
 
-    private function guardVehicles(UnitOfWork $uow): void
+    private function guardVehicles(OnFlushEventArgs $args): void
     {
+        $em = $args->getObjectManager();
+        $uow = $em->getUnitOfWork();
         foreach ($uow->getScheduledEntityDeletions() as $entity) {
-            if ($entity instanceof Vehicle && $this->lockService->isVehicleLocked($entity)) {
+            if (!$entity instanceof Vehicle) {
+                continue;
+            }
+            if ($this->lockService->isVehicleLocked($entity)) {
                 throw new AccessDeniedException('A closed month of the logbook has this vehicle.');
+            }
+
+            // the database clears it from these trips
+            foreach ($this->tripRepository->findByVehicle($entity) as $trip) {
+                $audit = new TripAudit((int) $trip->getId(), $trip->getUser(), $this->currentUser(), TripAudit::UPDATE, ['assignedVehicle' => [self::normalize($entity), null]], false);
+                $em->persist($audit);
+                $uow->computeChangeSet($em->getClassMetadata(TripAudit::class), $audit);
             }
         }
     }
@@ -328,7 +342,8 @@ class TripAuditListener
             $value === null, \is_scalar($value) => $value,
             $value instanceof \DateTimeInterface => $value->format(\DateTimeInterface::ATOM),
             $value instanceof \BackedEnum => $value->value,
-            // with the name: a place may be gone later
+            // with the name: it may be gone later
+            $value instanceof Vehicle => \sprintf('%s (#%d)', $value->getLabel(), $value->getId()),
             $value instanceof Place => \sprintf('%s (#%d)', $value->getName(), $value->getId()),
             \is_object($value) && method_exists($value, 'getId') => $value->getId(),
             default => get_debug_type($value),

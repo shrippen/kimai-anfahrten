@@ -141,10 +141,10 @@ class TripService
             return 0;
         }
 
-        // Trips of closed months stay as they are (changing them would be refused when saving).
+        // Without the permission trips of closed months stay as they are (saving them would be refused).
         $trips = array_values(array_filter(
             $this->tripRepository->findUnlinkedRentalTrips($user, $rental->getStartDate(), $rental->getEndDate()),
-            fn (Trip $trip) => !$this->lockService->isTripLocked($trip)
+            fn (Trip $trip) => $this->lockService->mayChange($trip)
         ));
         foreach ($trips as $trip) {
             $trip->setRental($rental);

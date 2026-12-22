@@ -2162,6 +2162,10 @@
         <source>mileage.place.label</source>
         <target>Place</target>
       </trans-unit>
+      <trans-unit id="m543" resname="mileage.plausibility.family_home_missing">
+        <source>mileage.plausibility.family_home_missing</source>
+        <target>{1}The trip home before one way back from the family is missing. Only the trip home has the allowance.|[0,Inf[The trip home before %count% ways back from the family is missing. Only the trip home has the allowance.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

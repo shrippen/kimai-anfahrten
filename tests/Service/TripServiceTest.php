@@ -30,6 +30,7 @@ class TripServiceTest extends TestCase
     private AttachmentRepository&MockObject $receipts;
     private AttachmentStorage&MockObject $files;
     private ClosedAmountService&MockObject $closed;
+    private MonthLockService&MockObject $locks;
     private TripService $service;
 
     protected function setUp(): void
@@ -39,13 +40,14 @@ class TripServiceTest extends TestCase
         $this->receipts = $this->createMock(AttachmentRepository::class);
         $this->files = $this->createMock(AttachmentStorage::class);
         $this->closed = $this->createMock(ClosedAmountService::class);
+        $this->locks = $this->createMock(MonthLockService::class);
         $this->service = new TripService(
             $this->createMock(VehicleRepository::class),
             $this->rentals,
             $this->trips,
             $this->createMock(LogbookService::class),
             new MileageConfiguration(new SystemConfiguration()),
-            $this->createMock(MonthLockService::class),
+            $this->locks,
             $this->closed,
             $this->receipts,
             $this->files,
@@ -85,10 +87,25 @@ class TripServiceTest extends TestCase
         $this->rentals->method('findCovering')->willReturn($rental);
         $this->trips->method('findUnlinkedRentalTrips')->willReturn([$trip]);
         $this->closed->method('mayJoin')->with($rental)->willReturn($mayJoin);
+        $this->locks->method('mayChange')->willReturn(true);
 
         $this->service->prepare($trip);
         self::assertSame($mayJoin ? $rental : null, $trip->getRental());
         self::assertSame($mayJoin ? 1 : 0, $this->service->linkRentalTrips($rental));
+    }
+
+    public function testTripsOfClosedMonthsAreLinkedWithThePermission(): void
+    {
+        $rental = (new Rental())->setUser(new User(1))->setStartDate(new \DateTimeImmutable('2026-07-30'))->setEndDate(new \DateTimeImmutable('2026-08-02'));
+        $closedTrip = (new Trip())->setUser(new User(1))->setDate(new \DateTimeImmutable('2026-07-31'))->setVehicle(VehicleType::RENTAL_CAR);
+        $this->trips->method('findUnlinkedRentalTrips')->willReturn([$closedTrip]);
+        $this->closed->method('mayJoin')->willReturn(true);
+        $this->locks->method('isTripLocked')->willReturn(true);
+        $this->locks->method('mayChange')->with($closedTrip)->willReturnOnConsecutiveCalls(false, true);
+
+        self::assertSame(0, $this->service->linkRentalTrips($rental));
+        self::assertSame(1, $this->service->linkRentalTrips($rental));
+        self::assertSame($rental, $closedTrip->getRental());
     }
 
     public function testDeletingATripRemovesItsReceiptFiles(): void

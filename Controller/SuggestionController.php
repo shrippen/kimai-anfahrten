@@ -87,10 +87,7 @@ class SuggestionController extends AbstractController
                 'class' => 'alwaysVisible multiCheckbox w-min',
                 'orderBy' => false,
                 'title' => false,
-                'html_after' => \sprintf(
-                    '<input type="checkbox" class="form-check-input m-0 align-middle kpu-select-all" data-kpu-form="mileage-suggestions-bulk" aria-label="%1$s" title="%1$s">',
-                    htmlspecialchars($this->translator->trans('kpu.bulk.select_all', [], 'kpu'))
-                ),
+                'html_after' => trim($this->renderView('@Mileage/suggestion/_select_all.html.twig')),
             ]);
         }
         $table->addColumn('date', ['class' => 'alwaysVisible w-min', 'orderBy' => false, 'title' => 'mileage.trip.date']);
