@@ -9,14 +9,17 @@ use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Enum\MonthStatus;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
+use KimaiPlugin\MileageBundle\Repository\TripRepository;
 
 class MonthLockService
 {
     /** @var array<string, bool> */
     private array $cache = [];
 
-    public function __construct(private readonly MonthLockRepository $repository)
-    {
+    public function __construct(
+        private readonly MonthLockRepository $repository,
+        private readonly TripRepository $tripRepository,
+    ) {
     }
 
     public function isLocked(User $user, \DateTimeInterface $date): bool
@@ -35,16 +38,34 @@ class MonthLockService
     }
 
     /**
-     * A rental belongs to every month of its period (its costs are spread over the trips of that time).
+     * A rental belongs to every month of its period and of its trips (its costs are spread over them).
      */
     public function isRentalLocked(Rental $rental): bool
     {
         $user = $rental->getUser();
         $start = $rental->getStartDate();
-        if ($user === null || $start === null) {
+        if ($user !== null && $start !== null && $this->isPeriodLocked($user, $start, $rental->getEndDate() ?? $start)) {
+            return true;
+        }
+        if ($rental->getId() === null) {
             return false;
         }
-        $end = $rental->getEndDate() ?? $start;
+
+        // a trip can be linked by hand to a rental outside its period
+        foreach ($this->tripRepository->findByRental($rental) as $trip) {
+            if ($this->isTripLocked($trip)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Is any month from $start to $end closed?
+     */
+    public function isPeriodLocked(User $user, \DateTimeImmutable $start, \DateTimeImmutable $end): bool
+    {
         for ($month = $start->modify('first day of this month'); $month <= $end; $month = $month->modify('+1 month')) {
             if ($this->isLocked($user, $month)) {
                 return true;

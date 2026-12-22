@@ -59,7 +59,8 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 - Fahrtenbuch pro Fahrzeug und Jahr mit Prüfung auf km-Stand-Lücken und fehlende Angaben, CSV und Druck/PDF
 - **Monatsabschluss** (danach nur mit Sonderrecht änderbar) und **Änderungsprotokoll** für jede Fahrt
 - Belege (PDF, Fotos) zu Fahrten und Mietvorgängen — in abgeschlossenen Monaten können Belege nachgereicht, aber
-  nur mit `edit_locked_mileage` gelöscht werden
+  nur mit `edit_locked_mileage` gelöscht werden; dasselbe Recht braucht, wer einen Mietvorgang ändert oder löscht,
+  der einen abgeschlossenen Monat berührt
 
 ![Fahrtenbuch](docs/fahrtenbuch.png)
 

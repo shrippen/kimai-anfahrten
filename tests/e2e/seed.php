@@ -16,6 +16,9 @@ use App\Entity\Team;
 use App\Entity\Timesheet;
 use App\Entity\User;
 use App\Entity\UserPreference;
+use KimaiPlugin\MileageBundle\Entity\MonthLock;
+use KimaiPlugin\MileageBundle\Entity\Rental;
+use KimaiPlugin\MileageBundle\Entity\Trip;
 
 $kimai = $argv[1] ?? '';
 require $kimai . '/vendor/autoload.php';
@@ -102,6 +105,20 @@ foreach ([['08:00', '12:00'], ['12:45', '16:00']] as [$begin, $end]) {
     $timesheet->setDuration($timesheet->getEnd()->getTimestamp() - $timesheet->getBegin()->getTimestamp());
     $em->persist($timesheet);
 }
+$em->flush();
+
+// hans' July is closed. Rentals: one in July, one in June that a trip of July is linked to, one in open May.
+$hans = $users->findOneBy(['username' => 'hans']);
+foreach (['Closed Rent' => ['07-10', '07-20'], 'Linked Rent' => ['06-28', '06-30'], 'Open Rent' => ['05-04', '05-06']] as $provider => [$start, $end]) {
+    $rental = (new Rental())->setUser($hans)->setProvider($provider)->setRentalCosts(100)
+        ->setStartDate(new DateTimeImmutable('2026-' . $start))->setEndDate(new DateTimeImmutable('2026-' . $end));
+    $em->persist($rental);
+    if ($provider === 'Linked Rent') {
+        $em->persist((new Trip())->setUser($hans)->setDate(new DateTimeImmutable('2026-07-01'))->setDistanceKm(30)->setDestination('Rostock')->setRental($rental));
+    }
+}
+$em->flush();
+$em->persist(new MonthLock($hans, 2026, 7, $hans));
 $em->flush();
 
 echo "seeded\n";

@@ -5,6 +5,16 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 
 ## [Unreleased]
 
+### English
+
+#### Fixed
+- A rental that touches a closed month can no longer be changed or deleted without the permission `edit_locked_mileage`. Before, deleting it removed its receipts and unlinked the trips of the closed month, and its costs could be changed. Receipts can still be handed in.
+
+### Deutsch
+
+#### Behoben
+- Ein Mietvorgang, der einen abgeschlossenen Monat berührt, lässt sich ohne das Recht `edit_locked_mileage` nicht mehr ändern oder löschen. Bisher entfernte das Löschen die Belege und löste die Fahrten des abgeschlossenen Monats, und die Kosten ließen sich ändern. Belege können weiter nachgereicht werden.
+
 ## [0.11.0] — 2026-10-29
 
 ### English

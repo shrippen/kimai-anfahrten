@@ -1,5 +1,6 @@
 {% extends 'base.html.twig' %}
 {% import '@Mileage/_kit/macros.html.twig' as kit %}
+{% from '@theme/components/alert.html.twig' import alert %}
 {% import '@Mileage/_macros.html.twig' as mileage %}
 {% import 'macros/datatables.html.twig' as tables %}
 
@@ -17,6 +18,9 @@
 {% endblock %}
 
 {% block main %}
+    {% if read_only %}
+        {{ alert({type: 'warning', description: 'mileage.rental.locked_readonly'|trans, icon: 'locked', dismissible: false, important: false}) }}
+    {% endif %}
     {% set business = 0 %}
     {% for t in trips %}
         {% if t.purpose.value == 'business' %}{% set business = business + (allocation[t|mileage_object_id] ?? 0) %}{% endif %}

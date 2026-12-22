@@ -1850,6 +1850,10 @@
         <source>mileage.auto_detect.error.unexpected</source>
         <target>Unexpected error, details in the Kimai log.</target>
       </trans-unit>
+      <trans-unit id="m465" resname="mileage.rental.locked_readonly">
+        <source>mileage.rental.locked_readonly</source>
+        <target>The rental touches a closed month. It can no longer be changed or deleted, but receipts can still be handed in.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

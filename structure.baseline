@@ -18,4 +18,4 @@ Service/MealAllowanceCalculator.php	MealAllowanceCalculator::calculate	ccn=34 le
 Service/PlaceInput.php	PlaceInput::apply	ccn=20
 Service/PlausibilityChecker.php	PlausibilityChecker::evaluate	ccn=34 length=92
 Service/TripMapper.php	TripMapper::apply	ccn=37
-tests/e2e/e2e.js	(anonymous)	ccn=25 length=245
+tests/e2e/e2e.js	(anonymous)	ccn=22 length=228

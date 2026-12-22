@@ -1850,6 +1850,10 @@
         <source>mileage.auto_detect.error.unexpected</source>
         <target>Unerwarteter Fehler, Details im Kimai-Log.</target>
       </trans-unit>
+      <trans-unit id="m465" resname="mileage.rental.locked_readonly">
+        <source>mileage.rental.locked_readonly</source>
+        <target>Der Mietvorgang berührt einen abgeschlossenen Monat. Er kann nicht mehr geändert oder gelöscht werden, Belege können aber nachgereicht werden.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

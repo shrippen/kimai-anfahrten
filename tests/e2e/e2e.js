@@ -34,6 +34,52 @@ const confirmModal = (page) => Promise.all([page.waitForNavigation(), page.click
 const texts = async (page, selector) => (await page.locator(selector).allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
 const api = (user, url, options = {}) => fetch(BASE + url, { ...options, headers: { Authorization: `Bearer e2e-token-${user}-0123456789`, 'Content-Type': 'application/json', ...(options.headers || {}) } });
 
+async function authorization(browser, ids, created) {
+  section('Authorization');
+  const expectations = [
+    ['tina', '/de/mileage/?user=' + created.user, 200],
+    ['tina', '/de/mileage/?user=1', 403],
+    ['tina', '/de/mileage/trip/create?user=' + created.user, 403],
+    ['hans', '/de/mileage/2026/8', 200],
+    ['hans', '/de/mileage/?user=1', 403],
+    ['hans', '/de/mileage/?user=999', 403],
+    ['hans', `/de/mileage/logbook/${ids.vehicle}/2026`, 403],
+    ['hans', `/de/mileage/rentals/${ids.rental}`, 403],
+    ['hans', `/de/mileage/attachments/${ids.attachment}`, 403],
+    ['hans', `/de/mileage/trip/${ids.trip}/edit`, 403],
+    ['hans', '/de/mileage/team', 403],
+  ];
+  let page = null;
+  let current = null;
+  for (const [user, url, expected] of expectations) {
+    if (current !== user) { if (page) await page.close(); page = await login(browser, user); current = user; }
+    const res = await page.goto(BASE + url);
+    check(res.status() === expected, `${user} ${url} → ${res.status()} (expected ${expected})`);
+  }
+
+  return page;
+}
+
+// hans' July is closed in the seed: what a rental tells about it stays as it is
+async function closedRentals(browser) {
+  section('Rentals of closed months');
+  const page = await login(browser, 'hans');
+  await page.goto(BASE + '/de/mileage/rentals/2026');
+  const rentals = await page.locator('tbody a[href*="/mileage/rentals/"]:not([href*="/edit"]):not([href*="/delete"])').evaluateAll((links) => links.map((a) => [a.textContent.trim(), a.getAttribute('href')]));
+  const urls = Object.fromEntries(rentals.filter(([name]) => name.endsWith(' Rent')));
+
+  for (const [name, expected] of [['Closed Rent', 403], ['Linked Rent', 403], ['Open Rent', 200]]) {
+    for (const action of ['edit', 'delete']) {
+      const res = await page.goto(BASE + `${urls[name]}/${action}`);
+      check(res.status() === expected, `${name}: ${action} → ${res.status()} (expected ${expected})`);
+    }
+    await page.goto(BASE + urls[name]);
+    const buttons = await page.locator(`a[href$="${urls[name]}/edit"], a[href$="${urls[name]}/delete"]`).count();
+    check((buttons > 0) === (expected === 200), `${name}: edit and delete offered only in open months (${buttons})`);
+  }
+  await page.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
   const ids = {};
@@ -228,26 +274,7 @@ const api = (user, url, options = {}) => fetch(BASE + url, { ...options, headers
   await page.screenshot({ path: SHOTS + '/team.png', fullPage: true });
   await page.close();
 
-  section('Authorization');
-  const expectations = [
-    ['tina', '/de/mileage/?user=' + created.user, 200],
-    ['tina', '/de/mileage/?user=1', 403],
-    ['tina', '/de/mileage/trip/create?user=' + created.user, 403],
-    ['hans', '/de/mileage/2026/8', 200],
-    ['hans', '/de/mileage/?user=1', 403],
-    ['hans', '/de/mileage/?user=999', 403],
-    ['hans', `/de/mileage/logbook/${ids.vehicle}/2026`, 403],
-    ['hans', `/de/mileage/rentals/${ids.rental}`, 403],
-    ['hans', `/de/mileage/attachments/${ids.attachment}`, 403],
-    ['hans', `/de/mileage/trip/${ids.trip}/edit`, 403],
-    ['hans', '/de/mileage/team', 403],
-  ];
-  let current = null;
-  for (const [user, url, expected] of expectations) {
-    if (current !== user) { if (page) await page.close(); page = await login(browser, user); current = user; }
-    const res = await page.goto(BASE + url);
-    check(res.status() === expected, `${user} ${url} → ${res.status()} (expected ${expected})`);
-  }
+  page = await authorization(browser, ids, created);
   // approved month is locked for hans: no edit, only the read-only trip page for receipts
   await page.goto(BASE + '/de/mileage/2026/8');
   const tripPages = page.locator('a[href*="/mileage/trip/"][href$="/edit"]');
@@ -255,6 +282,8 @@ const api = (user, url, options = {}) => fetch(BASE + url, { ...options, headers
   check(await tripPages.filter({ hasText: 'Belege' }).count() > 0, 'receipts can still be handed in');
 
   await page.close();
+
+  await closedRentals(browser);
 
   section('Automatic detection');
   page = await login(browser, 'admin');

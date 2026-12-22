@@ -7,7 +7,9 @@ use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Events;
+use Doctrine\ORM\UnitOfWork;
 use KimaiPlugin\MileageBundle\Entity\Attachment;
+use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\TripAudit;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
@@ -22,6 +24,9 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  *
  * Receipts: adding one to a closed month is allowed (handing in later), changing or deleting needs
  * "edit_locked_mileage". Receipts of trips are listed in the trip's audit log.
+ *
+ * Rentals: their costs are shared by the trips, so changing or deleting one that touches a closed month
+ * needs "edit_locked_mileage", too. A new one changes no trip of a closed month and is allowed.
  */
 #[AsDoctrineListener(event: Events::onFlush, priority: 50)]
 #[AsDoctrineListener(event: Events::postFlush)]
@@ -49,6 +54,8 @@ class TripAuditListener
         $em = $args->getObjectManager();
         $uow = $em->getUnitOfWork();
         $auditMeta = $em->getClassMetadata(TripAudit::class);
+
+        $this->guardRentals($uow);
 
         foreach ($uow->getScheduledEntityInsertions() as $entity) {
             if ($entity instanceof Trip) {
@@ -140,6 +147,29 @@ class TripAuditListener
         } finally {
             $this->flushing = false;
         }
+    }
+
+    private function guardRentals(UnitOfWork $uow): void
+    {
+        foreach ([...$uow->getScheduledEntityUpdates(), ...$uow->getScheduledEntityDeletions()] as $entity) {
+            if ($entity instanceof Rental && ($this->lockService->isRentalLocked($entity) || $this->wasRentalLocked($uow, $entity))) {
+                $this->assertMayEditLocked();
+            }
+        }
+    }
+
+    /**
+     * Moving a rental out of a closed month is a change of that month, too.
+     */
+    private function wasRentalLocked(UnitOfWork $uow, Rental $rental): bool
+    {
+        $changes = $uow->getEntityChangeSet($rental);
+        $user = $rental->getUser();
+        $start = $changes['startDate'][0] ?? $rental->getStartDate();
+        $end = $changes['endDate'][0] ?? $rental->getEndDate();
+
+        return $user !== null && $start instanceof \DateTimeImmutable && $end instanceof \DateTimeImmutable
+            && $this->lockService->isPeriodLocked($user, $start, $end);
     }
 
     private function auditReceipt(OnFlushEventArgs $args, Attachment $attachment, string $action): void
