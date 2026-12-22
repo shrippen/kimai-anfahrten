@@ -8,7 +8,6 @@ use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
-use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
@@ -22,11 +21,10 @@ class ClosedAmountServiceTest extends TestCase
     /**
      * July 2026 is closed.
      *
-     * @param list<Place> $places of the user
      * @param list<Trip> $byHand trips with the name asked for as destination
      * @param list<string>|null $names the names it must be asked for
      */
-    private function service(array $places = [], array $byHand = [], ?array $names = null): ClosedAmountService
+    private function service(array $byHand = [], ?array $names = null): ClosedAmountService
     {
         $locks = $this->createMock(MonthLockRepository::class);
         $locks->method('findByUser')->willReturn([new MonthLock(new User(1), 2026, 7, null)]);
@@ -36,10 +34,8 @@ class ClosedAmountServiceTest extends TestCase
         $names === null
             ? $trips->method('findByDestination')->willReturn($byHand)
             : $trips->expects(self::once())->method('findByDestination')->with(self::anything(), $names)->willReturn($byHand);
-        $repository = $this->createMock(PlaceRepository::class);
-        $repository->method('findByUser')->willReturn($places);
 
-        return new ClosedAmountService($lockService, $locks, $trips, $repository);
+        return new ClosedAmountService($lockService, $locks, $trips);
     }
 
     private function home(int $radius = 150): Place
@@ -87,19 +83,12 @@ class ClosedAmountServiceTest extends TestCase
         self::assertSame(['latitude'], $this->service()->changedFields($home->setLatitude(52.52001), $before));
     }
 
-    public function testATwinCanGo(): void
+    /**
+     * Also one of two equal ones: nights and trips entered by hand know a home by position, radius, name and address.
+     */
+    public function testAHomeStaysWhileAMonthIsClosed(): void
     {
-        $home = $this->home();
-
-        self::assertTrue($this->service([$home])->deleteTouchesClosed($home));
-        self::assertFalse($this->service([$home, $this->home(200)])->deleteTouchesClosed($home));
-        // trips entered by hand to "Zuhause, Weg 1" would no longer end at home
-        $other = $this->home()->setAddress('Weg 1');
-        $trip = (new Trip())->setDate(new \DateTimeImmutable('2026-07-07'))->setDestination('Zuhause, Weg 1');
-        self::assertTrue($this->service([$home, $other], [$trip], ['Zuhause, Weg 1'])->deleteTouchesClosed($other));
-        self::assertFalse($this->service([$home, $other])->deleteTouchesClosed($other));
-        self::assertFalse($this->service([$home, $other], [$trip])->deleteTouchesClosed($home));
-        // it would leave a smaller home behind
-        self::assertTrue($this->service([$home, $this->home(100)])->deleteTouchesClosed($home));
+        self::assertTrue($this->service()->deleteTouchesClosed($this->home()));
+        self::assertFalse($this->service()->deleteTouchesClosed($this->home()->setType(PlaceType::CUSTOMER)));
     }
 }

@@ -17,7 +17,6 @@ use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
-use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
@@ -66,7 +65,7 @@ class TripAuditListenerTest extends TestCase
             $trips->method($method)->willReturn([$this->trip('2026-07-01')]);
         }
         $service = new MonthLockService($locks, $trips, $tokens, $authorization);
-        $closed = new ClosedAmountService($service, $locks, $trips, $this->createMock(PlaceRepository::class));
+        $closed = new ClosedAmountService($service, $locks, $trips);
         (new TripAuditListener($service, $tokens, $closed))->onFlush(new OnFlushEventArgs($entityManager));
     }
 

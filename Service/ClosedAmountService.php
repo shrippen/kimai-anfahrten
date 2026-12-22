@@ -9,7 +9,6 @@ use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
-use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 
 /**
@@ -23,8 +22,6 @@ use KimaiPlugin\MileageBundle\Repository\TripRepository;
  */
 class ClosedAmountService
 {
-    /** About a metre, like the positions Dawarich sends for the same place. */
-    private const SAME_POSITION = 0.00001;
     /** The form rounds a position to 6 decimals. */
     private const ROUNDED_POSITION = 0.000001;
 
@@ -32,7 +29,6 @@ class ClosedAmountService
         private readonly MonthLockService $lockService,
         private readonly MonthLockRepository $lockRepository,
         private readonly TripRepository $tripRepository,
-        private readonly PlaceRepository $placeRepository,
     ) {
     }
 
@@ -142,7 +138,7 @@ class ClosedAmountService
     public function deleteTouchesClosed(Place|Rental|Trip $record): bool
     {
         return match (true) {
-            $record instanceof Place => $this->hasClosedTripAt($record) || ($record->getType()->isBase() && $this->baseIsNeeded($record)),
+            $record instanceof Place => $this->hasClosedTripAt($record) || ($record->getType()->isBase() && $this->closedMonths($record->getUser()) !== []),
             $record instanceof Rental => $this->lockService->isRentalLocked($record),
             $record instanceof Trip => $this->lockService->isTripLocked($record) || ($record->getRental() !== null && $this->hasClosedTrip($record->getRental())),
         };
@@ -283,36 +279,6 @@ class ClosedAmountService
     private static function names(Place $place): array
     {
         return [$place->getName(), $place->getLabel()];
-    }
-
-    /**
-     * A home or workplace can go when another place says the same, e.g. one that was imported twice, also to the trips
-     * that know it by its name.
-     */
-    private function baseIsNeeded(Place $place): bool
-    {
-        if ($this->closedMonths($place->getUser()) === []) {
-            return false;
-        }
-        $twins = $this->twins($place);
-
-        return $twins === [] || $this->hasClosedTripTo($place->getUser(), array_diff(self::names($place), ...array_map(self::names(...), $twins)));
-    }
-
-    /**
-     * @return list<Place>
-     */
-    private function twins(Place $place): array
-    {
-        $user = $place->getUser();
-
-        return array_values(array_filter(
-            $user === null ? [] : $this->placeRepository->findByUser($user),
-            static fn (Place $other) => $other !== $place && $other->getType() === $place->getType() && $other->getName() === $place->getName()
-                && abs($other->getLatitude() - $place->getLatitude()) < self::SAME_POSITION
-                && abs($other->getLongitude() - $place->getLongitude()) < self::SAME_POSITION
-                && $other->getRadius() >= $place->getRadius()
-        ));
     }
 
     /**

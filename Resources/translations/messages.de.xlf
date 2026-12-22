@@ -2088,7 +2088,7 @@
       </trans-unit>
       <trans-unit id="m524" resname="mileage.place.kept">
         <source>mileage.place.kept</source>
-        <target>{0}Kein Ort bleibt doppelt.|{1}Ein Ort bleibt doppelt: In einem Jahr mit Fahrten dorthin ist ein Monat abgeschlossen, eine Fahrt eines abgeschlossenen Monats braucht Name oder Adresse, oder Typ oder Kunde sind verschieden.|]1,Inf[%count% Orte bleiben doppelt: In einem Jahr mit Fahrten dorthin ist ein Monat abgeschlossen, eine Fahrt eines abgeschlossenen Monats braucht Name oder Adresse, oder Typ oder Kunde sind verschieden.</target>
+        <target>{0}Kein Ort bleibt doppelt.|{1}Ein Ort bleibt doppelt: In einem Jahr mit Fahrten dorthin ist ein Monat abgeschlossen, ein Zuhause, eine Arbeitsstätte oder ein Sammelpunkt gilt auch für abgeschlossene Monate, oder Typ oder Kunde sind verschieden.|]1,Inf[%count% Orte bleiben doppelt: In einem Jahr mit Fahrten dorthin ist ein Monat abgeschlossen, ein Zuhause, eine Arbeitsstätte oder ein Sammelpunkt gilt auch für abgeschlossene Monate, oder Typ oder Kunde sind verschieden.</target>
       </trans-unit>
       <trans-unit id="m525" resname="mileage.trip.start_place">
         <source>mileage.trip.start_place</source>
