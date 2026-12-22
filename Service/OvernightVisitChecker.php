@@ -6,6 +6,7 @@ use App\Entity\User;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 /**
  * Checks an overnight stay the meal allowance inferred from the places against the visits Dawarich detected:
@@ -58,8 +59,11 @@ class OvernightVisitChecker
         try {
             $visits = $this->dawarichClient->fetchVisits($user, $arrival->modify('-1 hour'), $departure);
             $timezone = $user->getDateTimezone();
-        } catch (\Exception) {
-            $this->unreachable[$user->getId()] = true;
+        } catch (\Exception $e) {
+            // a single HTTP error may pass, but every request to a dead server waits for its timeout
+            if ($e->getPrevious() instanceof TransportExceptionInterface) {
+                $this->unreachable[$user->getId()] = true;
+            }
 
             return null;
         }

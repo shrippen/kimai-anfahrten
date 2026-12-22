@@ -16,6 +16,7 @@ use KimaiPlugin\MileageBundle\Service\OvernightVisitChecker;
 use KimaiPlugin\MileageBundle\Service\TrackAnalyzer;
 use KimaiPlugin\MileageBundle\Service\TransportModeFilter;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -53,13 +54,27 @@ class OvernightVisitCheckerTest extends TestCase
         $user = new User(1);
         $dawarich = $this->createMock(DawarichClient::class);
         // each request may wait 20 s, once per night of two years
-        $dawarich->expects(self::once())->method('fetchVisits')->willThrowException(new DawarichException('mileage.dawarich.error.connection'));
+        $dawarich->expects(self::once())->method('fetchVisits')->willThrowException(new DawarichException('mileage.dawarich.error.connection', [], new TransportException('timeout')));
         $checker = new OvernightVisitChecker($dawarich, new MileageConfiguration(new SystemConfiguration()), $this->createMock(PlaceRepository::class), new DistanceCalculator());
 
         foreach (['2026-03-02', '2026-04-02', '2026-05-02'] as $day) {
             $leg = (new Trip())->setEndCoordinates(53.54, 9.98);
             self::assertNull($checker->check($user, $leg, new \DateTimeImmutable($day), new \DateTimeImmutable($day . ' +1 day'), []));
         }
+    }
+
+    public function testOneFailedAnswerDoesNotEndTheCheck(): void
+    {
+        $night = ['start' => strtotime('2026-04-02 18:00'), 'end' => strtotime('2026-04-03 08:00'), 'latitude' => 52.52, 'longitude' => 13.405];
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchVisits')->willReturnOnConsecutiveCalls(self::throwException(new DawarichException('mileage.dawarich.error.http', ['%status%' => 500])), [$night]);
+        $checker = new OvernightVisitChecker($dawarich, new MileageConfiguration(new SystemConfiguration()), $this->createMock(PlaceRepository::class), new DistanceCalculator());
+        $home = (new Place())->setType(PlaceType::HOME)->setLatitude(52.52)->setLongitude(13.405);
+        $leg = (new Trip())->setEndCoordinates(53.54, 9.98);
+
+        self::assertNull($checker->check(new User(1), $leg, new \DateTimeImmutable('2026-03-02 12:00'), new \DateTimeImmutable('2026-03-03 14:00'), [$home]));
+        // the next night was at home
+        self::assertFalse($checker->check(new User(1), $leg, new \DateTimeImmutable('2026-04-02 12:00'), new \DateTimeImmutable('2026-04-03 14:00'), [$home]));
     }
 
     public function testVisitOverMidnight(): void
