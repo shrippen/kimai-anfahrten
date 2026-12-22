@@ -38,6 +38,7 @@ class MileageConfiguration
         'mileage.rate_business_car' => 0.30,
         'mileage.rate_business_motorcycle' => 0.20,
         'mileage.commute_cap' => 4500.0,
+        'mileage.update_check' => true,
         'mileage.meal_partial' => 14.0,
         'mileage.meal_full' => 28.0,
         // a journey continues when the next leg starts at most this many days later
@@ -193,6 +194,14 @@ class MileageConfiguration
      * Whether users may point the server at their own Dawarich instance. Off by default: the URL is
      * requested by the Kimai server, so a free URL lets every user probe the internal network (SSRF).
      */
+    /**
+     * Whether the browser of an admin may ask shrippen.github.io for a newer version of the plugin.
+     */
+    public function isUpdateCheckEnabled(): bool
+    {
+        return self::flag($this->setting('mileage.update_check'));
+    }
+
     public function isUserDawarichUrlAllowed(): bool
     {
         return (bool) $this->setting('mileage.dawarich_user_url');

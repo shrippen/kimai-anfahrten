@@ -151,7 +151,11 @@ Danach unter **System → Rollen** (Abschnitt *Fahrten*) die Rechte prüfen.
 
 **System → Einstellungen** (Abschnitte *Fahrten & Fahrtkosten* und *Fahrten automatisch erkennen*): abweichende
 Sätze, Standard-Dawarich-URL, Adresssuche (Dawarich, eigener Server, aus), Geocoding-Server, Kartenkacheln (leer = keine Karten), Genehmigung durch Teamleitung,
-automatische Erkennung an/aus, Empfindlichkeit der Fahrterkennung.
+automatische Erkennung an/aus, Empfindlichkeit der Fahrterkennung, Suche nach Updates.
+
+**Nach Updates suchen** (Standard: an): Gibt es eine neuere Version, sehen Nutzer mit dem Recht `plugins` bei *Alle
+Fahrten* einen Hinweis mit Link. Ihr Browser ruft dafür höchstens einmal am Tag `https://shrippen.github.io/versions.json`
+ab, ohne Parameter und Cookies; der Kimai-Server fragt nichts ab. Geladen oder installiert wird nichts.
 
 Eigene Dawarich-URLs pro Benutzer sind standardmäßig **aus** (*Eigene Dawarich-URL pro Benutzer erlauben*): Die URL
 ruft der Kimai-Server auf, ein Benutzer könnte damit sonst interne Dienste im Netz des Servers ansprechen.

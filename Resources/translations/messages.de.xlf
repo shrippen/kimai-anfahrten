@@ -2058,6 +2058,14 @@
         <source>mileage.tax.compare.as_table</source>
         <target>Monate als Tabelle</target>
       </trans-unit>
+      <trans-unit id="m517" resname="mileage.update_check">
+        <source>mileage.update_check</source>
+        <target>Nach Updates suchen</target>
+      </trans-unit>
+      <trans-unit id="m518" resname="mileage.update_check_help">
+        <source>mileage.update_check_help</source>
+        <target>Zeigt Admins bei „Alle Fahrten“ einen Hinweis, wenn es eine neue Version gibt. Dafür fragt deren Browser höchstens einmal am Tag shrippen.github.io, ohne Angaben zu dieser Installation. Installiert wird nichts.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

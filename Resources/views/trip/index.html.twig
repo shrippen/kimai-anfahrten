@@ -24,6 +24,7 @@
 {% endblock %}
 
 {% block page_content_start %}
+    {{ kit.update_hint('kimai-anfahrten', mileage_version(), {enabled: mileage_update_check()}) }}
     {{ kit.result_callouts() }}
     {{ parent() }}
 {% endblock %}

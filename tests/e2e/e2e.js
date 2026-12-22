@@ -131,6 +131,34 @@ async function closedVehicles(browser) {
   await page.close();
 }
 
+// Only admins get the note on a new version, and nothing is fetched once the setting is off
+async function updateHint(browser) {
+  section('Note on a new version');
+  const page = await login(browser, 'admin');
+  let requests = 0;
+  const answer = { format: 1, projects: { 'kimai-anfahrten': { version: '99.0.0', date: '2026-12-22', url: 'https://example.com/release' } } };
+  await page.route('https://shrippen.github.io/**', (route) => { requests++; return route.fulfill({ json: answer, headers: { 'Access-Control-Allow-Origin': '*' } }); });
+  const forget = () => page.evaluate(() => localStorage.clear());
+  const hint = page.locator('[data-kpu-update="kimai-anfahrten"]');
+  await page.goto(BASE + '/de/mileage/');
+  await hint.waitFor({ state: 'visible', timeout: 5000 });
+  check(requests === 1 && (await hint.innerText()).includes('99.0.0'), 'admin sees the new version');
+  await page.screenshot({ path: SHOTS + '/update-hint.png' });
+  await page.goto(BASE + '/de/admin/system-config/');
+  const setting = page.locator('form', { hasText: 'Nach Updates suchen' });
+  await setting.getByLabel('Nach Updates suchen').uncheck();
+  await Promise.all([page.waitForLoadState('load'), setting.locator('[type=submit]').first().click()]);
+  await page.waitForTimeout(500);
+  await forget();
+  await page.goto(BASE + '/de/mileage/', { waitUntil: 'networkidle' });
+  check(requests === 1 && await hint.count() === 0, 'setting off: no note, no request');
+  await page.close();
+  const user = await login(browser, 'hans');
+  await user.goto(BASE + '/de/mileage/');
+  check(await user.locator('[data-kpu-update]').count() === 0, 'no note for users without the right "plugins"');
+  await user.close();
+}
+
 // The year before beside the year: the same numbers as in its own report
 async function yearComparison(browser) {
   section('Comparison with the year before');
@@ -255,6 +283,7 @@ async function closedMonths(browser) {
   await closedVehicles(browser);
   await familyTrips(browser);
   await yearComparison(browser);
+  await updateHint(browser);
   await providedMeals(browser);
   await addressSearch(browser);
 }

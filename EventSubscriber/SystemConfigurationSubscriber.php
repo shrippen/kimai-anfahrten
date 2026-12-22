@@ -50,6 +50,7 @@ class SystemConfigurationSubscriber implements EventSubscriberInterface
                     $this->field('mileage.geocoder_url', UrlType::class, ['help' => 'mileage.geocoder_url_help']),
                     $this->field('mileage.map_tiles_url', TextType::class, ['help' => 'mileage.map_tiles_url_help']),
                     $this->field('mileage.map_attribution', TextType::class),
+                    $this->field('mileage.update_check', CheckboxType::class, ['help' => 'mileage.update_check_help']),
                 ])
         );
 

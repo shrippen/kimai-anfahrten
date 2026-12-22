@@ -2058,6 +2058,14 @@
         <source>mileage.tax.compare.as_table</source>
         <target>Months as a table</target>
       </trans-unit>
+      <trans-unit id="m517" resname="mileage.update_check">
+        <source>mileage.update_check</source>
+        <target>Check for updates</target>
+      </trans-unit>
+      <trans-unit id="m518" resname="mileage.update_check_help">
+        <source>mileage.update_check_help</source>
+        <target>Shows admins a note on "All trips" when there is a new version. Their browser asks shrippen.github.io at most once a day, without any details of this installation. Nothing is installed.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
