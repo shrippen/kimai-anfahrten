@@ -13,8 +13,8 @@ use KimaiPlugin\MileageBundle\Enum\VehicleType;
  * the self-employed by § 4 Abs. 5 Satz 1 Nr. 6 Satz 2 EStG). The allowance of the way home covers the way back, which
  * is part of the entry (there and back) or an entry of its own, {@see TripPurpose::FAMILY_BACK}, that counts nothing.
  *
- * No allowance for flights (Nr. 4 Satz 3, applied by Nr. 5 Satz 7). A flight is a trip with {@see VehicleType::OTHER},
- * which can be something else too, so these are left out and the report says so.
+ * No allowance for flights (Nr. 4 Satz 3, applied by Nr. 5 Satz 7). A flight is a trip with {@see VehicleType::OTHER}
+ * and none of the user's vehicles. It can be something else too, so these are left out and the report says so.
  *
  * Higher costs of public transport (§ 9 Abs. 2 Satz 2 EStG) are not counted: the law compares them with all
  * Entfernungspauschalen of the year together.
@@ -28,7 +28,7 @@ class FamilyTripCalculator
      * @param Trip[] $trips all trips of one user in one year
      * @return array{trips: int, weeks: int, km: float, amount: float, extra: list<string>, provided: int, other: int, business_asset: int, proven: bool}
      *     weeks = trips that count, km = their distance, extra = days of further trips in the same week,
-     *     provided = trips with the employer's car, other = trips with "other", e.g. flights, business_asset = counted trips with a car of the business: their
+     *     provided = trips with the employer's car, other = trips with "other" and no vehicle of the user, e.g. flights, business_asset = counted trips with a car of the business: their
      *     allowance is not in amount
      */
     public function summarize(array $trips, TaxRates $rates, TaxProfile $profile): array
@@ -116,7 +116,7 @@ class FamilyTripCalculator
 
     private static function mayBeFlight(Trip $trip): bool
     {
-        return $trip->getVehicle() === VehicleType::OTHER;
+        return $trip->getVehicle() === VehicleType::OTHER && $trip->getAssignedVehicle() === null;
     }
 
     /**

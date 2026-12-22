@@ -120,9 +120,14 @@ class TaxTest extends TestCase
         self::assertSame([1, 0, 0.0, false], [$family['trips'], $family['weeks'], $family['amount'], $family['proven']]);
     }
 
-    public function testFamilyTripsWithACarOfTheBusiness(): void
+    /**
+     * @testWith ["own_car"]
+     *           ["other"]
+     */
+    public function testFamilyTripsWithACarOfTheBusiness(string $type): void
     {
-        $car = (new Vehicle())->setType(VehicleType::OWN_CAR)->setBusinessAsset(true)->setPrivateUse(PrivateUseMethod::ONE_PERCENT)->setListPrice(60000);
+        // "other": a camper van, which is no flight
+        $car = (new Vehicle())->setType(VehicleType::from($type))->setBusinessAsset(true)->setPrivateUse(PrivateUseMethod::ONE_PERCENT)->setListPrice(60000);
         $trips = [$this->family('2026-03-06', 300)->setAssignedVehicle($car), $this->family('2026-03-07', 300)->setAssignedVehicle($car)];
 
         $summary = $this->calculator()->summarize($trips, 2026);

@@ -81,7 +81,7 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
   den nicht abziehbaren Teil (0,002 %). Die Pauschale der
   Heimfahrt gilt auch für den Rückweg; eine einzeln erkannte Rückfahrt übernimmt man als *Rückfahrt von der Familie*,
   sie zählt nur als Kilometer. Fahrten
-  mit „Sonstiges“, z. B. Flüge, rechnet der Bericht nicht. Höhere Kosten für Bahn und Bus rechnet der Bericht nicht
+  mit „Sonstiges“ ohne eingetragenes Fahrzeug, z. B. Flüge, rechnet der Bericht nicht. Höhere Kosten für Bahn und Bus rechnet der Bericht nicht
 - Dienstreisen: eigener PKW 0,30 €/km, Motorrad 0,20 €/km, sonst tatsächliche Kosten; Firmenwagen bzw.
   Betriebsvermögen ohne km-Pauschale
 - **Verpflegungsmehraufwand** (14 €/28 €) inkl. mehrtägiger Reisen und Dreimonatsfrist — nur aus Abfahrt und

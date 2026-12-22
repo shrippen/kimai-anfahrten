@@ -2100,7 +2100,7 @@
       </trans-unit>
       <trans-unit id="m527" resname="mileage.tax.family.other">
         <source>mileage.tax.family.other</source>
-        <target>Mit „Sonstiges“, nicht gerechnet: Für Flüge gilt die Pauschale nicht, Ticketkosten rechnet das Plugin nicht</target>
+        <target>Mit „Sonstiges“ ohne eingetragenes Fahrzeug, nicht gerechnet: Für Flüge gilt die Pauschale nicht, Ticketkosten rechnet das Plugin nicht</target>
       </trans-unit>
     </body>
   </file>
