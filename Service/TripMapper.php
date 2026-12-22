@@ -176,6 +176,7 @@ class TripMapper
         return TripPurpose::tryFrom($value) ?? match ($value) {
             'arbeitsweg', 'pendeln', 'wohnung-arbeit' => TripPurpose::COMMUTE,
             'familienheimfahrt' => TripPurpose::FAMILY,
+            'rückfahrt von der familie' => TripPurpose::FAMILY_BACK,
             'dienstreise', 'dienstlich', 'geschäftlich', 'geschaeftlich', 'betrieblich' => TripPurpose::BUSINESS,
             'privat' => TripPurpose::PRIVATE,
             default => null,

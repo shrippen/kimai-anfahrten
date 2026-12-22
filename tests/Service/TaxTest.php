@@ -73,7 +73,7 @@ class TaxTest extends TestCase
 
         $employee = $this->calculator()->summarize($trips, 2026, TaxProfile::EMPLOYEE);
         // (310 + 300) km × 0.38; nothing with the employer's car
-        self::assertSame(['trips' => 4, 'weeks' => 2, 'km' => 610.0, 'amount' => 231.8, 'extra' => ['2026-03-06'], 'back' => 0, 'provided' => 1, 'business_asset' => 0, 'proven' => true], $employee['family']);
+        self::assertSame(['trips' => 4, 'weeks' => 2, 'km' => 610.0, 'amount' => 231.8, 'extra' => ['2026-03-06'], 'provided' => 1, 'business_asset' => 0, 'proven' => true], $employee['family']);
         self::assertSame(231.8, $employee['total']);
         self::assertSame(0, $employee['commute']['days']);
         self::assertSame(1210.9, $employee['total_km']);
@@ -81,40 +81,16 @@ class TaxTest extends TestCase
         self::assertSame(3, $this->calculator()->summarize($trips, 2026)['family']['weeks']);
     }
 
-    /**
-     * Detected trips are entries of one way each.
-     *
-     * @return iterable<string, array{list<array{string, string, string}>, int, int}>
-     */
-    public static function familyWays(): iterable
+    public function testTheWayBackCountsOnlyAsKm(): void
     {
-        $home = static fn (string $day) => [$day, 'flat', 'family'];
-        $back = static fn (string $day) => [$day, 'family', 'flat'];
+        $back = $this->family('2027-01-04', 300)->setPurpose(TripPurpose::FAMILY_BACK);
+        // back from Christmas, then a weekend at home with the way back on Monday of the next week
+        $trips = [$back, $this->family('2027-01-08', 300), $this->family('2027-01-11', 300)->setPurpose(TripPurpose::FAMILY_BACK)];
 
-        // [day, from, to] => weeks that count, ways back
-        yield 'back on Monday of the next week' => [[$home('2026-03-06'), $back('2026-03-09')], 1, 1];
-        yield 'two weekends' => [[$home('2026-03-06'), $back('2026-03-09'), $home('2026-03-13'), $back('2026-03-16')], 2, 2];
-        yield 'entered in another order' => [[$back('2026-03-16'), $home('2026-03-13'), $back('2026-03-09'), $home('2026-03-06')], 2, 2];
-        yield 'a way home was not detected' => [[$home('2026-03-06'), $back('2026-03-08'), $back('2026-03-15'), $home('2026-03-20')], 3, 1];
-        yield 'the first way home was not detected' => [[$back('2026-03-08'), $home('2026-03-13'), $back('2026-03-15'), $home('2026-03-20')], 3, 1];
-        yield 'mostly ways back were detected' => [[$home('2026-03-06'), $back('2026-03-08'), $back('2026-03-15'), $back('2026-03-22')], 3, 1];
-        yield 'the year starts with a way back' => [[$back('2026-01-04'), $home('2026-01-09'), $back('2026-01-11'), $home('2026-01-16'), $back('2026-01-18')], 3, 2];
-        yield 'back from elsewhere' => [[$home('2026-03-06'), ['2026-03-09', 'grandparents', 'flat']], 1, 1];
-        yield 'without places' => [[['2026-03-06', '', ''], ['2026-03-13', '', '']], 2, 0];
-    }
+        $summary = $this->calculator()->summarize($trips, 2027, TaxProfile::EMPLOYEE);
 
-    /**
-     * @dataProvider familyWays
-     *
-     * @param list<array{string, string, string}> $ways
-     */
-    public function testWaysBackDoNotCountAgain(array $ways, int $weeks, int $back): void
-    {
-        $trips = array_map(fn (array $way) => $this->family($way[0], 300)->setStartLocation($way[1])->setDestination($way[2]), $ways);
-
-        $family = $this->calculator()->summarize($trips, 2026, TaxProfile::EMPLOYEE)['family'];
-
-        self::assertSame([$weeks, $back, $weeks * 114.0], [$family['weeks'], $family['back'], $family['amount']]);
+        self::assertSame([1, 1, 114.0], [$summary['family']['trips'], $summary['family']['weeks'], $summary['total']]);
+        self::assertSame(900.0, $summary['total_km']);
     }
 
     public function testFamilyTripsHaveNoAnnualCap(): void

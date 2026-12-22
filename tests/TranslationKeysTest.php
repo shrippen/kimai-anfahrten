@@ -62,9 +62,9 @@ class TranslationKeysTest extends TestCase
         $xml = (string) file_get_contents($catalogue);
         $missing = [];
         foreach (TripPurpose::cases() as $purpose) {
-            foreach (['mileage.trip.purpose.', 'mileage.logbook.km.', 'mileage.suggestion.accept_as.'] as $prefix) {
-                if (!str_contains($xml, 'resname="' . $prefix . $purpose->value . '"')) {
-                    $missing[] = $prefix . $purpose->value;
+            foreach (['mileage.trip.purpose.' . $purpose->value, 'mileage.logbook.km.' . $purpose->kmKey(), 'mileage.suggestion.accept_as.' . $purpose->value] as $key) {
+                if (!str_contains($xml, 'resname="' . $key . '"')) {
+                    $missing[] = $key;
                 }
             }
         }

@@ -213,12 +213,13 @@ class TaxCalculator
             }
         }
 
+        $familyTrips = $this->familyCalculator->counted($trips, $rates, TaxProfile::SELF_EMPLOYED);
         $result = [];
         foreach ($vehicles as ['vehicle' => $vehicle, 'trips' => $vehicleTrips]) {
             $km = ['business' => 0.0, 'commute' => 0.0, 'family' => 0.0, 'private' => 0.0];
             $commuteDays = [];
             foreach ($vehicleTrips as $trip) {
-                $km[$trip->getPurpose()->value] += $trip->getTotalDistanceKm();
+                $km[$trip->getPurpose()->kmKey()] += $trip->getTotalDistanceKm();
                 if ($trip->getPurpose() === TripPurpose::COMMUTE && ($day = $trip->getDate()?->format('Y-m-d')) !== null) {
                     $commuteDays[$day] = max($commuteDays[$day] ?? 0.0, $trip->getDistanceKm());
                 }
@@ -240,7 +241,7 @@ class TaxCalculator
                 // list price rounded down to full hundred euros (R 8.1 Abs. 9 Nr. 1 LStR)
                 $base = floor($vehicle->getListPrice() * $vehicle->getListPriceFactor() / 100) * 100;
                 $row['one_percent'] = round($base * 0.01 * $months, 2);
-                $row['family_addition'] = $this->familyCalculator->nonDeductible($trips, $vehicle, $base, $rates);
+                $row['family_addition'] = $this->familyCalculator->nonDeductible($vehicleTrips, $familyTrips, $base, $rates);
 
                 if ($commuteDays !== []) {
                     // § 4 Abs. 5 Satz 1 Nr. 6 Satz 3 EStG: 0.03 % × list price × distance × months,

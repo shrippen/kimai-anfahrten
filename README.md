@@ -78,8 +78,9 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 - **Familienheimfahrten** bei doppelter Haushaltsführung (ab 2026) als eigener Fahrtzweck: Entfernungspauschale für
   höchstens eine je Kalenderwoche, ohne 4.500-€-Deckel, nicht mit dem Firmenwagen eines Arbeitgebers; bei betrieblichen
   Fahrzeugen steht keine Pauschale in der Summe (die Kosten sind in der Buchhaltung), mit 1-%-Regel zeigt der Bericht
-  den nicht abziehbaren Teil (0,002 %). Hin- und Rückfahrt
-  dürfen ein Eintrag sein oder zwei, z. B. erkannte Fahrten; eine Rückfahrt zählt nicht noch einmal. Höhere Kosten für Bahn und Bus rechnet der Bericht nicht
+  den nicht abziehbaren Teil (0,002 %). Die Pauschale der
+  Heimfahrt gilt auch für den Rückweg; eine einzeln erkannte Rückfahrt übernimmt man als *Rückfahrt von der Familie*,
+  sie zählt nur als Kilometer. Höhere Kosten für Bahn und Bus rechnet der Bericht nicht
 - Dienstreisen: eigener PKW 0,30 €/km, Motorrad 0,20 €/km, sonst tatsächliche Kosten; Firmenwagen bzw.
   Betriebsvermögen ohne km-Pauschale
 - **Verpflegungsmehraufwand** (14 €/28 €) inkl. mehrtägiger Reisen und Dreimonatsfrist — nur aus Abfahrt und

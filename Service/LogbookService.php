@@ -74,7 +74,7 @@ class LogbookService
             }
 
             $driven = $start !== null && $end !== null ? (float) ($end - $start) : $trip->getTotalDistanceKm();
-            $km[$trip->getPurpose()->value] += $driven;
+            $km[$trip->getPurpose()->kmKey()] += $driven;
 
             $rows[] = ['trip' => $trip, 'warnings' => $warnings];
             $previousTrip = $trip;
