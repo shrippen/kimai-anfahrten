@@ -53,9 +53,8 @@ class PlaceController extends AbstractController
         $table->setPagination(new Pagination(new ArrayAdapter($places)));
         $table->setSticky(false);
         $table->addColumn('name', ['class' => 'alwaysVisible', 'orderBy' => false, 'title' => 'mileage.place.name']);
-        $table->addColumn('type', ['class' => 'd-none d-sm-table-cell', 'orderBy' => false, 'title' => 'mileage.place.type']);
+        $table->addColumn('type', ['class' => 'alwaysVisible w-min text-center', 'orderBy' => false, 'title' => 'mileage.place.type']);
         $table->addColumn('address', ['class' => 'd-none d-lg-table-cell', 'orderBy' => false, 'title' => 'mileage.place.address']);
-        $table->addColumn('radius', ['class' => 'd-none d-md-table-cell text-end w-min text-nowrap', 'orderBy' => false, 'title' => 'mileage.place.radius']);
         $table->addColumn('customer', ['class' => 'd-none d-md-table-cell', 'orderBy' => false, 'title' => 'mileage.place.customer']);
         $table->addColumn('actions', ['class' => 'actions alwaysVisible']);
 

@@ -22,7 +22,7 @@
 {% endblock %}
 
 {% block datatable_row_attr %}
-    {%- if can_edit %} class="modal-ajax-form open-edit" data-href="{{ path('mileage_place_edit', {id: entry.id}) }}"{% endif -%}
+ data-kpu-map-id="{{ entry.id }}"{% if can_edit %} class="modal-ajax-form open-edit" data-href="{{ path('mileage_place_edit', {id: entry.id}) }}"{% endif -%}
 {% endblock %}
 
 {% block datatable_column_value %}
@@ -32,11 +32,9 @@
         {% if p.dawarichAreaId or p.dawarichPlaceId %}<div class="text-body-secondary small">{{ 'mileage.place.from_dawarich'|trans }}</div>{% endif %}
         {% if p.temporary %}<div class="text-body-secondary small">{{ 'mileage.place.temporary'|trans }}</div>{% endif %}
     {% elseif column == 'type' %}
-        <i class="{{ p.type.icon }} fa-fw me-1" aria-hidden="true"></i>{{ p.type.label|trans }}
+        <i class="{{ p.type.icon }} fa-fw" style="color: {{ p.type.color }}" role="img" title="{{ p.type.label|trans }}" aria-label="{{ p.type.label|trans }}"></i>
     {% elseif column == 'address' %}
         {{ p.address }}
-    {% elseif column == 'radius' %}
-        <span class="kpu-num">{{ 'mileage.unit.m'|trans({'%m%': p.radius|amount}) }}</span>
     {% elseif column == 'customer' %}
         {{ p.customer ? p.customer.name : '' }}
     {% elseif column == 'actions' %}
@@ -55,10 +53,14 @@
         ) }}
     {% else %}
         {% if show_map %}
-            <div class="card mb-3">
-                {% include '@Mileage/_map.html.twig' with {map_id: 'places-map', markers: places|map(p => [p.latitude, p.longitude, p.name]), map_class: 'card-img-top'} %}
-            </div>
+            {% set list %}{{ parent() }}{% endset %}
+            {{ kit.split(list, include('@Mileage/_map.html.twig', {
+                map_id: 'places-map',
+                map_class: '',
+                areas: places|map(p => {id: p.id, lat: p.latitude, lng: p.longitude, radius: p.radius, label: p.name, color: p.type.color, provisional: p.temporary}),
+            })) }}
+        {% else %}
+            {{ parent() }}
         {% endif %}
-        {{ parent() }}
     {% endif %}
 {% endblock %}

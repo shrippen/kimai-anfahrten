@@ -8,6 +8,12 @@
         el.dataset.ready = '1';
         var map = L.map(el);
         L.tileLayer(el.dataset.tiles, {maxZoom: 19, attribution: el.dataset.attribution}).addTo(map);
+        var areas = JSON.parse(el.dataset.areas || '[]');
+        if (areas.length) {
+            map.fitBounds(KimaiPluginUi.MapList.bounds(areas), {padding: [20, 20], maxZoom: 15});
+            new KimaiPluginUi.MapList(map, areas);
+            return;
+        }
         var bounds = [];
         JSON.parse(el.dataset.markers || '[]').forEach(function (m) {
             // Labels are user data (place names, Dawarich areas): pass a text node, Leaflet renders strings as HTML.

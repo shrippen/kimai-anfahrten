@@ -1,6 +1,7 @@
 // End-to-end tests of the MileageBundle inside a real Kimai (see tests/e2e/README.md).
 const { chromium } = require('playwright');
 const path = require('path');
+const placesMap = require('./places-map');
 
 const BASE = process.env.KIMAI_URL || 'http://127.0.0.1:8001';
 const SHOTS = process.env.SHOTS || path.join(__dirname, 'screenshots');
@@ -13,8 +14,8 @@ const check = (ok, message) => {
 };
 const section = (title) => console.log('\n' + title);
 
-async function login(browser, user) {
-  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, locale: 'de-DE', timezoneId: 'Europe/Berlin' });
+async function login(browser, user, options = {}) {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, locale: 'de-DE', timezoneId: 'Europe/Berlin', ...options });
   page.on('pageerror', (e) => check(false, 'JS error: ' + e.message));
   page.on('response', (r) => { if (r.status() >= 500) check(false, 'HTTP ' + r.status() + ' ' + r.url()); });
   await page.goto(BASE + '/de/login');
@@ -113,9 +114,11 @@ async function closedVehicles(browser) {
   await page.close();
 }
 
-async function closedMonths(browser) {
+/** Steps with their own login and data. */
+async function separateSteps(browser) {
   await closedRentals(browser);
   await closedVehicles(browser);
+  await placesMap(browser, { BASE, SHOTS, api, check, login, section, texts });
 }
 
 (async () => {
@@ -321,7 +324,7 @@ async function closedMonths(browser) {
 
   await page.close();
 
-  await closedMonths(browser);
+  await separateSteps(browser);
 
   section('Automatic detection');
   page = await login(browser, 'admin');

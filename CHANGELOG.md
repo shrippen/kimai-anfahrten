@@ -7,6 +7,11 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 
 ### English
 
+#### New
+- Places: the map stands beside the list and stays in view while you scroll; on small screens it stays above the list. Every place is shown as an area with its radius, a provisional one dashed, in the colour of its type.
+- Places: pointing at a row highlights its area, pointing at an area highlights its row and scrolls it into view. A click on an area opens the place. On touch screens the first tap highlights, the second opens.
+#### Improved
+- Places: the type is an icon now, and the radius has no column of its own; it is in the place's dialog and on the map.
 #### Fixed
 - A rental that touches a closed month can no longer be changed or deleted without the permission `edit_locked_mileage`. Before, deleting it removed its receipts and unlinked the trips of the closed month, and its costs could be changed. Receipts can still be handed in.
 - A vehicle that trips of closed months have can no longer be deleted: those trips lost it without a trace in the history. Set it to inactive instead.
@@ -14,6 +19,11 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 
 ### Deutsch
 
+#### Neu
+- Orte: Die Karte steht neben der Liste und bleibt beim Scrollen im Blick, auf kleinen Bildschirmen über der Liste. Jeder Ort ist eine Fläche mit seinem Radius, ein vorläufiger gestrichelt, in der Farbe seiner Art.
+- Orte: Die Maus auf einer Zeile hebt die Fläche hervor, die Maus auf einer Fläche die Zeile und holt sie in Sicht. Ein Klick auf die Fläche öffnet den Ort. Beim Tippen hebt der erste Tipp hervor, der zweite öffnet.
+#### Verbessert
+- Orte: Die Art ist jetzt ein Symbol, und der Radius hat keine eigene Spalte mehr; er steht im Dialog des Ortes und auf der Karte.
 #### Behoben
 - Ein Mietvorgang, der einen abgeschlossenen Monat berührt, lässt sich ohne das Recht `edit_locked_mileage` nicht mehr ändern oder löschen. Bisher entfernte das Löschen die Belege und löste die Fahrten des abgeschlossenen Monats, und die Kosten ließen sich ändern. Belege können weiter nachgereicht werden.
 - Ein Fahrzeug, das Fahrten abgeschlossener Monate haben, lässt sich nicht mehr löschen: Die Fahrten verloren es ohne Eintrag im Protokoll. Setze es stattdessen auf inaktiv.

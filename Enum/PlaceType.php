@@ -24,4 +24,17 @@ enum PlaceType: string
             self::OTHER => 'fas fa-location-dot',
         };
     }
+
+    /**
+     * CSS colour of the place on the map and of its icon in the list: a role of the theme, else Kimai's.
+     */
+    public function color(): string
+    {
+        return match ($this) {
+            self::HOME => 'var(--knust-d4, var(--tblr-teal))',
+            self::WORK => 'var(--knust-d5, var(--tblr-orange))',
+            self::CUSTOMER => 'var(--knust-d3, var(--tblr-purple))',
+            self::OTHER => 'var(--knust-map-marker, var(--tblr-primary))',
+        };
+    }
 }
