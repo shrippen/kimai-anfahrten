@@ -26,6 +26,8 @@ class VehicleController extends AbstractController
     use TargetUserTrait;
     use MileageUiTrait;
 
+    private const RETIRE_TOKEN = 'mileage_vehicle_retire';
+
     public function __construct(
         private readonly VehicleRepository $vehicleRepository,
         private readonly UserRepository $userRepository,
@@ -97,10 +99,13 @@ class VehicleController extends AbstractController
         $tokenId = 'mileage_vehicle_delete' . $vehicle->getId();
         $list = $this->listParameters($vehicle);
 
-        // Kept for everybody: the closed logbook would lose its vehicle. The dialog names the way out.
-        $locked = $this->lockService->isVehicleLocked($vehicle);
-        if ($locked && $request->isMethod('POST')) {
-            throw $this->createAccessDeniedException();
+        // Kept for everybody: the closed logbook would lose its vehicle. The dialog offers to retire it instead.
+        if ($this->lockService->isVehicleLocked($vehicle)) {
+            if ($request->isMethod('POST')) {
+                throw $this->createAccessDeniedException();
+            }
+
+            return $this->renderLocked($vehicle);
         }
 
         if ($request->isMethod('POST')) {
@@ -111,12 +116,42 @@ class VehicleController extends AbstractController
             return $this->kpuFormSuccess($request, 'mileage_vehicles', $list, true);
         }
 
-        return $this->render($locked ? '@Mileage/vehicle/delete_locked.html.twig' : '@Mileage/_delete.html.twig', [
+        return $this->render('@Mileage/_delete.html.twig', [
             'page_setup' => $this->pages->create('mileage_form', 'mileage.vehicle.list', $this->translator->trans('mileage.vehicle.delete'), ['back' => $this->generateUrl('mileage_vehicles', $list)]),
             'form' => $this->createPlainForm($tokenId, $this->generateUrl('mileage_vehicle_delete', ['id' => $vehicle->getId()]), true)->createView(),
             'item_name' => $vehicle->getLabel(),
-            'message' => $this->translator->trans($locked ? 'mileage.vehicle.delete_locked' : 'mileage.vehicle.delete_message'),
+            'message' => $this->translator->trans('mileage.vehicle.delete_message'),
             'back' => $this->generateUrl('mileage_vehicles', $list),
+        ]);
+    }
+
+    #[Route(path: '/{id}/retire', name: 'mileage_vehicle_retire', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function retire(Request $request, Vehicle $vehicle): Response
+    {
+        if (!$this->canEditTripsOf($vehicle->getUser())) {
+            throw $this->createAccessDeniedException();
+        }
+        $this->assertCsrf($request, self::RETIRE_TOKEN . $vehicle->getId());
+
+        $this->vehicleRepository->save($vehicle->setActive(false));
+        $this->flashSuccess('action.update.success');
+
+        return $this->kpuFormSuccess($request, 'mileage_vehicles', $this->listParameters($vehicle), true);
+    }
+
+    /**
+     * Instead of the delete confirmation: why the vehicle stays, and a button that sets it to inactive.
+     */
+    private function renderLocked(Vehicle $vehicle): Response
+    {
+        $back = $this->generateUrl('mileage_vehicles', $this->listParameters($vehicle));
+
+        return $this->render('@Mileage/vehicle/delete_locked.html.twig', [
+            'page_setup' => $this->pages->create('mileage_form', 'mileage.vehicle.list', $this->translator->trans('mileage.vehicle.delete'), ['back' => $back]),
+            'form' => $this->createPlainForm(self::RETIRE_TOKEN . $vehicle->getId(), $this->generateUrl('mileage_vehicle_retire', ['id' => $vehicle->getId()]), true)->createView(),
+            'vehicle' => $vehicle,
+            'can_retire' => $vehicle->isActive() && $this->canEditTripsOf($vehicle->getUser()),
+            'back' => $back,
         ]);
     }
 

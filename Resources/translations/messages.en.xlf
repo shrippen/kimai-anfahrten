@@ -1856,7 +1856,19 @@
       </trans-unit>
       <trans-unit id="m466" resname="mileage.vehicle.delete_locked">
         <source>mileage.vehicle.delete_locked</source>
-        <target>Trips of closed months have this vehicle, so it stays. Set it to inactive in "Edit", then it is no longer preselected for new trips.</target>
+        <target>Trips of closed months have this vehicle, so it stays.</target>
+      </trans-unit>
+      <trans-unit id="m467" resname="mileage.vehicle.retire">
+        <source>mileage.vehicle.retire</source>
+        <target>Retire</target>
+      </trans-unit>
+      <trans-unit id="m468" resname="mileage.vehicle.retire_help">
+        <source>mileage.vehicle.retire_help</source>
+        <target>You can retire it: it is then inactive and no longer preselected for new trips.</target>
+      </trans-unit>
+      <trans-unit id="m469" resname="mileage.vehicle.retired">
+        <source>mileage.vehicle.retired</source>
+        <target>It is already retired (inactive).</target>
       </trans-unit>
     </body>
   </file>

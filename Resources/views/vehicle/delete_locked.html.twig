@@ -1,34 +1,40 @@
-{# Says why a vehicle cannot be deleted, in Kimai's modal (or as page without JS). Params: form, item_name, message, back #}
+{# Says why a vehicle cannot be deleted and offers to retire it, in Kimai's modal (or as page without JS).
+   Params: form (posts to the retire route), vehicle, can_retire, back #}
 {% extends kimai_context.modalRequest ? 'form.html.twig' : 'base.html.twig' %}
 
 {% block main %}
     {% if kimai_context.modalRequest %}
-        {# Kimai's modal needs a form, there is nothing to submit #}
         {% embed '@theme/embeds/modal.html.twig' %}
             {% block modal_id %}form_modal{% endblock %}
             {% block modal_before %}{{ form_start(form) }}{% endblock %}
             {% block modal_effects %}{% endblock %}
             {% block modal_title %}{{ 'mileage.vehicle.delete'|trans }}{% endblock %}
             {% block modal_body %}
-                <p><strong>{{ item_name }}</strong></p>
-                <p>{{ message }}</p>
+                <p><strong>{{ vehicle.label }}</strong></p>
+                <p>{{ 'mileage.vehicle.delete_locked'|trans }}</p>
+                <p>{{ (vehicle.active ? 'mileage.vehicle.retire_help' : 'mileage.vehicle.retired')|trans }}</p>
                 {{ form_widget(form) }}
             {% endblock %}
             {% block modal_footer %}
+                {% if can_retire %}<button type="submit" class="btn btn-primary modal-form-save" id="form_modal_save">{{ 'mileage.vehicle.retire'|trans }}</button>{% endif %}
                 <button type="button" class="btn btn-cancel" data-bs-dismiss="modal">{{ 'action.close'|trans }}</button>
             {% endblock %}
             {% block modal_end %}{{ form_end(form) }}{% endblock %}
         {% endembed %}
     {% else %}
+        {{ form_start(form) }}
         {% embed '@theme/embeds/card.html.twig' %}
             {% block box_title %}{{ 'mileage.vehicle.delete'|trans }}{% endblock %}
             {% block box_body %}
-                <p><strong>{{ item_name }}</strong></p>
-                <p>{{ message }}</p>
+                <p><strong>{{ vehicle.label }}</strong></p>
+                <p>{{ 'mileage.vehicle.delete_locked'|trans }}</p>
+                <p>{{ (vehicle.active ? 'mileage.vehicle.retire_help' : 'mileage.vehicle.retired')|trans }}</p>
             {% endblock %}
             {% block box_footer %}
+                {% if can_retire %}<button type="submit" class="btn btn-primary modal-form-save" id="form_modal_save">{{ 'mileage.vehicle.retire'|trans }}</button>{% endif %}
                 <a href="{{ back }}" class="btn btn-link">{{ 'back'|trans }}</a>
             {% endblock %}
         {% endembed %}
+        {{ form_end(form) }}
     {% endif %}
 {% endblock %}

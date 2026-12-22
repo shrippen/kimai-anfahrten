@@ -87,6 +87,24 @@ async function closedRentals(browser) {
   await page.close();
 }
 
+// The dialog's way out sets the vehicle to inactive, once
+async function retireVehicle(page, url) {
+  check((await page.request.post(url, { form: { _token: 'wrong' } })).status() === 403, 'retire needs the token');
+  // seeded as inactive
+  await page.locator('tbody tr', { hasText: 'Closed Car' }).click();
+  await page.check('#vehicle_form_active');
+  await submit(page, '#remote_form_modal.show [type=submit]');
+  const state = () => page.locator('tbody tr', { hasText: 'Closed Car' }).innerText();
+  check((await state()).includes('Ja'), 'vehicle is active again');
+
+  await (await rowAction(page, 'Closed Car', 'Löschen')).click();
+  await submit(page, '#remote_form_modal.show [type=submit]');
+  check((await state()).includes('Nein'), 'retired vehicle is inactive');
+  await (await rowAction(page, 'Closed Car', 'Löschen')).click();
+  await page.waitForSelector('#remote_form_modal.show');
+  check(await page.locator('#remote_form_modal [type=submit]').count() === 0, 'nothing left to retire');
+}
+
 // A vehicle of a closed month stays: deleting it would clear it from those trips, for everybody
 async function closedVehicles(browser) {
   section('Vehicles of closed months');
@@ -97,12 +115,12 @@ async function closedVehicles(browser) {
     await (await rowAction(page, 'Closed Car', 'Löschen')).click();
     await page.waitForSelector('#remote_form_modal.show');
     check((await page.locator('#remote_form_modal').innerText()).includes('inaktiv'), `${user}: dialog names the way out`);
-    check(await page.locator('#remote_form_modal [type=submit]').count() === 0, `${user}: nothing to confirm`);
     const { url, token } = await page.locator('#remote_form_modal form').evaluate((f) => ({ url: f.action, token: f.elements._token?.value }));
-    const post = await page.request.post(url, { form: { _token: token } });
+    const post = await page.request.post(url.replace('/retire', '/delete'), { form: { _token: token } });
     check(post.status() === 403, `${user}: delete → ${post.status()} (expected 403)`);
     await page.goto(list);
     check((await texts(page, 'tbody tr')).some((r) => r.startsWith('Closed Car')), `${user}: vehicle still there`);
+    if (user === 'hans') { await retireVehicle(page, url); }
     await page.close();
   }
   const page = await login(browser, 'hans');
