@@ -256,7 +256,7 @@ class SuggestionService
      * Imports Dawarich areas and places as places (existing imports are updated). Places get the radius
      * from the settings: older Dawarich versions send none.
      *
-     * @return array{imported: int, merged: int, kept: int} places imported or updated; duplicates of earlier imports merged or left
+     * @return array{imported: int, merged: int, kept: int, locked: int} places imported or updated; duplicates of earlier imports merged or left; places closed months need
      * @throws DawarichException
      */
     public function importAreas(User $user): array
