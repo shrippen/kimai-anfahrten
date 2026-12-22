@@ -1506,6 +1506,10 @@
         <source>mileage.unit.kb</source>
         <target>%size% KB</target>
       </trans-unit>
+      <trans-unit id="m379" resname="mileage.unit.m">
+        <source>mileage.unit.m</source>
+        <target>%m% m</target>
+      </trans-unit>
       <trans-unit id="m380" resname="mileage.unit.per_km">
         <source>mileage.unit.per_km</source>
         <target>%amount%/km</target>

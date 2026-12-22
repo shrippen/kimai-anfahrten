@@ -140,7 +140,7 @@ unabhängig davon. GUI-Regel beachten: alles Fehlende zuerst in Kante (`kimai/kn
       Nur bei Hover auf der Karte, nicht beim Hover in der Liste selbst; kurze Verzögerung (ca. 150 ms), damit
       Darüberwischen nicht durch die Liste ruckelt; `scroll-margin-top` für den klebenden Listenkopf (und unter `xl`
       für die klebende Karte), `behavior: 'auto'` bei `prefers-reduced-motion`; Zeile ist beim Scrollen nicht verdeckt
-- [x] **Touch:** ohne Hover hebt ein Tippen auf eine Fläche die Zeile hervor und scrollt sie in Sicht; Tippen auf die
+- [ ] **Touch:** ohne Hover hebt ein Tippen auf eine Fläche die Zeile hervor und scrollt sie in Sicht; Tippen auf die
       Zeile hebt die Fläche hervor. Klick auf eine Fläche öffnet wie ein Klick auf die Zeile den Popup des Ortes
       *(zu bestätigen)*
 - [x] **Tests und Abschluss:** E2E-Test (Layout ab `xl`, Karte bleibt beim Scrollen sichtbar, Hover in beide

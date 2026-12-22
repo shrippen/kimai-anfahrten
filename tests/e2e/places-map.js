@@ -15,7 +15,7 @@ const sticks = async (page, selector) => {
 };
 const row = (page, name) => page.locator('tbody tr', { hasText: name });
 const pinOf = async (page, name) => {
-  const index = await page.evaluate((n) => JSON.parse(document.getElementById('places-map').dataset.areas).sort((a, b) => b.radius - a.radius).findIndex((a) => a.label === n), name);
+  const index = await page.evaluate((n) => JSON.parse(document.getElementById('places-map').dataset.areas).sort((a, b) => b.radius - a.radius).findIndex((a) => a.label.startsWith(n + ' · ')), name);
   return page.locator('.kpu-map-pin').nth(index);
 };
 
@@ -29,12 +29,12 @@ async function wide(page, { check, texts }) {
 
   await row(page, 'Karte 01').hover();
   check(await page.locator('.kpu-map-area' + ACTIVE).count() === 1, 'hover on a row highlights its area');
-  check((await texts(page, '.leaflet-tooltip')).join() === 'Karte 01', 'and shows its name');
+  check((await texts(page, '.leaflet-tooltip')).join() === 'Karte 01 · 300 m', 'and shows its name and radius');
   await page.mouse.move(5, 5);
   check(await page.locator('.kpu-split ' + ACTIVE).count() === 0, 'leaving the row ends it');
   await row(page, 'Karte 02').locator('td.actions a, td.actions button').first().focus();
   await page.waitForTimeout(300); // the old label fades out
-  check((await texts(page, '.leaflet-tooltip')).join() === 'Karte 02', 'keyboard focus in a row highlights it too');
+  check((await texts(page, '.leaflet-tooltip')).join() === 'Karte 02 · 400 m', 'keyboard focus in a row highlights it too');
 
   check(await sticks(page, '.kpu-split-map') && await sticks(page, '.kpu-split-list thead th'), 'map and table head stay while scrolling');
 

@@ -15,19 +15,10 @@
             return;
         }
         var bounds = [];
-        JSON.parse(el.dataset.markers || '[]').forEach(function (m) {
-            // Labels are user data (place names, Dawarich areas): pass a text node, Leaflet renders strings as HTML.
-            var label = document.createElement('span');
-            label.textContent = m[2] || '';
-            // Kit map pin (square, theme marker colour) instead of Leaflet's blue PNG
-            L.marker([m[0], m[1]], {icon: L.divIcon({className: 'kpu-map-pin', iconSize: [14, 14]})}).addTo(map).bindTooltip(label);
-            bounds.push([m[0], m[1]]);
-        });
         function fit() {
             if (bounds.length) { map.fitBounds(bounds, {padding: [20, 20], maxZoom: 15}); }
             else { map.setView([51.16, 10.45], 5); var hint = document.createElement('div'); hint.className = 'position-absolute top-50 start-50 translate-middle bg-body text-body px-2 rounded small mileage-map-hint'; hint.textContent = el.dataset.empty; el.appendChild(hint); }
         }
-        if (!el.dataset.trackUrl) { fit(); return; }
         fetch(el.dataset.trackUrl, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
             .then(function (r) { return r.json(); })
             .then(function (data) {
