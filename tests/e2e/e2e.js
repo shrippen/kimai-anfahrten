@@ -8,9 +8,11 @@ const SHOTS = process.env.SHOTS || path.join(__dirname, 'screenshots');
 const PASSWORDS = { admin: 'Admin12345!', hans: 'Hans12345!', tina: 'Tina12345!' };
 
 let failures = 0;
+// GitHub shows these lines on the page of the run, which is readable without signing in; the log is not
+const annotate = (text) => process.env.GITHUB_ACTIONS && console.log('::error title=End-to-end::' + text.replace(/\r?\n/g, '%0A'));
 const check = (ok, message) => {
   console.log((ok ? '  ✓ ' : '  ✗ ') + message);
-  if (!ok) failures++;
+  if (!ok) { failures++; annotate(message); }
 };
 const section = (title) => console.log('\n' + title);
 
@@ -348,4 +350,4 @@ async function separateSteps(browser) {
   await browser.close();
   console.log(failures === 0 ? '\nAll end-to-end checks passed.' : `\n${failures} end-to-end check(s) FAILED.`);
   process.exit(failures === 0 ? 0 : 1);
-})().catch((e) => { console.error(e); process.exit(2); });
+})().catch((e) => { console.error(e); annotate(String(e.stack)); process.exit(2); });
