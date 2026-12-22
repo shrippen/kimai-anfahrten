@@ -38,9 +38,9 @@ class ClosedAmountServiceTest extends TestCase
         return new ClosedAmountService($lockService, $locks, $trips);
     }
 
-    private function home(int $radius = 150): Place
+    private function home(): Place
     {
-        return (new Place())->setUser(new User(1))->setName('Zuhause')->setType(PlaceType::HOME)->setLatitude(52.5)->setLongitude(13.4)->setRadius($radius);
+        return (new Place())->setUser(new User(1))->setName('Zuhause')->setType(PlaceType::HOME)->setLatitude(52.5)->setLongitude(13.4)->setRadius(150);
     }
 
     public function testTheNameCountsOnlyForTripsEnteredByHand(): void

@@ -33,15 +33,7 @@ class PlaceMerger
             return false;
         }
 
-        $before = $this->closedAmounts->amounts($into);
-        $address = $into->getAddress();
-        $into->setAddress($address ?? $duplicate->getAddress());
-        if (!$this->closedAmounts->mayChange($into, $before)) {
-            $into->setAddress($address);
-
-            return false;
-        }
-
+        $into->setAddress($into->getAddress() ?? $duplicate->getAddress());
         foreach ([...$this->tripRepository->findByPlace($duplicate), ...$this->suggestionRepository->findByPlace($duplicate)] as $record) {
             if ($record->getStartPlace() === $duplicate) {
                 $record->setStartPlace($into);
