@@ -103,7 +103,8 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 - Selbstständige: **Privatnutzung** betrieblicher Fahrzeuge (1-%-Regel inkl. E-Auto/Hybrid-Faktor,
   0,03-%-Zuschlag Wohnung–Betrieb, Privatanteil nach Fahrtenbuch)
 - **Plausibilitätsprüfung**: Arbeitswege ohne Arbeitszeit, am Wochenende, an Urlaubs-/Krankheitstagen
-  (mit dem [HolidayBundle](https://github.com/shrippen/kimai-holiday-bundle)), fehlende Angaben, offene Monate …
+  (mit dem [HolidayBundle](https://github.com/shrippen/kimai-holiday-bundle)), Rückfahrten von der Familie
+  ohne Heimfahrt, fehlende Angaben, offene Monate …
 - Jahresbericht im Browser und als **PDF**
 - **Kundenübersicht**: Dienstreisen je Kunde mit km und Kosten, zum Übertragen in eine Rechnung (z. B. Invoice Ninja)
 

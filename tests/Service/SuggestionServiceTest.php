@@ -267,6 +267,18 @@ class SuggestionServiceTest extends TestCase
         self::assertSame($van, $service->accept($this->commuteSuggestion($user), TripPurpose::FAMILY, VehicleType::OTHER)->getAssignedVehicle());
     }
 
+    public function testADriveKeepsThePlateOfTheProfile(): void
+    {
+        // no vehicle or several: the trip has the plate of the user's settings
+        $tripService = $this->createMock(TripService::class);
+        $tripService->method('createTrip')->willReturnCallback(static fn (User $user, \DateTimeImmutable $date) => (new Trip())->setUser($user)->setDate($date)->setLicensePlate('M-AB 1'));
+        $service = $this->service($tripService);
+        $user = new User(1);
+
+        self::assertSame('M-AB 1', $service->accept($this->commuteSuggestion($user), TripPurpose::BUSINESS, VehicleType::OWN_CAR)->getLicensePlate());
+        self::assertNull($service->accept($this->commuteSuggestion($user), TripPurpose::BUSINESS, VehicleType::PUBLIC_TRANSPORT)->getLicensePlate());
+    }
+
     public function testSuggestionDateUsesUserTimezone(): void
     {
         $user = new User(1);

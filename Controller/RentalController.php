@@ -184,7 +184,7 @@ class RentalController extends AbstractController
         $form = $this->createForm(RentalForm::class, $rental, ['action' => $action, 'amounts_locked' => $amountsLocked]);
         $form->handleRequest($request);
 
-        // The period may be moved into a closed month. A new rental may lie there: it changes no trip of that month.
+        // The period may be moved into a closed month. A new rental may lie there: it takes trips of that month only with the permission.
         if ($form->isSubmitted() && $rental->getId() !== null && !$this->closedAmounts->mayChange($rental, $before)) {
             $form->get('startDate')->addError(new FormError($this->translator->trans('mileage.logbook.error.locked')));
         }
