@@ -55,8 +55,8 @@ class TripAuditListenerTest extends TestCase
         // every vehicle has a trip of the closed month
         $trips = $this->createMock(TripRepository::class);
         $trips->method('findByVehicle')->willReturn([(new Trip())->setUser(new User(1))->setDate(new \DateTimeImmutable('2026-07-01'))]);
-        $service = new MonthLockService($locks, $trips);
-        (new TripAuditListener($service, $authorization, $tokens))->onFlush(new OnFlushEventArgs($entityManager));
+        $service = new MonthLockService($locks, $trips, $tokens, $authorization);
+        (new TripAuditListener($service, $tokens))->onFlush(new OnFlushEventArgs($entityManager));
     }
 
     private function rental(string $start, string $end): Rental

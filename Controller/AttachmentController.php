@@ -90,7 +90,7 @@ class AttachmentController extends AbstractController
 
         $trip = $attachment->getTrip();
         $rental = $attachment->getRental();
-        if ($this->lockService->isAttachmentLocked($attachment) && !$this->isGranted('edit_locked_mileage')) {
+        if (!$this->lockService->mayChange($attachment)) {
             $this->flashError($this->translator->trans('mileage.attachment.error.locked'));
         } else {
             // the database first: the file stays when the delete is refused

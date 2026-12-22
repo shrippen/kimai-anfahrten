@@ -157,7 +157,7 @@ class MileageApiController extends AbstractController
     public function delete(Trip $trip): Response
     {
         $user = $trip->getUser();
-        if ($user !== $this->getUser() ? !$this->isGranted('delete_other_mileage') : !$this->isGranted('delete_own_mileage')) {
+        if (!$this->canDeleteTripsOf($user)) {
             throw $this->createAccessDeniedException();
         }
         $this->assertNotLocked($trip);
@@ -285,7 +285,7 @@ class MileageApiController extends AbstractController
         if ($suggestion->getStatus() !== SuggestionStatus::OPEN) {
             return $this->json(['error' => 'suggestion is not open'], Response::HTTP_CONFLICT);
         }
-        if ($this->lockService->isLocked($user, $suggestion->getDate()) && !$this->isGranted('edit_locked_mileage')) {
+        if (!$this->lockService->mayChangeDay($user, $suggestion->getDate())) {
             throw $this->createAccessDeniedException('This month of the logbook is closed.');
         }
         $data = $this->payload($request);
@@ -338,7 +338,7 @@ class MileageApiController extends AbstractController
      */
     private function save(Trip $trip, array $data, int $status, array $errors = []): JsonResponse
     {
-        $wasLocked = $trip->getId() !== null && $this->lockService->isTripLocked($trip);
+        $mayChange = $trip->getId() === null || $this->lockService->mayChange($trip);
 
         $errors += $this->mapper->apply($trip, $data);
         if (\array_key_exists('vehicleId', $data)) {
@@ -359,9 +359,11 @@ class MileageApiController extends AbstractController
         if ($errors !== []) {
             return $this->json(['errors' => $errors], Response::HTTP_BAD_REQUEST);
         }
-        if ($wasLocked || $this->lockService->isTripLocked($trip)) {
-            $this->assertNotLocked($trip);
+        // Moving a trip out of a closed month is a change of that month, too.
+        if (!$mayChange) {
+            throw $this->createAccessDeniedException('This month of the logbook is closed.');
         }
+        $this->assertNotLocked($trip);
 
         $this->tripService->prepare($trip);
         $this->tripRepository->save($trip);
@@ -519,14 +521,14 @@ class MileageApiController extends AbstractController
 
     private function assertCanEdit(?User $user): void
     {
-        if ($user === $this->getUser() ? !$this->isGranted('edit_own_mileage') : !$this->isGranted('edit_other_mileage')) {
+        if (!$this->canEditTripsOf($user)) {
             throw $this->createAccessDeniedException();
         }
     }
 
     private function assertNotLocked(Trip $trip): void
     {
-        if ($this->lockService->isTripLocked($trip) && !$this->isGranted('edit_locked_mileage')) {
+        if (!$this->lockService->mayChange($trip)) {
             throw $this->createAccessDeniedException('This month of the logbook is closed.');
         }
     }

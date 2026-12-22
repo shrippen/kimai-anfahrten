@@ -79,7 +79,7 @@ class LogbookController extends AbstractController
             'locks' => $this->lockRepository->findByUserAndYear($user, $year),
             'print' => $request->query->getBoolean('print'),
             'can_edit' => $this->canEditTripsOf($user),
-            'edit_locked' => $this->isGranted('edit_locked_mileage'),
+            'edit_locked' => $this->lockService->mayEditLocked(),
             'period' => [
                 'prev' => $this->generateUrl('mileage_logbook', ['id' => $vehicle->getId(), 'year' => $year - 1]),
                 'next' => $this->generateUrl('mileage_logbook', ['id' => $vehicle->getId(), 'year' => $year + 1]),

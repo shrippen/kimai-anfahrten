@@ -143,7 +143,7 @@ class TripController extends AbstractController
             'dawarich_configured' => $this->configuration->isDawarichConfigured($user),
             'open_suggestions' => $this->suggestionRepository->countOpen($user),
             'locks' => $this->lockRepository->findByUserAndYear($user, $year),
-            'edit_locked' => $this->isGranted('edit_locked_mileage'),
+            'edit_locked' => $this->lockService->mayEditLocked(),
             'period' => [
                 'unit' => $month !== null ? 'month' : 'year',
                 'label' => $label,
@@ -216,7 +216,7 @@ class TripController extends AbstractController
 
         if ($request->isMethod('POST')) {
             $this->assertCsrf($request, 'mileage_trip_delete' . $trip->getId());
-            if (!$this->mayChangeLocked($trip)) {
+            if (!$this->lockService->mayChange($trip)) {
                 $this->flashError($this->translator->trans('mileage.logbook.error.locked'));
 
                 return $this->kpuFormSuccess($request, 'mileage_trips', $redirect);
@@ -267,7 +267,7 @@ class TripController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             /** @var array{distance: float, dates: list<string>} $data */
             $data = $form->getData();
-            $result = $this->commuteGenerator->create($user, $data['dates'], (float) $data['distance'], $year, $month, $this->isGranted('edit_locked_mileage'));
+            $result = $this->commuteGenerator->create($user, $data['dates'], (float) $data['distance'], $year, $month);
             $this->addFlash('kpu_result', $this->translator->trans('mileage.commute.created', ['%count%' => $result['created']]));
             if ($result['locked'] > 0) {
                 $this->flashWarning($this->translator->trans('mileage.logbook.error.locked'));
@@ -364,7 +364,7 @@ class TripController extends AbstractController
         $dawarich = $this->configuration->isDawarichConfigured($owner);
 
         // Closed month without "edit_locked_mileage": the trip is shown read-only, receipts can still be added.
-        $readOnly = $trip->getId() !== null && !$this->mayChangeLocked($trip);
+        $readOnly = $trip->getId() !== null && !$this->lockService->mayChange($trip);
         if ($readOnly && $request->isMethod('POST')) {
             $this->flashError($this->translator->trans('mileage.logbook.error.locked'));
 
@@ -399,7 +399,7 @@ class TripController extends AbstractController
             $form->get('measureFrom')->setData($from);
             $form->get('measureTo')->setData($to);
         } elseif ($form->isSubmitted() && $form->isValid()) {
-            if (!$this->mayChangeLocked($trip)) {
+            if (!$this->lockService->mayChange($trip)) {
                 $form->get('date')->addError(new FormError($this->translator->trans('mileage.logbook.error.locked')));
             } else {
                 // Take over tax category and plate when a concrete vehicle was picked.
@@ -436,11 +436,6 @@ class TripController extends AbstractController
             'read_only' => $readOnly,
             'back' => $list,
         ]);
-    }
-
-    private function mayChangeLocked(Trip $trip): bool
-    {
-        return !$this->lockService->isTripLocked($trip) || $this->isGranted('edit_locked_mileage');
     }
 
     /**

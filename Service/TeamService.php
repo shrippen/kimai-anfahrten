@@ -5,9 +5,10 @@ namespace KimaiPlugin\MileageBundle\Service;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
- * Who may see and approve whose trips.
+ * Who may see, change, delete and approve whose trips. Pages, API and menu ask here.
  */
 class TeamService
 {
@@ -42,6 +43,31 @@ class TeamService
         usort($users, static fn (User $a, User $b) => strcasecmp((string) $a->getDisplayName(), (string) $b->getDisplayName()));
 
         return $users;
+    }
+
+    /**
+     * Own trips; everybody with view_other/edit_other; team leads (view_team_mileage) their members.
+     */
+    public function canView(?UserInterface $current, ?User $owner): bool
+    {
+        if ($owner === null || !$current instanceof User) {
+            return false;
+        }
+        if ($owner === $current || $this->auth->isGranted('view_other_mileage') || $this->auth->isGranted('edit_other_mileage')) {
+            return true;
+        }
+
+        return $this->auth->isGranted('view_team_mileage') && $current->isTeamleadOfUser($owner);
+    }
+
+    public function canEdit(?UserInterface $current, ?User $owner): bool
+    {
+        return $this->auth->isGranted($owner === $current ? 'edit_own_mileage' : 'edit_other_mileage');
+    }
+
+    public function canDelete(?UserInterface $current, ?User $owner): bool
+    {
+        return $this->auth->isGranted($owner === $current ? 'delete_own_mileage' : 'delete_other_mileage');
     }
 
     public function canApprove(User $current, User $member): bool

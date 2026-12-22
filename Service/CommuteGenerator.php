@@ -72,12 +72,12 @@ class CommuteGenerator
 
     /**
      * Creates commutes for the given days of one month. Days outside the month, days that already
-     * have a commute and days of closed months (unless $mayEditLocked) are skipped.
+     * have a commute and days of closed months (without the permission to change them) are skipped.
      *
      * @param string[] $dates Y-m-d
      * @return array{created: int, locked: int} number of created trips and of days skipped because the month is closed
      */
-    public function create(User $user, array $dates, float $distanceKm, int $year, int $month, bool $mayEditLocked = false): array
+    public function create(User $user, array $dates, float $distanceKm, int $year, int $month): array
     {
         $count = 0;
         $locked = 0;
@@ -94,7 +94,7 @@ class CommuteGenerator
             if ($day === false || $day->format('Y-m-d') !== $date || $day->format('Y-n') !== $year . '-' . $month || isset($existing[$date])) {
                 continue;
             }
-            if (!$mayEditLocked && $this->lockService->isLocked($user, $day)) {
+            if (!$this->lockService->mayChangeDay($user, $day)) {
                 $locked++;
                 continue;
             }

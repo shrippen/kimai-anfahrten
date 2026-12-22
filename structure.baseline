@@ -4,11 +4,11 @@
 exclude	Resources/public/leaflet/*
 exclude	Resources/views/_kit/*
 API/MileageApiController.php	MileageApiController::acceptChanges	ccn=16
-Controller/SuggestionController.php	SuggestionController::undoAction	ccn=17
+Controller/SuggestionController.php	SuggestionController::undoAction	ccn=16
 Controller/TeamController.php	TeamController::index	ccn=17
 Controller/TripController.php	TripController::handleForm	ccn=22
 Controller/TripController.php	TripController::index	ccn=18 length=86
-Doctrine/TripAuditListener.php	TripAuditListener::onFlush	ccn=27
+Doctrine/TripAuditListener.php	TripAuditListener::onFlush	ccn=26
 EventSubscriber/SystemConfigurationSubscriber.php	SystemConfigurationSubscriber::onSystemConfiguration	length=112
 Form/TripForm.php	TripForm::buildForm	length=139
 Migrations/Version20260926000000.php	Version20260926000000::up	length=82

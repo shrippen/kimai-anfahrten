@@ -319,7 +319,7 @@ class SuggestionController extends AbstractController
                 // created by the action: remove it again, but only untouched (one audit entry = creation)
                 if (\count($this->auditRepository->findByTrip((int) $trip->getId())) > 1
                     || $this->attachmentRepository->findByTrip($trip) !== []
-                    || ($this->lockService->isTripLocked($trip) && !$this->isGranted('edit_locked_mileage'))) {
+                    || !$this->lockService->mayChange($trip)) {
                     ++$changed;
                     continue;
                 }
@@ -474,7 +474,7 @@ class SuggestionController extends AbstractController
 
     private function isLockedFor(User $user, TripSuggestion $suggestion): bool
     {
-        return !$this->isGranted('edit_locked_mileage') && $this->lockService->isLocked($user, $suggestion->getDate());
+        return !$this->lockService->mayChangeDay($user, $suggestion->getDate());
     }
 
     private function assertEditable(User $user, Request $request, string $csrfId): void

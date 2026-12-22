@@ -3,6 +3,7 @@
 namespace KimaiPlugin\MileageBundle\Tests\Service;
 
 use App\Entity\User;
+use KimaiPlugin\MileageBundle\Entity\Attachment;
 use KimaiPlugin\MileageBundle\Entity\MonthLock;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
@@ -11,6 +12,9 @@ use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 class MonthLockServiceTest extends TestCase
 {
@@ -18,8 +22,9 @@ class MonthLockServiceTest extends TestCase
      * July 2026 is closed.
      *
      * @param Trip[] $trips linked to every rental and vehicle
+     * @param ?bool $mayEditLocked permission of the current user, null = nobody is logged in (console)
      */
-    private function service(array $trips = []): MonthLockService
+    private function service(array $trips = [], ?bool $mayEditLocked = null): MonthLockService
     {
         $locks = $this->createMock(MonthLockRepository::class);
         $locks->method('findLock')->willReturnCallback(
@@ -29,7 +34,12 @@ class MonthLockServiceTest extends TestCase
         $repository->method('findByRental')->willReturn($trips);
         $repository->method('findByVehicle')->willReturn($trips);
 
-        return new MonthLockService($locks, $repository);
+        $tokens = $this->createMock(TokenStorageInterface::class);
+        $tokens->method('getToken')->willReturn($mayEditLocked === null ? null : $this->createMock(TokenInterface::class));
+        $authorization = $this->createMock(AuthorizationCheckerInterface::class);
+        $authorization->method('isGranted')->with('edit_locked_mileage')->willReturn($mayEditLocked ?? true);
+
+        return new MonthLockService($locks, $repository, $tokens, $authorization);
     }
 
     private function rental(User $user, string $start, string $end): Rental
@@ -68,5 +78,50 @@ class MonthLockServiceTest extends TestCase
 
         self::assertFalse($this->service([$open])->isVehicleLocked(new Vehicle()));
         self::assertTrue($this->service([$open, $closed])->isVehicleLocked(new Vehicle()));
+    }
+
+    private function receipt(): Attachment
+    {
+        return new Attachment('stored.pdf', 'receipt.pdf', 'application/pdf', 1);
+    }
+
+    /**
+     * @return iterable<string, array{?bool, bool}>
+     */
+    public static function permissions(): iterable
+    {
+        yield 'without the permission' => [false, false];
+        yield 'with the permission' => [true, true];
+        yield 'nobody logged in' => [null, false];
+    }
+
+    /**
+     * @dataProvider permissions
+     */
+    public function testWhatMayBeChangedInAClosedMonth(?bool $permission, bool $expected): void
+    {
+        $user = new User(1);
+        $service = $this->service([], $permission);
+        $day = new \DateTimeImmutable('2026-07-15');
+        $trip = (new Trip())->setUser($user)->setDate($day);
+
+        self::assertSame($expected, $service->mayChange($trip));
+        self::assertSame($expected, $service->mayChange($this->rental($user, '2026-07-10', '2026-07-12')));
+        self::assertSame($expected, $service->mayChange($this->receipt()->setTrip($trip)));
+        self::assertSame($expected, $service->mayChangeDay($user, $day));
+        self::assertSame($expected, $service->mayEditLocked());
+    }
+
+    public function testOpenMonthsMayBeChangedByEverybody(): void
+    {
+        $user = new User(1);
+        $service = $this->service();
+        $day = new \DateTimeImmutable('2026-08-15');
+        $trip = (new Trip())->setUser($user)->setDate($day);
+
+        self::assertTrue($service->mayChange($trip));
+        self::assertTrue($service->mayChange($this->rental($user, '2026-08-10', '2026-08-12')));
+        self::assertTrue($service->mayChange($this->receipt()->setTrip($trip)));
+        self::assertTrue($service->mayChangeDay($user, $day));
     }
 }

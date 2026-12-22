@@ -22,10 +22,20 @@ namespace App\Configuration {
     }
 }
 
+namespace App\Repository {
+    if (!class_exists(UserRepository::class, false)) {
+        class UserRepository
+        {
+        }
+    }
+}
+
 namespace App\Entity {
     if (!class_exists(User::class, false)) {
-        class User
+        class User implements \Symfony\Component\Security\Core\User\UserInterface
         {
+            /** @var User[] */
+            private array $members = [];
             private ?int $id = null;
             /** @var array<string, bool|int|float|string|null> */
             private array $preferences = [];
@@ -43,6 +53,26 @@ namespace App\Entity {
             public function getUserIdentifier(): string
             {
                 return 'user' . $this->id;
+            }
+
+            public function getRoles(): array
+            {
+                return ['ROLE_USER'];
+            }
+
+            public function eraseCredentials(): void
+            {
+            }
+
+            /** Test helper: makes this user the team lead of the given ones. */
+            public function setMembers(User ...$members): void
+            {
+                $this->members = $members;
+            }
+
+            public function isTeamleadOfUser(User $user): bool
+            {
+                return \in_array($user, $this->members, true);
             }
 
             public function getDisplayName(): string

@@ -118,7 +118,7 @@ class ImportTest extends TestCase
     public function testRowsInClosedMonthsAreReported(): void
     {
         $locks = $this->createMock(MonthLockService::class);
-        $locks->method('isTripLocked')->willReturnCallback(static fn (Trip $t) => $t->getDate()?->format('Y-m') === '2026-07');
+        $locks->method('mayChange')->willReturnCallback(static fn (Trip $t) => $t->getDate()?->format('Y-m') !== '2026-07');
         $importer = $this->importer([], $locks);
         $rows = $importer->parse("Datum;km\n2026-07-15;4\n2026-08-15;5\n")['rows'];
 
@@ -126,9 +126,6 @@ class ImportTest extends TestCase
         self::assertSame(['date' => 'mileage.logbook.error.locked'], $built[0]['errors']);
         self::assertNull($built[0]['trip']);
         self::assertNotNull($built[1]['trip']);
-
-        // with "edit_locked_mileage" the row is fine
-        self::assertSame([], $importer->build(new User(1), $rows, true)[0]['errors']);
     }
 
     public function testQuotedLineBreaks(): void

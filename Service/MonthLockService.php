@@ -11,7 +11,13 @@ use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\MonthStatus;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
+/**
+ * Which months are closed, and what the current user may change in them. Pages, API, import and the guard on
+ * every write ask here.
+ */
 class MonthLockService
 {
     /** @var array<string, bool> */
@@ -20,7 +26,37 @@ class MonthLockService
     public function __construct(
         private readonly MonthLockRepository $repository,
         private readonly TripRepository $tripRepository,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly AuthorizationCheckerInterface $authorizationChecker,
     ) {
+    }
+
+    /**
+     * May the current user change or delete this? Yes in open months, in closed ones only with "edit_locked_mileage".
+     */
+    public function mayChange(Trip|Rental|Attachment $record): bool
+    {
+        $locked = match (true) {
+            $record instanceof Trip => $this->isTripLocked($record),
+            $record instanceof Rental => $this->isRentalLocked($record),
+            $record instanceof Attachment => $this->isAttachmentLocked($record),
+        };
+
+        return !$locked || $this->mayEditLocked();
+    }
+
+    /**
+     * The same for a day of a user without a trip yet, e.g. a suggestion or a commute to create.
+     */
+    public function mayChangeDay(User $user, \DateTimeInterface $day): bool
+    {
+        return !$this->isLocked($user, $day) || $this->mayEditLocked();
+    }
+
+    public function mayEditLocked(): bool
+    {
+        // Without a logged-in user (console) there is nobody who could have the permission.
+        return $this->tokenStorage->getToken() !== null && $this->authorizationChecker->isGranted('edit_locked_mileage');
     }
 
     public function isLocked(User $user, \DateTimeInterface $date): bool

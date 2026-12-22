@@ -15,7 +15,6 @@ use KimaiPlugin\MileageBundle\Entity\TripAudit;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
-use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 /**
@@ -44,7 +43,6 @@ class TripAuditListener
 
     public function __construct(
         private readonly MonthLockService $lockService,
-        private readonly AuthorizationCheckerInterface $authorizationChecker,
         private readonly TokenStorageInterface $tokenStorage,
     ) {
     }
@@ -64,7 +62,7 @@ class TripAuditListener
 
         foreach ($uow->getScheduledEntityInsertions() as $entity) {
             if ($entity instanceof Trip) {
-                $this->assertWritable($entity);
+                $this->assertMayChange($entity);
                 $this->inserted[] = $entity;
             } elseif ($entity instanceof Attachment && $entity->getTrip()?->getId() !== null) {
                 $this->auditReceipt($args, $entity, TripAudit::RECEIPT_ADD);
@@ -75,9 +73,7 @@ class TripAuditListener
             if (!$entity instanceof Attachment) {
                 continue;
             }
-            if ($this->lockService->isAttachmentLocked($entity)) {
-                $this->assertMayEditLocked();
-            }
+            $this->assertMayChange($entity);
             if ($uow->isScheduledForDelete($entity) && $entity->getTrip()?->getId() !== null && !$uow->isScheduledForDelete($entity->getTrip())) {
                 $this->auditReceipt($args, $entity, TripAudit::RECEIPT_DELETE);
             }
@@ -157,7 +153,11 @@ class TripAuditListener
     private function guardRentals(UnitOfWork $uow): void
     {
         foreach ([...$uow->getScheduledEntityUpdates(), ...$uow->getScheduledEntityDeletions()] as $entity) {
-            if ($entity instanceof Rental && ($this->lockService->isRentalLocked($entity) || $this->wasRentalLocked($uow, $entity))) {
+            if (!$entity instanceof Rental) {
+                continue;
+            }
+            $this->assertMayChange($entity);
+            if ($this->wasRentalLocked($uow, $entity)) {
                 $this->assertMayEditLocked();
             }
         }
@@ -196,19 +196,23 @@ class TripAuditListener
         $em->getUnitOfWork()->computeChangeSet($em->getClassMetadata(TripAudit::class), $audit);
     }
 
-    private function assertWritable(Trip $trip): void
+    private function assertMayChange(Trip|Rental|Attachment $record): void
     {
-        if ($this->lockService->isTripLocked($trip)) {
-            $this->assertMayEditLocked();
+        if (!$this->lockService->mayChange($record)) {
+            $this->refuse();
         }
     }
 
     private function assertMayEditLocked(): void
     {
-        // Without a logged-in user (console) there is nobody who could have the permission.
-        if ($this->tokenStorage->getToken() === null || !$this->authorizationChecker->isGranted('edit_locked_mileage')) {
-            throw new AccessDeniedException('This month of the logbook is closed.');
+        if (!$this->lockService->mayEditLocked()) {
+            $this->refuse();
         }
+    }
+
+    private function refuse(): never
+    {
+        throw new AccessDeniedException('This month of the logbook is closed.');
     }
 
     private function currentUser(): ?User
