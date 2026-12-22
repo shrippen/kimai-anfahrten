@@ -21,7 +21,8 @@ class PlaceMerger
     }
 
     /**
-     * Without a flush. Leaves both when that would change a closed month or lose what the user entered.
+     * Without a flush. Leaves both when trips of a closed month could count differently or what the user entered would be
+     * lost. The check of nights with Dawarich always asks today's places, like after any change to a place.
      *
      * @return bool false: both places stay
      */
