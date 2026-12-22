@@ -32,12 +32,24 @@ class YearComparisonTest extends TestCase
         $rows = array_column((new YearComparison())->rows($current, $previous), null, 'key');
 
         // each year with its own rates: 2025 20 × 0.30 + 10 × 0.38, 2026 30 × 0.38
-        self::assertSame(['key' => 'commute', 'unit' => 'money', 'current' => 11.4, 'previous' => 9.8, 'change' => 1.6], $rows['commute']);
-        self::assertSame(['key' => 'business_km', 'unit' => 'km', 'current' => 0.0, 'previous' => 100.0, 'change' => -100.0], $rows['business_km']);
+        self::assertSame(['key' => 'commute', 'unit' => 'money', 'current' => 11.4, 'previous' => 9.8, 'change' => 1.6, 'uncounted' => false], $rows['commute']);
+        self::assertSame(['key' => 'business_km', 'unit' => 'km', 'current' => 0.0, 'previous' => 100.0, 'change' => -100.0, 'uncounted' => false], $rows['business_km']);
         self::assertSame($previous['total'], $rows['total']['previous']);
         self::assertSame($current['total'], $rows['total']['current']);
         self::assertArrayNotHasKey('meals', $rows);
         self::assertArrayNotHasKey('family', $rows);
+    }
+
+    public function testFamilyTripsOfAnUncountedYearAreMarked(): void
+    {
+        $calculator = new TaxCalculator(new TaxRateSchedule(new MileageConfiguration(new SystemConfiguration([]))), new RentalCostAllocator(), new MealAllowanceCalculator(), new FamilyTripCalculator());
+        $year = fn (int $year) => $calculator->summarize([$this->trip("$year-03-06", 300, TripPurpose::FAMILY)], $year, TaxProfile::EMPLOYEE);
+
+        $rows = array_column((new YearComparison())->rows($year(2026), $year(2025)), null, 'key');
+
+        self::assertSame([0.0, true], [$rows['family_km']['previous'], $rows['family_km']['uncounted']]);
+        self::assertTrue($rows['family']['uncounted']);
+        self::assertFalse($rows['total']['uncounted']);
     }
 
     public function testKmPerMonthWithoutPrivateTrips(): void

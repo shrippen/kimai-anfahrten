@@ -21,7 +21,10 @@
             <tbody>
                 {% for row in comparison.rows %}
                     <tr{% if row.key == 'total' %} class="fw-bold"{% endif %}>
-                        <td>{{ ('mileage.tax.compare.' ~ row.key)|trans }}</td>
+                        <td>
+                            {{ ('mileage.tax.compare.' ~ row.key)|trans }}
+                            {% if row.uncounted %}<div class="small text-body-secondary">{{ 'mileage.tax.family.not_proven'|trans }}</div>{% endif %}
+                        </td>
                         {% for value in [row.current, row.previous] %}<td class="text-end kpu-num">{{ row.unit == 'km' ? mileage.km(value, 0) : value|money('EUR') }}</td>{% endfor %}
                         <td class="text-end kpu-num">{{ _self.change(row) }}</td>
                     </tr>

@@ -131,11 +131,12 @@ class TaxReportController extends AbstractController
     /**
      * @param Trip[] $trips
      * @param array<string, mixed> $summary
-     * @return array<string, mixed>|null see report/_comparison.html.twig, null without trips in the year before
+     * @return array<string, mixed>|null see report/_comparison.html.twig, null without trips in the year before and for a year to come
      */
     private function compare(User $user, int $year, TaxProfile $profile, array $trips, array $summary): ?array
     {
-        $before = $this->tripRepository->findByUserAndYear($user, $year - 1);
+        $currentYear = (int) date('Y');
+        $before = $year <= $currentYear ? $this->tripRepository->findByUserAndYear($user, $year - 1) : [];
         if ($before === []) {
             return null;
         }
@@ -143,7 +144,7 @@ class TaxReportController extends AbstractController
         return [
             'year' => $year,
             'previous_year' => $year - 1,
-            'running' => $year === (int) date('Y'),
+            'running' => $year === $currentYear,
             'rows' => $this->yearComparison->rows($summary, $this->summarize($user, $year - 1, $profile, $before)),
             'months' => ['current' => $this->yearComparison->kmPerMonth($trips), 'previous' => $this->yearComparison->kmPerMonth($before)],
         ];
