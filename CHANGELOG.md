@@ -24,7 +24,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 - The meals are kept in a new table. After updating, run `bin/console kimai:reload -n` and then `bin/console kimai:bundle:mileage:install` (in Docker as `www-data`: `docker exec -u www-data …`). Without the table the trips, team and tax pages fail with an error.
 
 #### Fixed
-- **Tax reports until version 0.11.0 can be too high.** Open the tax report of each year you have used: "Too high before" names the amount and the reason. If it is not there, the year was right in these points. Years with closed months are recalculated, too; saved PDFs stay as they are. Affected are:
+- **Tax reports until version 0.11.0 can be too high.** Open the tax report of each year you have used: "Changed since version 0.11.0" names the amounts and the reasons: a minus means too much, a plus too little. If it is not there, the year was right in these points. Years with closed months are recalculated, too; saved PDFs stay as they are. Affected are:
   - Commutes with "Other" and none of your vehicles, e.g. flights: they get no distance allowance any more (§ 9 (1) sentence 3 no. 4 sentence 3 EStG).
   - Commutes of the self-employed with a business car under the 1% rule: the allowance counted in the total and once more in the non-deductible part (§ 4 (5) sentence 1 no. 6 sentence 3 EStG).
   - Meals when the home was not entered or no trip of the year had the place "Home": nights at home counted as a journey. If it is unknown, the night is now listed under "To review". Enter your home as a place or in the profile.
@@ -53,7 +53,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 - Die Mahlzeiten liegen in einer neuen Tabelle. Nach dem Update `bin/console kimai:reload -n` und danach `bin/console kimai:bundle:mileage:install` ausführen (in Docker als `www-data`: `docker exec -u www-data …`). Ohne die Tabelle brechen Fahrten-, Team- und Steuerseite mit einem Fehler ab.
 
 #### Behoben
-- **Steuerberichte bis Version 0.11.0 können zu hoch sein.** Öffne den Steuerbericht jedes Jahres, das du verwendet hast: „Früher zu hoch“ nennt Betrag und Grund. Steht dort nichts, stimmte das Jahr in diesen Punkten. Auch Jahre mit abgeschlossenen Monaten rechnen neu; gespeicherte PDFs bleiben, wie sie sind. Betroffen sind:
+- **Steuerberichte bis Version 0.11.0 können zu hoch sein.** Öffne den Steuerbericht jedes Jahres, das du verwendet hast: „Geändert seit Version 0.11.0“ nennt Beträge und Gründe: Minus heißt zu viel, Plus zu wenig. Fehlt der Abschnitt, stimmte das Jahr in diesen Punkten. Auch Jahre mit abgeschlossenen Monaten rechnen neu; gespeicherte PDFs bleiben, wie sie sind. Betroffen sind:
   - Arbeitswege mit „Sonstiges“ ohne eingetragenes Fahrzeug, z. B. Flüge: Sie bekommen keine Entfernungspauschale mehr (§ 9 Abs. 1 Satz 3 Nr. 4 Satz 3 EStG).
   - Arbeitswege Selbstständiger mit einem Firmenfahrzeug nach 1-%-Regel: Die Pauschale zählte in der Summe und noch einmal beim nicht abziehbaren Teil (§ 4 Abs. 5 Satz 1 Nr. 6 Satz 3 EStG).
   - Verpflegung, wenn das Zuhause nicht hinterlegt war oder keine Fahrt des Jahres den Ort „Zuhause“ hatte: Nächte daheim zählten als Reise. Ist es unbekannt, steht die Nacht jetzt unter „Zu prüfen“. Hinterlege dein Zuhause als Ort oder im Profil.

@@ -71,7 +71,7 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 - Entfernungspauschale mit den **Sätzen des jeweiligen Jahres** (bis 2025: 0,30 € bzw. 0,38 € ab km 21; ab 2026:
   0,38 € ab km 1), einmal pro Tag, 4.500-€-Deckel ohne PKW, höhere ÖPNV-Kosten.
   Nicht für „Sonstiges“ ohne eingetragenes Fahrzeug (z. B. Flüge) und nicht noch einmal für Fahrzeuge mit 1-%-Regel
-- **Früher zu hoch**: Ergab ein Jahr bis Version 0.11.0 mehr, zeigt der Bericht oben, wie viel und warum
+- **Geändert seit Version 0.11.0**: Ergab ein Jahr damals zu viel oder zu wenig, zeigt der Bericht oben, wie viel und warum
 - **Sammelpunkt** oder Zugang zu einem weiträumigen Einsatzgebiet (für Arbeitnehmer ohne erste Tätigkeitsstätte) als Art
   eines Orts: Erkannte Fahrten von zu Hause dorthin sind Arbeitswege, Fahrten von dort zum Einsatz Dienstreisen
   (§ 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG)

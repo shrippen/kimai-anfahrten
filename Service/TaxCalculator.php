@@ -2,6 +2,7 @@
 
 namespace KimaiPlugin\MileageBundle\Service;
 
+use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\MealRules;
@@ -39,22 +40,21 @@ class TaxCalculator
      * @param Trip[] $trips trips of one user in one year
      * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirmOvernight see MealAllowanceCalculator
      * @param array<string, list<ProvidedMeal>> $providedMeals keyed by day ("YYYY-MM-DD")
+     * @param Place[] $places all places of the user, for the home and the workplace
      * @return array<string, mixed>
      */
-    public function summarize(array $trips, int $year, TaxProfile $profile = TaxProfile::SELF_EMPLOYED, ?\DateTimeZone $timezone = null, ?callable $confirmOvernight = null, array $providedMeals = []): array
+    public function summarize(array $trips, int $year, TaxProfile $profile = TaxProfile::SELF_EMPLOYED, ?\DateTimeZone $timezone = null, ?callable $confirmOvernight = null, array $providedMeals = [], array $places = []): array
     {
         $rates = $this->rateSchedule->forYear($year);
         $allocation = $this->rentalCostAllocator->allocateAll($trips);
 
-        $commute = $this->summarizeCommute($trips, $rates, $profile);
+        $privateUse = $this->privateUse($trips, $rates, $profile);
+        $commute = $this->summarizeCommute($trips, $rates, $privateUse);
         $family = $this->familyCalculator->summarize($trips, $rates, $profile);
         $business = [];
         $private = ['trips' => 0, 'km' => 0.0];
-        $totalKm = 0.0;
 
         foreach ($trips as $trip) {
-            $totalKm += $trip->getTotalDistanceKm();
-
             if ($trip->getPurpose() === TripPurpose::PRIVATE) {
                 $private['trips']++;
                 $private['km'] += $trip->getTotalDistanceKm();
@@ -102,8 +102,8 @@ class TaxCalculator
         ksort($business);
 
         $confirmOvernight = self::askOnce($confirmOvernight);
-        $calculateMeals = fn (MealRules $rules) => $this->mealCalculator->calculate($trips, $rates, $timezone ?? new \DateTimeZone(date_default_timezone_get()), $confirmOvernight, self::employerMeals($providedMeals, $profile), $rules);
-        $meals = $calculateMeals(MealRules::CURRENT);
+        $calculateMeals = fn (MealRules $rules, ?callable $confirm) => $this->mealCalculator->calculate($trips, $rates, $timezone ?? new \DateTimeZone(date_default_timezone_get()), $confirm, self::employerMeals($providedMeals, $profile), $rules, $places);
+        $meals = $calculateMeals(MealRules::CURRENT, $confirmOvernight);
 
         return [
             'profile' => $profile,
@@ -114,10 +114,10 @@ class TaxCalculator
             'business' => $business,
             'business_total' => round($businessTotal, 2),
             'meals' => $meals,
-            'corrections' => self::corrections($year, $commute, $calculateMeals(MealRules::UNTIL_0_11)['amount'] - $meals['amount']),
+            'corrections' => self::corrections($year, $commute, static fn (MealRules $rules) => $calculateMeals($rules, self::silenceIsUnknown($confirmOvernight))),
             'private' => $private,
-            'private_use' => $profile === TaxProfile::SELF_EMPLOYED ? $this->privateUse($trips, $year, $rates) : [],
-            'total_km' => round($totalKm, 1),
+            'private_use' => $privateUse,
+            'total_km' => round(array_sum(array_map(static fn (Trip $trip) => $trip->getTotalDistanceKm(), $trips)), 1),
             'total' => round($commute['amount'] + $family['amount'] + $businessTotal + $meals['amount'], 2),
         ];
     }
@@ -144,26 +144,37 @@ class TaxCalculator
     }
 
     /**
-     * By how much the report was higher until version 0.11.0, so that nobody has to compare old printouts: the
-     * allowance for flights and the second one with the 1 % rule, and nights at home taken for journeys.
+     * What the report got differently until version 0.11.0, so that nobody has to compare old printouts: the allowance
+     * for flights and the second one with the 1 % rule, nights at home taken for journeys, and (meals_low, negative)
+     * journeys it did not count because it did not know the home.
      *
      * @param array<string, mixed> $commute see {@see summarizeCommute()}
-     * @return array<string, float> without what is the same
+     * @param callable(MealRules): array<string, mixed> $calculateMeals
+     * @return array<string, float> how much higher it was, without what is the same
      */
-    private static function corrections(int $year, array $commute, float $meals): array
+    private static function corrections(int $year, array $commute, callable $calculateMeals): array
     {
         if ($year > self::LAST_CORRECTED_YEAR) {
             return [];
         }
 
+        // by day: one that was too high must not hide one that was too low
+        $before = array_column($calculateMeals(MealRules::UNTIL_0_11)['days'], 'amount', 'date');
+        $now = array_column($calculateMeals(MealRules::CURRENT)['days'], 'amount', 'date');
+        $meals = ['meals' => 0.0, 'meals_low' => 0.0];
+        foreach (array_keys($before + $now) as $day) {
+            $difference = ($before[$day] ?? 0.0) - ($now[$day] ?? 0.0);
+            $meals[$difference > 0 ? 'meals' : 'meals_low'] += $difference;
+        }
+
         return array_filter(
-            ['flight' => $commute['flight'], 'one_percent' => $commute['one_percent'], 'meals' => round($meals, 2)],
+            array_map(static fn (float $amount) => round($amount, 2), ['flight' => $commute['flight'], 'one_percent' => $commute['one_percent']] + $meals),
             static fn (float $amount) => $amount !== 0.0,
         );
     }
 
     /**
-     * The meals are calculated twice, but each night is one request to Dawarich.
+     * The meals are calculated more than once, but each night is one request to Dawarich.
      *
      * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirm
      * @return (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null
@@ -183,37 +194,47 @@ class TaxCalculator
     }
 
     /**
-     * The commute with what must not count: flights (§ 9 Abs. 1 Satz 3 Nr. 4 Satz 3 EStG), and days with a car under
-     * the 1 % rule, whose allowance is taken off the non-deductible part already (§ 4 Abs. 5 Satz 1 Nr. 6 Satz 3
-     * EStG, see privateUse()).
+     * Version 0.11.0 counted a night when Dawarich did not answer. That is no difference between the rules, so the
+     * comparison takes such a night as one Dawarich knows nothing about.
+     *
+     * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirm
+     * @return (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null
+     */
+    private static function silenceIsUnknown(?callable $confirm): ?callable
+    {
+        if ($confirm === null) {
+            return null;
+        }
+
+        return static function (Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure) use ($confirm): OvernightCheck {
+            $check = $confirm($leg, $arrival, $departure);
+
+            return $check === OvernightCheck::UNAVAILABLE ? OvernightCheck::UNKNOWN : $check;
+        };
+    }
+
+    /**
+     * The commute with what must not count: flights (§ 9 Abs. 1 Satz 3 Nr. 4 Satz 3 EStG), and the allowance that the
+     * 1 % rule took off the non-deductible part already (§ 4 Abs. 5 Satz 1 Nr. 6 Satz 3 EStG, see privateUse()).
      *
      * @param Trip[] $trips
+     * @param list<array<string, mixed>> $privateUse
      * @return array<string, mixed> of {@see commuteAllowance()} and other = trips that may be flights, flight and
      *     one_percent = allowance left out for these two reasons
      */
-    private function summarizeCommute(array $trips, TaxRates $rates, TaxProfile $profile): array
+    private function summarizeCommute(array $trips, TaxRates $rates, array $privateUse): array
     {
         $all = array_filter($trips, static fn (Trip $trip) => $trip->getPurpose() === TripPurpose::COMMUTE);
         $ground = array_filter($all, static fn (Trip $trip) => !$trip->mayBeFlight());
-
-        $netted = [];
-        foreach ($profile === TaxProfile::SELF_EMPLOYED ? $ground : [] as $trip) {
-            if (self::usesOnePercent($trip->getAssignedVehicle())) {
-                $netted[$trip->getDate()?->format('Y-m-d') ?? ''] = true;
-            }
-        }
-        $counted = array_filter($ground, static fn (Trip $trip) => !isset($netted[$trip->getDate()?->format('Y-m-d') ?? '']));
-
         $driven = $this->commuteAllowance($ground, $rates);
-        $result = $this->commuteAllowance($counted, $rates);
+        $amount = round(max(0.0, $driven['amount'] - array_sum(array_column($privateUse, 'commute_netted'))), 2);
 
         return [
-            'days' => $driven['days'],
-            'km' => $driven['km'],
+            'amount' => $amount,
             'other' => \count($all) - \count($ground),
             'flight' => round($this->commuteAllowance($all, $rates)['amount'] - $driven['amount'], 2),
-            'one_percent' => round($driven['amount'] - $result['amount'], 2),
-        ] + $result;
+            'one_percent' => round($driven['amount'] - $amount, 2),
+        ] + $driven;
     }
 
     private static function usesOnePercent(?Vehicle $vehicle): bool
@@ -284,8 +305,12 @@ class TaxCalculator
      * @param Trip[] $trips
      * @return list<array<string, mixed>>
      */
-    private function privateUse(array $trips, int $year, TaxRates $rates): array
+    private function privateUse(array $trips, TaxRates $rates, TaxProfile $profile): array
     {
+        if ($profile !== TaxProfile::SELF_EMPLOYED) {
+            return [];
+        }
+
         /** @var array<int, array{vehicle: Vehicle, trips: Trip[]}> $vehicles */
         $vehicles = [];
         foreach ($trips as $trip) {
@@ -308,7 +333,7 @@ class TaxCalculator
                 }
             }
             $total = array_sum($km);
-            $months = self::monthsInUse($vehicle, $year);
+            $months = self::monthsInUse($vehicle, $rates->year);
             $row = [
                 'vehicle' => $vehicle,
                 'method' => $vehicle->getPrivateUse(),
@@ -317,6 +342,7 @@ class TaxCalculator
                 'private_share' => $total > 0 ? round(100 * $km['private'] / $total, 2) : 0.0,
                 'one_percent' => null,
                 'commute_addition' => null,
+                'commute_netted' => 0.0,
                 'family_addition' => null,
             ];
 
@@ -331,7 +357,10 @@ class TaxCalculator
                     // minus the Entfernungspauschale, is not deductible.
                     $distance = floor(max($commuteDays));
                     $pauschale = array_sum(array_map(static fn (float $d) => $rates->commuteAmount($d), $commuteDays));
-                    $row['commute_addition'] = round(max(0.0, $base * 0.0003 * $distance * $months - $pauschale), 2);
+                    $flatRate = $base * 0.0003 * $distance * $months;
+                    $row['commute_addition'] = round(max(0.0, $flatRate - $pauschale), 2);
+                    // so much of the allowance is deducted by that
+                    $row['commute_netted'] = round(min($flatRate, $pauschale), 2);
                 }
             }
 

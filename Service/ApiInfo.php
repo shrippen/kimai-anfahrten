@@ -23,7 +23,8 @@ final class ApiInfo
      * commuteCheck = a commute without distance and without the profile's commute distance is a 400,
      * places = GET /api/mileage/places, placesWrite = POST/PATCH /api/mileage/places and coordinates in the places,
      * mealCut = "cut" in the meals of the tax summary, familyTrips = the purposes "family" and "family_back",
-     * "family" in the tax summary, taxCorrections = "corrections" there: by how much it was higher until 0.11.0.
+     * "family" in the tax summary, taxCorrections = "corrections" there: by how much it was higher
+     * (negative: lower) until 0.11.0.
      */
     public const FEATURES = ['tripTimesheet', 'dateRange', 'acceptFields', 'commuteCheck', 'places', 'placesWrite', 'mealCut', 'familyTrips', 'taxCorrections'];
 

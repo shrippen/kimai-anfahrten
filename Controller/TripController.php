@@ -17,6 +17,7 @@ use KimaiPlugin\MileageBundle\Form\CommuteForm;
 use KimaiPlugin\MileageBundle\Form\TripForm;
 use KimaiPlugin\MileageBundle\Repository\AttachmentRepository;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
+use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\ProvidedMealsRepository;
 use KimaiPlugin\MileageBundle\Repository\RentalRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
@@ -51,6 +52,7 @@ class TripController extends AbstractController
     public function __construct(
         private readonly TripRepository $tripRepository,
         private readonly ProvidedMealsRepository $mealsRepository,
+        private readonly PlaceRepository $placeRepository,
         private readonly UserRepository $userRepository,
         private readonly MileageConfiguration $configuration,
         private readonly DawarichClient $dawarichClient,
@@ -137,7 +139,7 @@ class TripController extends AbstractController
             'target_user' => $user,
             'user_param' => $userParam,
             'km' => $km,
-            'summary' => $this->taxCalculator->summarize($trips, $year, $this->configuration->getTaxProfile($user), $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year)),
+            'summary' => $this->taxCalculator->summarize($trips, $year, $this->configuration->getTaxProfile($user), $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year), places: $this->placeRepository->findByUser($user)),
             'can_edit' => $canEdit,
             'can_delete' => $this->canDeleteTripsOf($user),
             'dawarich_configured' => $this->configuration->isDawarichConfigured($user),

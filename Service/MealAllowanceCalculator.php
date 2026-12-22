@@ -9,7 +9,6 @@ use KimaiPlugin\MileageBundle\Enum\OvernightCheck;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
-use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 
 /**
  * Verpflegungsmehraufwand (§ 9 Abs. 4a EStG, for self-employed via § 4 Abs. 5 Nr. 5 EStG).
@@ -46,7 +45,6 @@ class MealAllowanceCalculator
     public function __construct(
         private readonly ?MileageConfiguration $configuration = null,
         private readonly DistanceCalculator $distanceCalculator = new DistanceCalculator(),
-        private readonly ?PlaceRepository $placeRepository = null,
     ) {
     }
 
@@ -55,6 +53,7 @@ class MealAllowanceCalculator
      * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirmOvernight
      *        whether the traveller stayed at the place $trip arrived at between the two times
      * @param array<string, list<ProvidedMeal>> $providedMeals keyed by day ("YYYY-MM-DD")
+     * @param Place[] $userPlaces all places of the user, also those no trip has
      * @return array{
      *     days: list<array{date: string, hours: float, kind: string, amount: float, destination: ?string, three_month: bool, overnight: ?string, meals: list<ProvidedMeal>}>,
      *     review: list<array{date: string, reason: string, destination: ?string}>,
@@ -67,9 +66,9 @@ class MealAllowanceCalculator
      *     amount: float
      * }
      */
-    public function calculate(array $trips, TaxRates $rates, \DateTimeZone $timezone, ?callable $confirmOvernight = null, array $providedMeals = [], MealRules $rules = MealRules::CURRENT): array
+    public function calculate(array $trips, TaxRates $rates, \DateTimeZone $timezone, ?callable $confirmOvernight = null, array $providedMeals = [], MealRules $rules = MealRules::CURRENT, array $userPlaces = []): array
     {
-        $anchors = $this->homeAndWork($trips, $rules);
+        $anchors = $this->homeAndWork($trips, $rules, $userPlaces);
         $business = [];
         $missing = 0;
         foreach ($trips as $trip) {
@@ -318,12 +317,13 @@ class MealAllowanceCalculator
      * the addresses of the profile.
      *
      * @param Trip[] $trips
+     * @param Place[] $userPlaces
      * @return array{known: bool, home: bool, places: list<Place>, names: list<string>} home = the home is known
      */
-    private function homeAndWork(array $trips, MealRules $rules): array
+    private function homeAndWork(array $trips, MealRules $rules, array $userPlaces): array
     {
         $user = ($trips[array_key_first($trips) ?? 0] ?? null)?->getUser();
-        $candidates = $user !== null && $rules === MealRules::CURRENT ? $this->placeRepository?->findByUser($user) ?? [] : [];
+        $candidates = $rules === MealRules::CURRENT ? $userPlaces : [];
         foreach ($trips as $trip) {
             array_push($candidates, $trip->getStartPlace(), $trip->getEndPlace());
         }

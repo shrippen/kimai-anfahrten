@@ -11,7 +11,6 @@ use KimaiPlugin\MileageBundle\Enum\OvernightCheck;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
-use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Service\MealAllowanceCalculator;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\TaxRates;
@@ -406,9 +405,8 @@ class MealAllowanceCalculatorTest extends TestCase
         self::assertSame([28.0, ['no_home'], true], [$result['amount'], array_column($result['review'], 'reason'), $result['hint_home_work']]);
 
         // the home is a place of the user that no trip is linked to
-        $places = $this->createMock(PlaceRepository::class);
-        $places->method('findByUser')->willReturn([$work, (new Place())->setName('Daheim')->setType(PlaceType::HOME)->setLatitude(52.1)->setLongitude(13.0)]);
-        $result = (new MealAllowanceCalculator(placeRepository: $places))->calculate($trips, $this->rates(), $this->tz);
+        $places = [$work, (new Place())->setName('Daheim')->setType(PlaceType::HOME)->setLatitude(52.1)->setLongitude(13.0)];
+        $result = (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz, userPlaces: $places);
         self::assertSame([28.0, []], [$result['amount'], $result['review']]);
     }
 

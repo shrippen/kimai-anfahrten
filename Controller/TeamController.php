@@ -9,6 +9,7 @@ use KimaiPlugin\MileageBundle\Entity\MonthLock;
 use KimaiPlugin\MileageBundle\Enum\MonthStatus;
 use KimaiPlugin\MileageBundle\Form\RejectMonthForm;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
+use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\ProvidedMealsRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
@@ -38,6 +39,7 @@ class TeamController extends AbstractController
         private readonly TeamService $teamService,
         private readonly TripRepository $tripRepository,
         private readonly ProvidedMealsRepository $mealsRepository,
+        private readonly PlaceRepository $placeRepository,
         private readonly MonthLockRepository $lockRepository,
         private readonly MonthLockService $lockService,
         private readonly TaxCalculator $taxCalculator,
@@ -74,7 +76,7 @@ class TeamController extends AbstractController
             foreach ($trips as $trip) {
                 $km[$trip->getPurpose()->kmKey()] += $trip->getTotalDistanceKm();
             }
-            $summary = $trips !== [] ? $this->taxCalculator->summarize($trips, $year, $this->configuration->getTaxProfile($user), $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year)) : null;
+            $summary = $trips !== [] ? $this->taxCalculator->summarize($trips, $year, $this->configuration->getTaxProfile($user), $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year), places: $this->placeRepository->findByUser($user)) : null;
             $lock = $this->lockRepository->findLock($user, $year, $month);
             $canApprove = $lock !== null && $lock->getStatus() === MonthStatus::SUBMITTED && $this->teamService->canApprove($current, $user);
 

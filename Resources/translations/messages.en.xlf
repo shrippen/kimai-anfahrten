@@ -2104,11 +2104,11 @@
       </trans-unit>
       <trans-unit id="m528" resname="mileage.tax.corrections.title">
         <source>mileage.tax.corrections.title</source>
-        <target>Too high before</target>
+        <target>Changed since version 0.11.0</target>
       </trans-unit>
       <trans-unit id="m529" resname="mileage.tax.corrections.hint">
         <source>mileage.tax.corrections.hint</source>
-        <target>Until version 0.11.0 this year came to more, closed months included. If you have an older printout or a tax return made with it, check these amounts.</target>
+        <target>Until version 0.11.0 this year came to another amount, closed months included: too much where there is a minus, too little where there is a plus. If you have an older printout or a tax return made with it, check these amounts.</target>
       </trans-unit>
       <trans-unit id="m530" resname="mileage.tax.corrections.flight">
         <source>mileage.tax.corrections.flight</source>
@@ -2121,6 +2121,10 @@
       <trans-unit id="m532" resname="mileage.tax.corrections.meals">
         <source>mileage.tax.corrections.meals</source>
         <target>Meals for nights at home or without a known home</target>
+      </trans-unit>
+      <trans-unit id="m536" resname="mileage.tax.corrections.meals_low">
+        <source>mileage.tax.corrections.meals_low</source>
+        <target>Meals of journeys that were missing because the home was unknown</target>
       </trans-unit>
       <trans-unit id="m533" resname="mileage.tax.corrections.sum">
         <source>mileage.tax.corrections.sum</source>

@@ -4,9 +4,12 @@ namespace KimaiPlugin\MileageBundle\Tests\Service;
 
 use App\Configuration\SystemConfiguration;
 use App\Entity\User;
+use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
+use KimaiPlugin\MileageBundle\Enum\OvernightCheck;
+use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Enum\PrivateUseMethod;
 use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TaxProfile;
@@ -92,6 +95,62 @@ class TaxTest extends TestCase
         // with a logbook the report nets nothing, so the allowance stays
         $car->setPrivateUse(PrivateUseMethod::LOGBOOK);
         self::assertSame([1320.0, []], [$this->calculator()->summarize($trips, 2025)['total'], $this->calculator()->summarize($trips, 2025)['corrections']]);
+    }
+
+    public function testOnlyTheAllowanceOfTheOnePercentCarIsNetted(): void
+    {
+        $car = (new Vehicle())->setType(VehicleType::OWN_CAR)->setBusinessAsset(true)->setPrivateUse(PrivateUseMethod::ONE_PERCENT)->setListPrice(40000);
+        $byCar = $this->commute('2025-03-03', 20)->setAssignedVehicle($car);
+
+        // the same day by train with a ticket of 60 €: the tickets of the year count, less the 6 € of the car
+        $trips = [$byCar, $this->commute('2025-03-03', 20, VehicleType::PUBLIC_TRANSPORT)->setCosts(60.0), $this->commute('2025-03-04', 20, VehicleType::PUBLIC_TRANSPORT)];
+        $summary = $this->calculator()->summarize($trips, 2025);
+        self::assertSame([['one_percent' => 6.0], 60.0], [$summary['corrections'], $summary['commute']['public_transport_costs']]);
+
+        // 50 km with another car on the same day: 17.40 € - 6 €
+        self::assertSame(11.4, $this->calculator()->summarize([$byCar, $this->commute('2025-03-03', 50)], 2025)['commute']['amount']);
+
+        // 100 € × 0.03 % × 20 km × 12 = 7.20 €: of two days (12 €) only that much was netted
+        $car->setListPrice(100);
+        $summary = $this->calculator()->summarize([$byCar, $this->commute('2025-03-04', 20)->setAssignedVehicle($car)], 2025);
+        self::assertSame([0.0, 4.8, ['one_percent' => 7.2]], [$summary['private_use'][0]['commute_addition'], $summary['commute']['amount'], $summary['corrections']]);
+    }
+
+    private function journey(string $day, int $from, int $to, string $start, string $destination): Trip
+    {
+        return $this->commute($day, 100)->setPurpose(TripPurpose::BUSINESS)->setUser(new User(1))->setStartLocation($start)->setDestination($destination)
+            ->setDepartureAt(new \DateTimeImmutable("$day $from:00 UTC"))->setArrivalAt(new \DateTimeImmutable("$day $to:00 UTC"));
+    }
+
+    public function testTheReportSaysWhatChangedInTheMeals(): void
+    {
+        $utc = new \DateTimeZone('UTC');
+        $work = (new Place())->setName('Praxis')->setType(PlaceType::WORK);
+        $atHome = [
+            $this->journey('2025-03-03', 8, 10, 'Daheim', 'Kunde'),
+            $this->journey('2025-03-03', 16, 18, 'Kunde', 'Daheim'),
+            $this->journey('2025-03-05', 7, 9, 'Daheim', 'Kunde'),
+            $this->journey('2025-03-05', 16, 18, 'Kunde', 'Daheim'),
+            $this->commute('2025-03-06', 0)->setEndPlace($work),
+        ];
+
+        // two days of 14 €, also when the server is silent; before: a journey of 56 €
+        $down = static fn (): OvernightCheck => OvernightCheck::UNAVAILABLE;
+        foreach ([null, $down] as $confirm) {
+            $summary = $this->calculator()->summarize($atHome, 2025, timezone: $utc, confirmOvernight: $confirm, places: [$work]);
+            self::assertSame([28.0, ['meals' => 28.0]], [$summary['meals']['amount'], $summary['corrections']]);
+        }
+
+        // the home is only a place of the user: a journey that was "to review" counts now, so the year was too low
+        $home = (new Place())->setName('Daheim')->setType(PlaceType::HOME);
+        $away = [$this->journey('2025-03-03', 8, 12, 'Daheim', 'Hamburg'), $this->journey('2025-03-05', 8, 12, 'Hamburg', 'Daheim')];
+        $summary = $this->calculator()->summarize($away, 2025, timezone: $utc, places: [$home]);
+        self::assertSame([56.0, ['meals_low' => -56.0]], [$summary['meals']['amount'], $summary['corrections']]);
+
+        // the silence of the server alone is no correction
+        $away[0]->setStartPlace($home);
+        $summary = $this->calculator()->summarize($away, 2025, timezone: $utc, confirmOvernight: $down, places: [$home]);
+        self::assertSame([0.0, []], [$summary['meals']['amount'], $summary['corrections']]);
     }
 
     private function family(string $date, float $km, VehicleType $vehicle = VehicleType::OWN_CAR): Trip

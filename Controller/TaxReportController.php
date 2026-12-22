@@ -9,6 +9,7 @@ use App\Repository\UserRepository;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TaxProfile;
+use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\ProvidedMealsRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
@@ -44,6 +45,7 @@ class TaxReportController extends AbstractController
         private readonly MileagePages $pages,
         private readonly OvernightVisitChecker $overnightChecker,
         private readonly ProvidedMealsRepository $mealsRepository,
+        private readonly PlaceRepository $placeRepository,
         private readonly MonthLockService $lockService,
         private readonly YearComparison $yearComparison,
         private readonly TranslatorInterface $translator,
@@ -125,7 +127,7 @@ class TaxReportController extends AbstractController
         // that uses the user's Dawarich credentials, so only with the right to edit the trips.
         $confirm = $this->canEditTripsOf($user) ? $this->overnightChecker->forUser($user) : null;
 
-        return $this->taxCalculator->summarize($trips, $year, $profile, $user->getDateTimezone(), $confirm, $this->mealsRepository->findMeals($user, $year));
+        return $this->taxCalculator->summarize($trips, $year, $profile, $user->getDateTimezone(), $confirm, $this->mealsRepository->findMeals($user, $year), $this->placeRepository->findByUser($user));
     }
 
     /**
