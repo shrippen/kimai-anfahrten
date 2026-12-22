@@ -113,7 +113,7 @@ class MileageConfiguration
         return $this->float('mileage.commute_cap');
     }
 
-    /** GPS points with a worse accuracy (in metres) are ignored for distance calculation. */
+    /** Nominatim or Photon server for addresses; null = none. */
     public function getGeocoderUrl(): ?string
     {
         $url = $this->nonEmpty($this->configuration->find('mileage.geocoder_url'));

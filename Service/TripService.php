@@ -14,7 +14,8 @@ use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
 
 /**
- * Defaults and links that every newly created trip gets, no matter where it comes from.
+ * New trips with the defaults and links they get no matter where they come from; deletes trips and rentals
+ * together with their receipt files.
  */
 class TripService
 {
