@@ -32,10 +32,11 @@ class PlaceMergerTest extends TestCase
      * @param list<string> $lockedMonths
      * @param list<TripSuggestion> $suggestions
      */
-    private function merge(array $trips, array $lockedMonths = [], array $suggestions = [], int $removed = 1, bool $mayDelete = true): bool
+    private function merge(array $trips, array $lockedMonths = [], array $suggestions = [], int $removed = 1, bool $mayDelete = true, bool $mayChange = true): bool
     {
         $closed = $this->createMock(ClosedAmountService::class);
         $closed->method('mayDelete')->with($this->duplicate)->willReturn($mayDelete);
+        $closed->method('mayChange')->with($this->area)->willReturn($mayChange);
         $places = $this->createMock(PlaceRepository::class);
         $places->expects(self::exactly($removed))->method('remove')->with($this->duplicate, false);
         $tripRepository = $this->createMock(TripRepository::class);
@@ -107,6 +108,13 @@ class PlaceMergerTest extends TestCase
     public function testAPlaceThatClosedMonthsNeedStays(): void
     {
         self::assertFalse($this->merge([], removed: 0, mayDelete: false));
+    }
+
+    public function testAnAddressThatClosedMonthsForbidKeepsBoth(): void
+    {
+        $this->duplicate->setAddress('Weg 1');
+        self::assertFalse($this->merge([], removed: 0, mayChange: false));
+        self::assertNull($this->area->getAddress());
     }
 
     public function testWhatTheUserEnteredIsNotLost(): void

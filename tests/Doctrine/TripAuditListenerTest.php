@@ -16,7 +16,6 @@ use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
-use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
@@ -169,7 +168,8 @@ class TripAuditListenerTest extends TestCase
     }
 
     /**
-     * What changed amounts of the closed July without a word until 0.11.0.
+     * What changed amounts of the closed July without a word until 0.11.0. Doctrine gives the old value of an enum as
+     * its text.
      *
      * @return iterable<string, array{string, string, array<string, array{mixed, mixed}>}>
      */
@@ -179,7 +179,7 @@ class TripAuditListenerTest extends TestCase
         yield 'list price' => ['update', 'vehicle', ['listPrice' => [30000.0, 40000.0]]];
         yield 'vehicle no longer used in July' => ['update', 'vehicle', ['validFrom' => [null, new \DateTimeImmutable('2026-08-01')]]];
         yield 'smaller radius of the home' => ['update', 'home', ['radius' => [500, 150]]];
-        yield 'home becomes another place' => ['update', 'customer', ['type' => [PlaceType::HOME, PlaceType::CUSTOMER]]];
+        yield 'home becomes another place' => ['update', 'customer', ['type' => ['home', 'customer']]];
         yield 'place of a closed trip moves' => ['update', 'customer', ['latitude' => [52.0, 53.0]]];
         yield 'home deleted' => ['delete', 'home', []];
         yield 'place of a closed trip deleted' => ['delete', 'customer', []];
@@ -225,7 +225,8 @@ class TripAuditListenerTest extends TestCase
         $this->flush(['update' => [(new Vehicle())->setUser(new User(1))->setValidTo(new \DateTimeImmutable('2026-08-20'))]], ['name' => ['A', 'B'], 'validTo' => [null, new \DateTimeImmutable('2026-08-20')]]);
         $this->flush(['update' => [$this->record('home')]], ['name' => ['Zuhause', 'Daheim'], 'customer' => [null, null]]);
         $this->flush(['update' => [$this->record('customer')]], ['radius' => [100, 150], 'name' => ['A', 'B']]);
-        $this->flush(['update' => [$this->record('trip')]], ['comment' => [null, 'x'], 'purpose' => [TripPurpose::PRIVATE, TripPurpose::BUSINESS]]);
+        $this->flush(['update' => [$this->record('trip')]], ['comment' => [null, 'x'], 'purpose' => ['private', 'business']]);
+        $this->flush(['update' => [$this->record('customer')]], ['type' => ['other', 'customer']]);
         $this->flush(['insert' => [$this->trip('2026-08-01')->setRental($this->rental('2026-07-30', '2026-08-02'))]]);
     }
 }

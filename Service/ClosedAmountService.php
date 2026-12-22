@@ -25,6 +25,8 @@ class ClosedAmountService
 {
     /** About a metre, like the positions Dawarich sends for the same place. */
     private const SAME_POSITION = 0.00001;
+    /** The form rounds a position to 6 decimals. */
+    private const ROUNDED_POSITION = 0.000001;
 
     public function __construct(
         private readonly MonthLockService $lockService,
@@ -122,8 +124,14 @@ class ClosedAmountService
     {
         $changed = [];
         foreach ($this->amounts($record) as $field => $value) {
-            // dates are new objects after every form
-            if ($value instanceof \DateTimeInterface && $before[$field] instanceof \DateTimeInterface ? $value != $before[$field] : $value !== $before[$field]) {
+            $old = $before[$field];
+            $same = match (true) {
+                // dates are new objects after every form
+                $value instanceof \DateTimeInterface && $old instanceof \DateTimeInterface => $value == $old,
+                \in_array($field, ['latitude', 'longitude'], true) => abs($value - $old) < self::ROUNDED_POSITION,
+                default => $value === $old,
+            };
+            if (!$same) {
                 $changed[] = $field;
             }
         }
@@ -188,10 +196,12 @@ class ClosedAmountService
             return $this->closedMonths($place->getUser()) !== [];
         }
 
-        // trips entered by hand know the home by its name only
+        // trips entered by hand know the home by its name only, e.g. "Home" or "Home, Main Street 1"
         $old = (new Place())->setName((string) $before['name'])->setAddress($before['address']);
+        $was = [$old->getName(), $old->getLabel()];
+        $is = [$place->getName(), $place->getLabel()];
 
-        return $this->hasClosedTripTo($place->getUser(), [$old->getName(), $old->getLabel(), $place->getName(), $place->getLabel()]);
+        return $this->hasClosedTripTo($place->getUser(), [...array_diff($was, $is), ...array_diff($is, $was)]);
     }
 
     /**
@@ -240,7 +250,16 @@ class ClosedAmountService
      */
     private function hasClosedTripTo(?User $user, array $names): bool
     {
-        return $user !== null && $this->anyClosed($this->tripRepository->findByDestination($user, array_values(array_unique(array_filter($names)))));
+        $names = array_values(array_unique(array_filter($names)));
+        if ($user === null || $names === []) {
+            return false;
+        }
+
+        // a trip with a place or a position is recognised by that, not by the name
+        return $this->anyClosed(array_filter(
+            $this->tripRepository->findByDestination($user, $names),
+            static fn (Trip $trip) => $trip->getEndPlace() === null && $trip->getEndCoordinates() === null
+        ));
     }
 
     /**

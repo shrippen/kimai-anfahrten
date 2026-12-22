@@ -228,7 +228,8 @@ class TripAuditListener
         $before = $this->closedAmounts->amounts($entity);
         foreach ($uow->getEntityChangeSet($entity) as $field => $change) {
             if (\array_key_exists($field, $before) && \is_array($change)) {
-                $before[$field] = $change[0];
+                // Doctrine gives the old value of an enum as its text
+                $before[$field] = $before[$field] instanceof \BackedEnum && \is_scalar($change[0]) ? $before[$field]::from($change[0]) : $change[0];
             }
         }
 

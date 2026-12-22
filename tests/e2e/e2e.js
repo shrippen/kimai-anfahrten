@@ -167,6 +167,13 @@ async function closedAmounts(browser) {
   await submit(page, '#remote_form_modal.show [type=submit]');
   check((await page.locator('body').innerText()).includes(refused) && (await texts(page, 'tbody tr')).some((r) => r.startsWith('Zuhause')), 'home cannot be deleted');
 
+  const placed = await (await api('hans', '/api/mileage/places', { method: 'POST', body: JSON.stringify({ name: 'Lager', type: 'other', latitude: 52.4, longitude: 13.2 }) })).json();
+  const typed = await api('hans', `/api/mileage/places/${placed.id}`, { method: 'PATCH', body: JSON.stringify({ type: 'customer' }) });
+  check(typed.ok && (await remove('hans', placed)) === 204, `another place can change its type (${typed.status})`);
+  const trip = await (await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date: '2026-10-15', distanceKm: 3, purpose: 'private', destination: 'Lager' }) })).json();
+  const moved = await api('hans', `/api/mileage/trips/${trip.id}`, { method: 'PATCH', body: JSON.stringify({ purpose: 'business' }) });
+  check(moved.ok && (await api('hans', `/api/mileage/trips/${trip.id}`, { method: 'DELETE' })).ok, `a trip of an open month can change its type (${moved.status})`);
+
   check((await patch('admin', { radius: home.radius + 50 })).ok, 'API: with the permission it can');
   await page.goto(BASE + '/de/mileage/history');
   const entry = (await texts(page, 'tbody tr')).find((r) => r.includes('Ort Zuhause')) ?? '';
