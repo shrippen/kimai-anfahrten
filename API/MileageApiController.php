@@ -17,13 +17,11 @@ use KimaiPlugin\MileageBundle\Enum\TaxProfile;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Enum\TripSource;
 use KimaiPlugin\MileageBundle\Enum\VehicleType;
-use KimaiPlugin\MileageBundle\Repository\AttachmentRepository;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
 use KimaiPlugin\MileageBundle\Service\ApiInfo;
-use KimaiPlugin\MileageBundle\Service\AttachmentStorage;
 use KimaiPlugin\MileageBundle\Service\DateRange;
 use KimaiPlugin\MileageBundle\Service\InvalidInputException;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
@@ -66,8 +64,6 @@ class MileageApiController extends AbstractController
         private readonly ValidatorInterface $validator,
         private readonly EntityManagerInterface $entityManager,
         private readonly TranslatorInterface $translator,
-        private readonly AttachmentRepository $attachmentRepository,
-        private readonly AttachmentStorage $attachmentStorage,
         private readonly PlaceRepository $placeRepository,
         private readonly CustomerRepository $customerRepository,
     ) {
@@ -130,16 +126,12 @@ class MileageApiController extends AbstractController
         $data = $this->payload($request);
 
         $date = isset($data['date']) ? TripMapper::parseDate($data['date']) : new \DateTimeImmutable('today');
-        $trip = $this->tripService->createTrip($user, $date ?? new \DateTimeImmutable('today'));
+        $date ??= new \DateTimeImmutable('today');
+        $isCommute = TripMapper::parsePurpose($data['purpose'] ?? null) === TripPurpose::COMMUTE;
+        $trip = $isCommute ? $this->tripService->createCommute($user, $date) : $this->tripService->createTrip($user, $date);
         $errors = [];
-        if (TripMapper::parsePurpose($data['purpose'] ?? null) === TripPurpose::COMMUTE) {
-            $commuteKm = $this->configuration->getCommuteKm($user);
-            $trip->setDistanceKm($commuteKm)
-                ->setStartLocation($this->configuration->getHomeAddress($user))
-                ->setDestination($this->configuration->getWorkAddress($user));
-            if ($commuteKm === null && (($data['distanceKm'] ?? null) === null || $data['distanceKm'] === '')) {
-                $errors['distanceKm'] = $this->translator->trans('mileage.commute.error.no_distance');
-            }
+        if ($isCommute && $this->configuration->getCommuteKm($user) === null && (($data['distanceKm'] ?? null) === null || $data['distanceKm'] === '')) {
+            $errors['distanceKm'] = $this->translator->trans('mileage.commute.error.no_distance');
         }
 
         return $this->save($trip, $data, Response::HTTP_CREATED, $errors);
@@ -161,11 +153,7 @@ class MileageApiController extends AbstractController
             throw $this->createAccessDeniedException();
         }
         $this->assertNotLocked($trip);
-        // the rows go with the trip (FK cascade), the files have to be removed here
-        foreach ($this->attachmentRepository->findByTrip($trip) as $attachment) {
-            $this->attachmentStorage->delete($attachment);
-        }
-        $this->tripRepository->remove($trip);
+        $this->tripService->delete($trip);
 
         return new Response(null, Response::HTTP_NO_CONTENT);
     }

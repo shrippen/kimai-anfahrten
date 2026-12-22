@@ -25,7 +25,7 @@ and console commands all work on the same trips.
 | – tax | The calculation, pure: rates per year, yearly statement, meal allowances, rental cost shares, logbook checks. Beside it the plausibility check before the tax return, which reads the database. |
 | – detection | From GPS history to suggestions and from suggestions to trips: tracks, places, timesheets, the daily automatic run. |
 | – outside servers | The only code that talks to another server: `DawarichClient`, `GeocoderClient`; the key in `DawarichKeyStore`. |
-| – import, export | Trips from and to CSV and plain arrays (`TripCsvImporter`, `TripCsvExporter`, `TripMapper`, `CsvSafe`). |
+| – import, export | Trips from and to CSV and plain arrays (`TripCsvImporter`, the three `…CsvExporter`, `TripMapper`); `CsvFile` holds the format of every CSV file. |
 | – settings | `MileageConfiguration`: system settings and user preferences with their defaults. |
 | `Controller/` | The pages: trips, logbook, overview, tax report, team, vehicles, places, rentals, suggestions, import, receipts. The two traits hold what pages share: the user whose trips are shown, answers for modals and undo. |
 | `API/` | The REST API for other programs. |
@@ -101,14 +101,8 @@ and console commands all work on the same trips.
   entity manager (not in `AUDIT.md`).
 - Three services build queries themselves: `CommuteGenerator`, `PlausibilityChecker`
   and `SuggestionService` (not in `AUDIT.md`).
-- The defaults of eleven settings stand twice (`AUDIT.md`, finding 3).
-- A new commute is put together in three places (`AUDIT.md`, finding 4); deleting a
-  trip with its receipts stands twice, for rentals a third time
-  (`AUDIT.md`, finding 5).
-- CSV files are written by hand in three places, two of them in pages
-  (`AUDIT.md`, finding 6).
 - The target user is written into addresses 27 times (`AUDIT.md`, finding 7).
-- `Service/` is one flat folder of 42 files and also holds the page headers
+- `Service/` is one flat folder of 45 files and also holds the page headers
   (`MileagePages`) and the API's self-description (`ApiInfo`)
   (`AUDIT.md`, finding 8).
 - The stand-in Dawarich server stands twice, for demo and tests

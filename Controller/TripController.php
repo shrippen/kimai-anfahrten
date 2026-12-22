@@ -21,7 +21,6 @@ use KimaiPlugin\MileageBundle\Repository\RentalRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
-use KimaiPlugin\MileageBundle\Service\AttachmentStorage;
 use KimaiPlugin\MileageBundle\Service\CommuteGenerator;
 use KimaiPlugin\MileageBundle\Service\DawarichClient;
 use KimaiPlugin\MileageBundle\Service\DawarichException;
@@ -63,7 +62,6 @@ class TripController extends AbstractController
         private readonly VehicleRepository $vehicleRepository,
         private readonly RentalRepository $rentalRepository,
         private readonly AttachmentRepository $attachmentRepository,
-        private readonly AttachmentStorage $attachmentStorage,
         private readonly MonthLockService $lockService,
         private readonly MonthLockRepository $lockRepository,
         private readonly MileagePages $pages,
@@ -221,10 +219,7 @@ class TripController extends AbstractController
 
                 return $this->kpuFormSuccess($request, 'mileage_trips', $redirect);
             }
-            foreach ($this->attachmentRepository->findByTrip($trip) as $attachment) {
-                $this->attachmentStorage->delete($attachment);
-            }
-            $this->tripRepository->remove($trip);
+            $this->tripService->delete($trip);
             $this->flashSuccess('action.delete.success');
 
             return $this->kpuFormSuccess($request, 'mileage_trips', $redirect);
@@ -496,22 +491,17 @@ class TripController extends AbstractController
 
     private function prefill(Request $request, User $user): Trip
     {
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $request->query->get('date'));
-        $trip = $this->tripService->createTrip($user, $date !== false ? $date : new \DateTimeImmutable('today'))
-            ->setStartLocation($this->configuration->getHomeAddress($user));
-
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $request->query->get('date')) ?: new \DateTimeImmutable('today');
         $purpose = TripPurpose::tryFrom((string) $request->query->get('purpose'));
-        if ($purpose !== null) {
-            $trip->setPurpose($purpose);
-        }
 
-        if ($trip->getPurpose() === TripPurpose::COMMUTE) {
-            $trip->setDestination($this->configuration->getWorkAddress($user));
-            $commuteKm = $this->configuration->getCommuteKm($user);
-            $trip->setDistanceKm($commuteKm);
-            if ($commuteKm === null && $request->isMethod('GET')) {
+        if ($purpose === TripPurpose::COMMUTE) {
+            $trip = $this->tripService->createCommute($user, $date);
+            if ($this->configuration->getCommuteKm($user) === null && $request->isMethod('GET')) {
                 $this->flashWarning($this->translator->trans('mileage.commute.error.no_distance'));
             }
+        } else {
+            $trip = $this->tripService->createTrip($user, $date)->setStartLocation($this->configuration->getHomeAddress($user));
+            $trip->setPurpose($purpose ?? $trip->getPurpose());
         }
 
         $timesheetId = $request->query->getInt('timesheet');

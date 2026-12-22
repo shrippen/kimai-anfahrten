@@ -17,7 +17,6 @@ class CommuteGenerator
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly TripRepository $tripRepository,
-        private readonly MileageConfiguration $configuration,
         private readonly TripService $tripService,
         private readonly MonthLockService $lockService,
     ) {
@@ -100,11 +99,7 @@ class CommuteGenerator
             }
             $existing[$date] = true;
 
-            $trip = $this->tripService->createTrip($user, $day)
-                ->setPurpose(TripPurpose::COMMUTE)
-                ->setStartLocation($this->configuration->getHomeAddress($user))
-                ->setDestination($this->configuration->getWorkAddress($user))
-                ->setDistanceKm($distanceKm);
+            $trip = $this->tripService->createCommute($user, $day)->setDistanceKm($distanceKm);
 
             $this->tripService->prepare($trip);
             $this->tripRepository->save($trip, false);

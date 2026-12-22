@@ -13,7 +13,6 @@ use KimaiPlugin\MileageBundle\Form\RentalForm;
 use KimaiPlugin\MileageBundle\Repository\AttachmentRepository;
 use KimaiPlugin\MileageBundle\Repository\RentalRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
-use KimaiPlugin\MileageBundle\Service\AttachmentStorage;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use KimaiPlugin\MileageBundle\Service\RentalCostAllocator;
@@ -45,7 +44,6 @@ class RentalController extends AbstractController
         private readonly TripService $tripService,
         private readonly EntityManagerInterface $entityManager,
         private readonly TranslatorInterface $translator,
-        private readonly AttachmentStorage $attachmentStorage,
         private readonly MileagePages $pages,
         private readonly MonthLockService $lockService,
     ) {
@@ -162,11 +160,7 @@ class RentalController extends AbstractController
 
         if ($request->isMethod('POST')) {
             $this->assertCsrf($request, $tokenId);
-            // the rows go with the rental (FK cascade), the files have to be removed here
-            foreach ($this->attachmentRepository->findByRental($rental) as $attachment) {
-                $this->attachmentStorage->delete($attachment);
-            }
-            $this->rentalRepository->remove($rental);
+            $this->tripService->deleteRental($rental);
             $this->flashSuccess('action.delete.success');
 
             return $this->kpuFormSuccess($request, 'mileage_rentals', $list);

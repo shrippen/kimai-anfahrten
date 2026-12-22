@@ -3,9 +3,12 @@
 namespace KimaiPlugin\MileageBundle\Service;
 
 use App\Entity\User;
+use KimaiPlugin\MileageBundle\Entity\Attachment;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Enum\VehicleType;
+use KimaiPlugin\MileageBundle\Repository\AttachmentRepository;
 use KimaiPlugin\MileageBundle\Repository\RentalRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
@@ -22,6 +25,8 @@ class TripService
         private readonly LogbookService $logbookService,
         private readonly MileageConfiguration $configuration,
         private readonly MonthLockService $lockService,
+        private readonly AttachmentRepository $attachmentRepository,
+        private readonly AttachmentStorage $attachmentStorage,
     ) {
     }
 
@@ -42,6 +47,39 @@ class TripService
         }
 
         return $trip;
+    }
+
+    /**
+     * New commute from home to work with addresses and distance from the preferences (distance null when not set there).
+     */
+    public function createCommute(User $user, \DateTimeImmutable $date): Trip
+    {
+        return $this->createTrip($user, $date)
+            ->setPurpose(TripPurpose::COMMUTE)
+            ->setStartLocation($this->configuration->getHomeAddress($user))
+            ->setDestination($this->configuration->getWorkAddress($user))
+            ->setDistanceKm($this->configuration->getCommuteKm($user));
+    }
+
+    /**
+     * Deletes a trip and the files of its receipts; the receipts' rows go with the trip (FK cascade).
+     */
+    public function delete(Trip $trip): void
+    {
+        $receipts = $this->attachmentRepository->findByTrip($trip);
+        // the database first: the files stay when the delete is refused
+        $this->tripRepository->remove($trip);
+        $this->deleteFiles($receipts);
+    }
+
+    /**
+     * The same for a rental; its trips stay.
+     */
+    public function deleteRental(Rental $rental): void
+    {
+        $receipts = $this->attachmentRepository->findByRental($rental);
+        $this->rentalRepository->remove($rental);
+        $this->deleteFiles($receipts);
     }
 
     /**
@@ -103,5 +141,15 @@ class TripService
         }
 
         return \count($trips);
+    }
+
+    /**
+     * @param Attachment[] $receipts
+     */
+    private function deleteFiles(array $receipts): void
+    {
+        foreach ($receipts as $receipt) {
+            $this->attachmentStorage->delete($receipt);
+        }
     }
 }

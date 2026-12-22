@@ -30,6 +30,28 @@ class MileageConfiguration
      */
     public const SECRET_UNCHANGED = '********';
 
+    /**
+     * Values of the system settings that were never saved; the settings form shows the same ones.
+     */
+    public const DEFAULTS = [
+        'mileage.rate_business_car' => 0.30,
+        'mileage.rate_business_motorcycle' => 0.20,
+        'mileage.commute_cap' => 4500.0,
+        'mileage.meal_partial' => 14.0,
+        'mileage.meal_full' => 28.0,
+        // a journey continues when the next leg starts at most this many days later
+        'mileage.journey_max_gap_days' => 14,
+        'mileage.dawarich_user_url' => false,
+        'mileage.map_tiles_url' => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        'mileage.map_attribution' => '© OpenStreetMap contributors',
+        'mileage.auto_detect' => true,
+        'mileage.dawarich_exclude_non_motorized' => true,
+        'mileage.detect_stop_minutes' => 5,
+        'mileage.detect_min_km' => 1.0,
+        // metres
+        'mileage.place_radius' => 200,
+    ];
+
     public function __construct(
         private readonly SystemConfiguration $configuration,
         private readonly ?DawarichKeyStore $keys = null,
@@ -53,9 +75,7 @@ class MileageConfiguration
      */
     public function getExcludedTransportModes(): array
     {
-        $value = $this->configuration->find('mileage.dawarich_exclude_non_motorized');
-
-        return $value === null || (bool) $value ? TransportModeFilter::NON_MOTORIZED : [];
+        return (bool) $this->setting('mileage.dawarich_exclude_non_motorized') ? TransportModeFilter::NON_MOTORIZED : [];
     }
 
     public function isApprovalEnabled(): bool
@@ -65,12 +85,12 @@ class MileageConfiguration
 
     public function getMealPartial(): float
     {
-        return $this->float('mileage.meal_partial', 14.0);
+        return $this->float('mileage.meal_partial');
     }
 
     public function getMealFull(): float
     {
-        return $this->float('mileage.meal_full', 28.0);
+        return $this->float('mileage.meal_full');
     }
 
     public function getTaxProfile(User $user): TaxProfile
@@ -80,17 +100,17 @@ class MileageConfiguration
 
     public function getBusinessCarRate(): float
     {
-        return $this->float('mileage.rate_business_car', 0.30);
+        return $this->float('mileage.rate_business_car');
     }
 
     public function getBusinessMotorcycleRate(): float
     {
-        return $this->float('mileage.rate_business_motorcycle', 0.20);
+        return $this->float('mileage.rate_business_motorcycle');
     }
 
     public function getCommuteCap(): float
     {
-        return $this->float('mileage.commute_cap', 4500.0);
+        return $this->float('mileage.commute_cap');
     }
 
     /** GPS points with a worse accuracy (in metres) are ignored for distance calculation. */
@@ -106,22 +126,17 @@ class MileageConfiguration
      */
     public function getMapTilesUrl(): ?string
     {
-        $value = $this->configuration->find('mileage.map_tiles_url');
-        if ($value === null) {
-            return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-        }
-
-        return $this->nonEmpty($value);
+        return $this->nonEmpty($this->setting('mileage.map_tiles_url'));
     }
 
     public function getMapAttribution(): string
     {
-        return $this->nonEmpty($this->configuration->find('mileage.map_attribution')) ?? '© OpenStreetMap contributors';
+        return $this->nonEmpty($this->configuration->find('mileage.map_attribution')) ?? self::DEFAULTS['mileage.map_attribution'];
     }
 
     public function getDetectStopMinutes(): int
     {
-        return max(1, (int) $this->float('mileage.detect_stop_minutes', 5));
+        return max(1, (int) $this->float('mileage.detect_stop_minutes'));
     }
 
     /**
@@ -130,7 +145,7 @@ class MileageConfiguration
      */
     public function getPlaceRadius(): int
     {
-        return max(10, min(5000, (int) $this->float('mileage.place_radius', 200)));
+        return max(10, min(5000, (int) $this->float('mileage.place_radius')));
     }
 
     /**
@@ -138,7 +153,7 @@ class MileageConfiguration
      */
     public function getJourneyMaxGapDays(): int
     {
-        return max(1, (int) $this->float('mileage.journey_max_gap_days', 14));
+        return max(1, (int) $this->float('mileage.journey_max_gap_days'));
     }
 
     /**
@@ -146,7 +161,7 @@ class MileageConfiguration
      */
     public function isAutoDetectEnabled(User $user): bool
     {
-        return self::flag($this->configuration->find('mileage.auto_detect'))
+        return self::flag($this->setting('mileage.auto_detect'))
             && self::flag($user->getPreferenceValue(self::PREF_AUTO_DETECT));
     }
 
@@ -164,7 +179,7 @@ class MileageConfiguration
 
     public function getDetectMinKm(): float
     {
-        return max(0.1, $this->float('mileage.detect_min_km', 1.0));
+        return max(0.1, $this->float('mileage.detect_min_km'));
     }
 
     /**
@@ -173,7 +188,7 @@ class MileageConfiguration
      */
     public function isUserDawarichUrlAllowed(): bool
     {
-        return (bool) ($this->configuration->find('mileage.dawarich_user_url') ?? false);
+        return (bool) $this->setting('mileage.dawarich_user_url');
     }
 
     public function getDawarichUrl(User $user): ?string
@@ -249,11 +264,16 @@ class MileageConfiguration
         return $this->userString($user, self::PREF_LICENSE_PLATE);
     }
 
-    private function float(string $key, float $default): float
+    private function setting(string $key): string|int|bool|float|null
     {
-        $value = $this->configuration->find($key);
-        if ($value === null || $value === '') {
-            return $default;
+        return $this->configuration->find($key) ?? self::DEFAULTS[$key] ?? null;
+    }
+
+    private function float(string $key): float
+    {
+        $value = $this->setting($key);
+        if ($value === '') {
+            $value = self::DEFAULTS[$key];
         }
 
         return (float) str_replace(',', '.', (string) $value);
