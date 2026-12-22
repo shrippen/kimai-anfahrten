@@ -187,7 +187,22 @@ async function closedAmounts(browser) {
 
 const remove = async (user, place) => (await api(user, `/api/mileage/places/${place.id}`, { method: 'DELETE' })).status;
 
+async function newYearRental(browser) {
+  section('Rental over New Year');
+  const page = await login(browser, 'tina');
+  for (const year of [2025, 2026]) {
+    await page.goto(BASE + `/de/mileage/tax/${year}`);
+    const text = await page.locator('body').innerText();
+    check(/Mietwagen über Silvester[^\n]*\s+-50,00/.test(text) && text.includes('Ein Mietvorgang geht über Silvester'), `${year}: half of the costs, with the difference and a note`);
+  }
+  await page.screenshot({ path: SHOTS + '/new-year-rental.png', fullPage: true });
+  await page.goto(BASE + '/de/mileage/overview?daterange=01.12.2025+-+31.12.2025');
+  check((await page.locator('body').innerText()).includes('50,00'), 'overview of December: half of the costs');
+  await page.close();
+}
+
 async function closedMonths(browser) {
+  await newYearRental(browser);
   await closedRentals(browser);
   await closedVehicles(browser);
   await closedAmounts(browser);

@@ -127,7 +127,7 @@ class TaxReportController extends AbstractController
         // that uses the user's Dawarich credentials, so only with the right to edit the trips.
         $confirm = $this->canEditTripsOf($user) ? $this->overnightChecker->forUser($user) : null;
 
-        return $this->taxCalculator->summarize($trips, $year, $profile, $user->getDateTimezone(), $confirm, $this->mealsRepository->findMeals($user, $year), $this->placeRepository->findByUser($user));
+        return $this->taxCalculator->summarize($trips, $year, $profile, $user->getDateTimezone(), $confirm, $this->mealsRepository->findMeals($user, $year), $this->placeRepository->findByUser($user), $this->tripRepository->findSharingRental($trips));
     }
 
     /**

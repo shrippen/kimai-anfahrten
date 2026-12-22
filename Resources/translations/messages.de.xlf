@@ -2166,6 +2166,14 @@
         <source>mileage.plausibility.family_home_missing</source>
         <target>{1}Vor einer Rückfahrt von der Familie fehlt die Heimfahrt. Nur sie bringt die Entfernungspauschale.|[0,Inf[Vor %count% Rückfahrten von der Familie fehlt die Heimfahrt. Nur sie bringt die Entfernungspauschale.</target>
       </trans-unit>
+      <trans-unit id="m544" resname="mileage.tax.corrections.rental">
+        <source>mileage.tax.corrections.rental</source>
+        <target>Mietwagen über Silvester, in beiden Jahren voll gezählt</target>
+      </trans-unit>
+      <trans-unit id="m545" resname="mileage.plausibility.rental_over_new_year">
+        <source>mileage.plausibility.rental_over_new_year</source>
+        <target>{1}Ein Mietvorgang geht über Silvester. Seine Kosten sind nach Kilometern auf beide Jahre verteilt; steuerlich zählt meist das Jahr, in dem du gezahlt hast.|[0,Inf[%count% Mietvorgänge gehen über Silvester. Ihre Kosten sind nach Kilometern auf beide Jahre verteilt; steuerlich zählt meist das Jahr, in dem du gezahlt hast.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

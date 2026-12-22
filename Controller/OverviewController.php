@@ -73,11 +73,12 @@ class OverviewController extends AbstractController
         }
         $customerId = $customer?->getId() ?? 0;
 
+        $trips = $this->tripRepository->findByUserBetween($user, $from, $to);
         $all = array_values(array_filter(
-            $this->tripRepository->findByUserBetween($user, $from, $to),
+            $trips,
             static fn (Trip $t) => $t->getPurpose() === TripPurpose::BUSINESS
         ));
-        $allocation = $this->allocator->allocateAll($this->tripRepository->findByUserBetween($user, $from, $to));
+        $allocation = $this->allocator->allocateAll($trips, $this->tripRepository->findSharingRental($trips));
 
         $groups = [];
         foreach ($all as $trip) {

@@ -2166,6 +2166,14 @@
         <source>mileage.plausibility.family_home_missing</source>
         <target>{1}The trip home before one way back from the family is missing. Only the trip home has the allowance.|[0,Inf[The trip home before %count% ways back from the family is missing. Only the trip home has the allowance.</target>
       </trans-unit>
+      <trans-unit id="m544" resname="mileage.tax.corrections.rental">
+        <source>mileage.tax.corrections.rental</source>
+        <target>Rental cars over New Year, counted in full in both years</target>
+      </trans-unit>
+      <trans-unit id="m545" resname="mileage.plausibility.rental_over_new_year">
+        <source>mileage.plausibility.rental_over_new_year</source>
+        <target>{1}One rental goes over New Year. Its costs are shared between both years by kilometres; for the tax, the year in which you paid usually counts.|[0,Inf[%count% rentals go over New Year. Their costs are shared between both years by kilometres; for the tax, the year in which you paid usually counts.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

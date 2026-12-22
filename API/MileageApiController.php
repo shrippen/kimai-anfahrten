@@ -313,7 +313,8 @@ class MileageApiController extends AbstractController
     {
         $user = $this->targetUser($request);
         $profile = TaxProfile::tryFrom((string) $request->query->get('profile')) ?? $this->configuration->getTaxProfile($user);
-        $summary = $this->taxCalculator->summarize($this->tripRepository->findByUserAndYear($user, $year), $year, $profile, $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year), places: $this->placeRepository->findByUser($user));
+        $trips = $this->tripRepository->findByUserAndYear($user, $year);
+        $summary = $this->taxCalculator->summarize($trips, $year, $profile, $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year), places: $this->placeRepository->findByUser($user), rentalTrips: $this->tripRepository->findSharingRental($trips));
 
         return $this->json([
             'year' => $year,

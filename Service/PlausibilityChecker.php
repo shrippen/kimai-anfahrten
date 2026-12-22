@@ -141,7 +141,28 @@ class PlausibilityChecker
             $add('info', 'mileage.plausibility.no_absence_data', [], 0);
         }
 
-        return [...$findings, ...self::missingWaysHome($trips)];
+        return [...$findings, ...self::missingWaysHome($trips), ...self::rentalsOverNewYear($trips)];
+    }
+
+    /**
+     * Their costs are shared by km between the years. For the tax they belong to the year of the payment (§ 11 Abs. 2
+     * Satz 1 EStG), which nobody enters here.
+     *
+     * @param Trip[] $trips
+     * @return list<array{level: string, key: string, count: int, dates: list<string>}>
+     */
+    private static function rentalsOverNewYear(array $trips): array
+    {
+        $starts = [];
+        foreach ($trips as $trip) {
+            $rental = $trip->getRental();
+            if ($trip->getPurpose() === TripPurpose::BUSINESS && $rental !== null && $rental->getStartDate()?->format('Y') !== $rental->getEndDate()?->format('Y')) {
+                $starts[spl_object_id($rental)] = (string) $rental->getStartDate()?->format('Y-m-d');
+            }
+        }
+        sort($starts);
+
+        return $starts === [] ? [] : [['level' => 'info', 'key' => 'mileage.plausibility.rental_over_new_year', 'count' => \count($starts), 'dates' => $starts]];
     }
 
     /**

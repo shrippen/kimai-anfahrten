@@ -60,6 +60,24 @@ class TaxTest extends TestCase
         self::assertSame(0.30, $schedule->forYear(2015)->commuteRateFrom21);
     }
 
+    public function testARentalOverNewYearCountsOnce(): void
+    {
+        $rental = (new Rental())->setStartDate(new \DateTimeImmutable('2025-12-30'))->setEndDate(new \DateTimeImmutable('2026-01-02'))->setRentalCosts(300);
+        $trip = static fn (string $date, float $km) => (new Trip())->setDate(new \DateTimeImmutable($date))->setPurpose(TripPurpose::BUSINESS)->setVehicle(VehicleType::RENTAL_CAR)->setDistanceKm($km)->setRental($rental);
+        $before = $trip('2025-12-30', 100);
+        $after = $trip('2026-01-02', 200);
+
+        $old = $this->calculator()->summarize([$before], 2025, rentalTrips: [$before, $after]);
+        $new = $this->calculator()->summarize([$after], 2026, rentalTrips: [$before, $after]);
+
+        self::assertSame([100.0, ['rental' => 200.0]], [$old['total'], $old['corrections']]);
+        self::assertSame([200.0, ['rental' => 100.0]], [$new['total'], $new['corrections']]);
+
+        // the bookkeeping has the costs of a business asset, so nothing was too high
+        $asset = (new Vehicle())->setType(VehicleType::RENTAL_CAR)->setBusinessAsset(true);
+        self::assertSame([], $this->calculator()->summarize([$before->setAssignedVehicle($asset)], 2025, rentalTrips: [$before, $after])['corrections']);
+    }
+
     public function testAFlightToWorkHasNoAllowance(): void
     {
         // 500 km on Monday; on Tuesday a flight and a drive of 20 km

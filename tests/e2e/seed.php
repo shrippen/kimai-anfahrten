@@ -22,6 +22,8 @@ use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
+use KimaiPlugin\MileageBundle\Enum\TripPurpose;
+use KimaiPlugin\MileageBundle\Enum\VehicleType;
 
 $kimai = $argv[1] ?? '';
 require $kimai . '/vendor/autoload.php';
@@ -115,6 +117,13 @@ $em->flush();
 
 // hans' July is closed. Rentals: one in July, one in June that a trip of July is linked to, one in open May.
 $hans = $users->findOneBy(['username' => 'hans']);
+// 100 € over New Year, 100 km in each year
+$tina = $users->findOneBy(['username' => 'tina']);
+$overNewYear = (new Rental())->setUser($tina)->setProvider('New Year Rent')->setRentalCosts(100)->setStartDate(new DateTimeImmutable('2025-12-30'))->setEndDate(new DateTimeImmutable('2026-01-02'));
+$em->persist($overNewYear);
+foreach (['2025-12-30', '2026-01-02'] as $date) {
+    $em->persist((new Trip())->setUser($tina)->setDate(new DateTimeImmutable($date))->setPurpose(TripPurpose::BUSINESS)->setVehicle(VehicleType::RENTAL_CAR)->setDistanceKm(100)->setDestination('Rostock')->setRental($overNewYear));
+}
 foreach (['Closed Rent' => ['07-10', '07-20'], 'Linked Rent' => ['06-28', '06-30'], 'Open Rent' => ['05-04', '05-06']] as $provider => [$start, $end]) {
     $rental = (new Rental())->setUser($hans)->setProvider($provider)->setRentalCosts(100)
         ->setStartDate(new DateTimeImmutable('2026-' . $start))->setEndDate(new DateTimeImmutable('2026-' . $end));

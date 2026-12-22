@@ -41,12 +41,13 @@ class TaxCalculator
      * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirmOvernight see MealAllowanceCalculator
      * @param array<string, list<ProvidedMeal>> $providedMeals keyed by day ("YYYY-MM-DD")
      * @param Place[] $places all places of the user, for the home and the workplace
+     * @param Trip[] $rentalTrips all trips of the rentals of $trips, see {@see RentalCostAllocator::allocateAll()}
      * @return array<string, mixed>
      */
-    public function summarize(array $trips, int $year, TaxProfile $profile = TaxProfile::SELF_EMPLOYED, ?\DateTimeZone $timezone = null, ?callable $confirmOvernight = null, array $providedMeals = [], array $places = []): array
+    public function summarize(array $trips, int $year, TaxProfile $profile = TaxProfile::SELF_EMPLOYED, ?\DateTimeZone $timezone = null, ?callable $confirmOvernight = null, array $providedMeals = [], array $places = [], array $rentalTrips = []): array
     {
         $rates = $this->rateSchedule->forYear($year);
-        $allocation = $this->rentalCostAllocator->allocateAll($trips);
+        $allocation = $this->rentalCostAllocator->allocateAll($trips, $rentalTrips);
 
         $privateUse = $this->privateUse($trips, $rates, $profile);
         $commute = $this->summarizeCommute($trips, $rates, $privateUse);
@@ -118,7 +119,7 @@ class TaxCalculator
             'private_use' => $privateUse,
             'total_km' => round(array_sum(array_map(static fn (Trip $trip) => $trip->getTotalDistanceKm(), $trips)), 1),
             'total' => round($commute['amount'] + $family['amount'] + $businessTotal + $meals['amount'], 2),
-        ] + self::corrections($year, $commute, $calculateMeals);
+        ] + self::corrections($year, $commute, $this->rentalCorrection($trips, $allocation), $calculateMeals);
     }
 
     /**
@@ -144,18 +145,19 @@ class TaxCalculator
 
     /**
      * What the report got differently until version 0.11.0, so that nobody has to compare old printouts: the allowance
-     * for flights and the second one with the 1 % rule, nights at home taken for journeys, and (meals_low, negative)
+     * for flights and the second one with the 1 % rule, costs of rentals over the turn of the year, nights at home taken for journeys, and (meals_low, negative)
      * journeys it did not count because it did not know the home.
      *
      * One night Dawarich gives no answer for can change every later day (three-month rule), so the meals are not
      * compared then.
      *
      * @param array<string, mixed> $commute see {@see summarizeCommute()}
+     * @param float $rental see {@see rentalCorrection()}
      * @param callable(MealRules): array<string, mixed> $calculateMeals
      * @return array{corrections: array<string, float>, corrections_open: bool} how much higher it was, without what is
      *     the same; open = the meals could not be compared
      */
-    private static function corrections(int $year, array $commute, callable $calculateMeals): array
+    private static function corrections(int $year, array $commute, float $rental, callable $calculateMeals): array
     {
         if ($year > self::LAST_CORRECTED_YEAR) {
             return ['corrections' => [], 'corrections_open' => false];
@@ -164,9 +166,29 @@ class TaxCalculator
         $old = $calculateMeals(MealRules::UNTIL_0_11);
         $new = $calculateMeals(MealRules::CURRENT);
         $open = \in_array('unavailable', array_column([...$old['review'], ...$new['review']], 'reason'), true);
-        $amounts = ['flight' => $commute['flight'], 'one_percent' => $commute['one_percent']] + ($open ? [] : self::mealDifferences($old['days'], $new['days']));
+        $amounts = ['flight' => $commute['flight'], 'one_percent' => $commute['one_percent'], 'rental' => $rental] + ($open ? [] : self::mealDifferences($old['days'], $new['days']));
 
         return ['corrections' => array_filter($amounts, static fn (float $amount) => $amount !== 0.0), 'corrections_open' => $open];
+    }
+
+    /**
+     * Until version 0.11.0 each year had the full costs of a rental over the turn of the year.
+     *
+     * @param Trip[] $trips
+     * @param array<int, float> $allocation today's shares
+     */
+    private function rentalCorrection(array $trips, array $allocation): float
+    {
+        $before = $this->rentalCostAllocator->allocateAll($trips);
+        $difference = 0.0;
+        foreach ($trips as $trip) {
+            $id = spl_object_id($trip);
+            if (isset($before[$id]) && $trip->getPurpose() === TripPurpose::BUSINESS && $trip->getAssignedVehicle()?->isBusinessAsset() !== true) {
+                $difference += $before[$id] - $allocation[$id];
+            }
+        }
+
+        return round($difference, 2);
     }
 
     /**

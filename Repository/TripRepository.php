@@ -114,6 +114,25 @@ class TripRepository extends ServiceEntityRepository
     }
 
     /**
+     * All trips of the rentals these trips have, also those outside the period in question: they share the costs.
+     *
+     * @param Trip[] $trips
+     * @return Trip[]
+     */
+    public function findSharingRental(array $trips): array
+    {
+        $rentals = [];
+        foreach ($trips as $trip) {
+            $rental = $trip->getRental();
+            if ($rental !== null) {
+                $rentals[(int) $rental->getId()] = $rental;
+            }
+        }
+
+        return $rentals === [] ? [] : $this->findBy(['rental' => array_values($rentals)]);
+    }
+
+    /**
      * Rental-car trips in the period that are not linked to a rental yet.
      *
      * @return Trip[]
