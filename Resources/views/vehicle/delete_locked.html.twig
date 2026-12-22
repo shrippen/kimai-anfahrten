@@ -1,0 +1,34 @@
+{# Says why a vehicle cannot be deleted, in Kimai's modal (or as page without JS). Params: form, item_name, message, back #}
+{% extends kimai_context.modalRequest ? 'form.html.twig' : 'base.html.twig' %}
+
+{% block main %}
+    {% if kimai_context.modalRequest %}
+        {# Kimai's modal needs a form, there is nothing to submit #}
+        {% embed '@theme/embeds/modal.html.twig' %}
+            {% block modal_id %}form_modal{% endblock %}
+            {% block modal_before %}{{ form_start(form) }}{% endblock %}
+            {% block modal_effects %}{% endblock %}
+            {% block modal_title %}{{ 'mileage.vehicle.delete'|trans }}{% endblock %}
+            {% block modal_body %}
+                <p><strong>{{ item_name }}</strong></p>
+                <p>{{ message }}</p>
+                {{ form_widget(form) }}
+            {% endblock %}
+            {% block modal_footer %}
+                <button type="button" class="btn btn-cancel" data-bs-dismiss="modal">{{ 'action.close'|trans }}</button>
+            {% endblock %}
+            {% block modal_end %}{{ form_end(form) }}{% endblock %}
+        {% endembed %}
+    {% else %}
+        {% embed '@theme/embeds/card.html.twig' %}
+            {% block box_title %}{{ 'mileage.vehicle.delete'|trans }}{% endblock %}
+            {% block box_body %}
+                <p><strong>{{ item_name }}</strong></p>
+                <p>{{ message }}</p>
+            {% endblock %}
+            {% block box_footer %}
+                <a href="{{ back }}" class="btn btn-link">{{ 'back'|trans }}</a>
+            {% endblock %}
+        {% endembed %}
+    {% endif %}
+{% endblock %}

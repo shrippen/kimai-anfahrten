@@ -7,6 +7,7 @@ use KimaiPlugin\MileageBundle\Entity\Attachment;
 use KimaiPlugin\MileageBundle\Entity\MonthLock;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\MonthStatus;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
@@ -53,6 +54,20 @@ class MonthLockService
 
         // a trip can be linked by hand to a rental outside its period
         foreach ($this->tripRepository->findByRental($rental) as $trip) {
+            if ($this->isTripLocked($trip)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Has a trip of a closed month this vehicle?
+     */
+    public function isVehicleLocked(Vehicle $vehicle): bool
+    {
+        foreach ($this->tripRepository->findByVehicle($vehicle) as $trip) {
             if ($this->isTripLocked($trip)) {
                 return true;
             }

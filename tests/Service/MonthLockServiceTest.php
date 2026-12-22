@@ -6,6 +6,7 @@ use App\Entity\User;
 use KimaiPlugin\MileageBundle\Entity\MonthLock;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
@@ -16,7 +17,7 @@ class MonthLockServiceTest extends TestCase
     /**
      * July 2026 is closed.
      *
-     * @param Trip[] $trips linked to every rental
+     * @param Trip[] $trips linked to every rental and vehicle
      */
     private function service(array $trips = []): MonthLockService
     {
@@ -26,6 +27,7 @@ class MonthLockServiceTest extends TestCase
         );
         $repository = $this->createMock(TripRepository::class);
         $repository->method('findByRental')->willReturn($trips);
+        $repository->method('findByVehicle')->willReturn($trips);
 
         return new MonthLockService($locks, $repository);
     }
@@ -56,5 +58,15 @@ class MonthLockServiceTest extends TestCase
         $trip = (new Trip())->setUser($user)->setDate(new \DateTimeImmutable('2026-07-01'));
 
         self::assertTrue($this->service([$trip])->isRentalLocked($this->rental($user, '2026-06-28', '2026-06-30')));
+    }
+
+    public function testVehicleIsLockedByATripOfAClosedMonth(): void
+    {
+        $user = new User(1);
+        $open = (new Trip())->setUser($user)->setDate(new \DateTimeImmutable('2026-06-30'));
+        $closed = (new Trip())->setUser($user)->setDate(new \DateTimeImmutable('2026-07-01'));
+
+        self::assertFalse($this->service([$open])->isVehicleLocked(new Vehicle()));
+        self::assertTrue($this->service([$open, $closed])->isVehicleLocked(new Vehicle()));
     }
 }

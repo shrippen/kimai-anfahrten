@@ -1854,6 +1854,10 @@
         <source>mileage.rental.locked_readonly</source>
         <target>The rental touches a closed month. It can no longer be changed or deleted, but receipts can still be handed in.</target>
       </trans-unit>
+      <trans-unit id="m466" resname="mileage.vehicle.delete_locked">
+        <source>mileage.vehicle.delete_locked</source>
+        <target>Trips of closed months have this vehicle, so it stays. Set it to inactive in "Edit", then it is no longer suggested for new trips.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

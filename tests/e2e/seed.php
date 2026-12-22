@@ -19,6 +19,7 @@ use App\Entity\UserPreference;
 use KimaiPlugin\MileageBundle\Entity\MonthLock;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Entity\Vehicle;
 
 $kimai = $argv[1] ?? '';
 require $kimai . '/vendor/autoload.php';
@@ -116,6 +117,12 @@ foreach (['Closed Rent' => ['07-10', '07-20'], 'Linked Rent' => ['06-28', '06-30
     if ($provider === 'Linked Rent') {
         $em->persist((new Trip())->setUser($hans)->setDate(new DateTimeImmutable('2026-07-01'))->setDistanceKm(30)->setDestination('Rostock')->setRental($rental));
     }
+}
+// inactive, so that they are not preselected for the trips of other steps
+foreach (['Closed Car' => '2026-07-02', 'Open Car' => '2026-05-02'] as $name => $date) {
+    $vehicle = (new Vehicle())->setUser($hans)->setName($name)->setActive(false);
+    $em->persist($vehicle);
+    $em->persist((new Trip())->setUser($hans)->setDate(new DateTimeImmutable($date))->setDistanceKm(12)->setDestination('Potsdam')->setAssignedVehicle($vehicle));
 }
 $em->flush();
 $em->persist(new MonthLock($hans, 2026, 7, $hans));

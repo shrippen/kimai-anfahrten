@@ -11,6 +11,7 @@ use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Form\VehicleForm;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
+use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use Pagerfanta\Adapter\ArrayAdapter;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,6 +31,7 @@ class VehicleController extends AbstractController
         private readonly UserRepository $userRepository,
         private readonly MileagePages $pages,
         private readonly TranslatorInterface $translator,
+        private readonly MonthLockService $lockService,
     ) {
     }
 
@@ -95,6 +97,12 @@ class VehicleController extends AbstractController
         $tokenId = 'mileage_vehicle_delete' . $vehicle->getId();
         $list = $this->listParameters($vehicle);
 
+        // Kept for everybody: the closed logbook would lose its vehicle. The dialog names the way out.
+        $locked = $this->lockService->isVehicleLocked($vehicle);
+        if ($locked && $request->isMethod('POST')) {
+            throw $this->createAccessDeniedException();
+        }
+
         if ($request->isMethod('POST')) {
             $this->assertCsrf($request, $tokenId);
             $this->vehicleRepository->remove($vehicle);
@@ -103,11 +111,11 @@ class VehicleController extends AbstractController
             return $this->kpuFormSuccess($request, 'mileage_vehicles', $list, true);
         }
 
-        return $this->render('@Mileage/_delete.html.twig', [
+        return $this->render($locked ? '@Mileage/vehicle/delete_locked.html.twig' : '@Mileage/_delete.html.twig', [
             'page_setup' => $this->pages->create('mileage_form', 'mileage.vehicle.list', $this->translator->trans('mileage.vehicle.delete'), ['back' => $this->generateUrl('mileage_vehicles', $list)]),
             'form' => $this->createPlainForm($tokenId, $this->generateUrl('mileage_vehicle_delete', ['id' => $vehicle->getId()]), true)->createView(),
             'item_name' => $vehicle->getLabel(),
-            'message' => $this->translator->trans('mileage.vehicle.delete_message'),
+            'message' => $this->translator->trans($locked ? 'mileage.vehicle.delete_locked' : 'mileage.vehicle.delete_message'),
             'back' => $this->generateUrl('mileage_vehicles', $list),
         ]);
     }

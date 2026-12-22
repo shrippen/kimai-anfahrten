@@ -12,6 +12,7 @@ use KimaiPlugin\MileageBundle\Entity\Attachment;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\TripAudit;
+use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
@@ -27,6 +28,9 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  *
  * Rentals: their costs are shared by the trips, so changing or deleting one that touches a closed month
  * needs "edit_locked_mileage", too. A new one changes no trip of a closed month and is allowed.
+ *
+ * Vehicles: one that a trip of a closed month has cannot be deleted, whatever the permission. The database
+ * would clear it from the trip without an entry in the audit log.
  */
 #[AsDoctrineListener(event: Events::onFlush, priority: 50)]
 #[AsDoctrineListener(event: Events::postFlush)]
@@ -56,6 +60,7 @@ class TripAuditListener
         $auditMeta = $em->getClassMetadata(TripAudit::class);
 
         $this->guardRentals($uow);
+        $this->guardVehicles($uow);
 
         foreach ($uow->getScheduledEntityInsertions() as $entity) {
             if ($entity instanceof Trip) {
@@ -154,6 +159,15 @@ class TripAuditListener
         foreach ([...$uow->getScheduledEntityUpdates(), ...$uow->getScheduledEntityDeletions()] as $entity) {
             if ($entity instanceof Rental && ($this->lockService->isRentalLocked($entity) || $this->wasRentalLocked($uow, $entity))) {
                 $this->assertMayEditLocked();
+            }
+        }
+    }
+
+    private function guardVehicles(UnitOfWork $uow): void
+    {
+        foreach ($uow->getScheduledEntityDeletions() as $entity) {
+            if ($entity instanceof Vehicle && $this->lockService->isVehicleLocked($entity)) {
+                throw new AccessDeniedException('A closed month of the logbook has this vehicle.');
             }
         }
     }

@@ -10,6 +10,8 @@ use Doctrine\ORM\UnitOfWork;
 use KimaiPlugin\MileageBundle\Doctrine\TripAuditListener;
 use KimaiPlugin\MileageBundle\Entity\MonthLock;
 use KimaiPlugin\MileageBundle\Entity\Rental;
+use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
@@ -50,7 +52,10 @@ class TripAuditListenerTest extends TestCase
         $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
         $entityManager->method('getClassMetadata')->willReturnCallback(static fn (string $class) => new ClassMetadata($class));
 
-        $service = new MonthLockService($locks, $this->createMock(TripRepository::class));
+        // every vehicle has a trip of the closed month
+        $trips = $this->createMock(TripRepository::class);
+        $trips->method('findByVehicle')->willReturn([(new Trip())->setUser(new User(1))->setDate(new \DateTimeImmutable('2026-07-01'))]);
+        $service = new MonthLockService($locks, $trips);
         (new TripAuditListener($service, $authorization, $tokens))->onFlush(new OnFlushEventArgs($entityManager));
     }
 
@@ -92,5 +97,12 @@ class TripAuditListenerTest extends TestCase
         // a new one changes no trip of the closed month
         $this->flush(['insert' => [$this->rental('2026-07-10', '2026-07-12')]]);
         $this->flush(['delete' => [$this->rental('2026-07-10', '2026-07-12')]], [], self::MAY_EDIT_LOCKED);
+    }
+
+    public function testDeletingAVehicleOfAClosedMonthIsRefusedForEverybody(): void
+    {
+        $this->expectException(AccessDeniedException::class);
+
+        $this->flush(['delete' => [new Vehicle()]], [], self::MAY_EDIT_LOCKED);
     }
 }
