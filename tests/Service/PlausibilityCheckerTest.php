@@ -37,7 +37,7 @@ class PlausibilityCheckerTest extends TestCase
         self::assertNull($dates([$trip('2026-03-06', $home), $trip('2026-03-13', $home), $trip('2026-03-20', $back), $trip('2026-03-20', $home)]));
     }
 
-    public function testARentalOverNewYearIsNamedOnce(): void
+    public function testARentalOverNewYearIsNamed(): void
     {
         $trip = static fn (string $date, TripPurpose $purpose, Rental $rental) => (new Trip())->setDate(new \DateTimeImmutable($date))->setPurpose($purpose)->setVehicle(VehicleType::RENTAL_CAR)->setRental($rental);
         $rental = static fn (string $start, string $end) => (new Rental())->setStartDate(new \DateTimeImmutable($start))->setEndDate(new \DateTimeImmutable($end));
@@ -46,10 +46,11 @@ class PlausibilityCheckerTest extends TestCase
             $trip('2026-01-01', TripPurpose::BUSINESS, $over), $trip('2026-01-02', TripPurpose::BUSINESS, $over),
             $trip('2026-02-02', TripPurpose::BUSINESS, $rental('2026-02-01', '2026-02-03')),
             $trip('2026-12-31', TripPurpose::PRIVATE, $rental('2026-12-31', '2027-01-02')),
+            $trip('2026-12-31', TripPurpose::BUSINESS, $rental('2027-01-01', '2027-01-03')),
         ];
         $findings = array_column($this->checker()->evaluate(new User(1), 2026, $trips, [], []), null, 'key');
 
-        self::assertSame(['level' => 'info', 'key' => 'mileage.plausibility.rental_over_new_year', 'count' => 1, 'dates' => ['2025-12-30']], $findings['mileage.plausibility.rental_over_new_year'] ?? null);
+        self::assertSame(['level' => 'info', 'key' => 'mileage.plausibility.rental_over_new_year', 'count' => 2, 'dates' => ['2025-12-30', '2027-01-01']], $findings['mileage.plausibility.rental_over_new_year'] ?? null);
     }
 
     private function checker(): PlausibilityChecker

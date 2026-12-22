@@ -2168,11 +2168,11 @@
       </trans-unit>
       <trans-unit id="m544" resname="mileage.tax.corrections.rental">
         <source>mileage.tax.corrections.rental</source>
-        <target>Mietwagen über Silvester, in beiden Jahren voll gezählt</target>
+        <target>Mietwagen über Silvester, in beiden Jahren voll gezählt. Hast du die Miete ganz in diesem Jahr gezahlt, stimmte der alte Betrag meist</target>
       </trans-unit>
       <trans-unit id="m545" resname="mileage.plausibility.rental_over_new_year">
         <source>mileage.plausibility.rental_over_new_year</source>
-        <target>{1}Ein Mietvorgang geht über Silvester. Seine Kosten sind nach Kilometern auf beide Jahre verteilt; steuerlich zählt meist das Jahr, in dem du gezahlt hast.|[0,Inf[%count% Mietvorgänge gehen über Silvester. Ihre Kosten sind nach Kilometern auf beide Jahre verteilt; steuerlich zählt meist das Jahr, in dem du gezahlt hast.</target>
+        <target>{1}Ein Mietvorgang geht über Silvester. Hat er Fahrten in beiden Jahren, sind die Kosten nach Kilometern verteilt; steuerlich zählt meist das Jahr, in dem du gezahlt hast.|[0,Inf[%count% Mietvorgänge gehen über Silvester. Haben sie Fahrten in beiden Jahren, sind die Kosten nach Kilometern verteilt; steuerlich zählt meist das Jahr, in dem du gezahlt hast.</target>
       </trans-unit>
     </body>
   </file>

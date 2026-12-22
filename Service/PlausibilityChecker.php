@@ -145,7 +145,7 @@ class PlausibilityChecker
     }
 
     /**
-     * Their costs are shared by km between the years. For the tax they belong to the year of the payment (§ 11 Abs. 2
+     * The costs are shared by km if there are trips in both years, also one outside the rental period. For the tax they belong to the year of the payment (§ 11 Abs. 2
      * Satz 1 EStG), which nobody enters here.
      *
      * @param Trip[] $trips
@@ -156,7 +156,8 @@ class PlausibilityChecker
         $starts = [];
         foreach ($trips as $trip) {
             $rental = $trip->getRental();
-            if ($trip->getPurpose() === TripPurpose::BUSINESS && $rental !== null && $rental->getStartDate()?->format('Y') !== $rental->getEndDate()?->format('Y')) {
+            $years = [$rental?->getStartDate()?->format('Y'), $rental?->getEndDate()?->format('Y'), $trip->getDate()?->format('Y')];
+            if ($trip->getPurpose() === TripPurpose::BUSINESS && $rental !== null && \count(array_unique($years)) > 1) {
                 $starts[spl_object_id($rental)] = (string) $rental->getStartDate()?->format('Y-m-d');
             }
         }

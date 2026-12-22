@@ -76,6 +76,7 @@ class TaxTest extends TestCase
         // the bookkeeping has the costs of a business asset, so nothing was too high
         $asset = (new Vehicle())->setType(VehicleType::RENTAL_CAR)->setBusinessAsset(true);
         self::assertSame([], $this->calculator()->summarize([$before->setAssignedVehicle($asset)], 2025, rentalTrips: [$before, $after])['corrections']);
+        self::assertSame(['rental' => 200.0], $this->calculator()->summarize([$before], 2025, TaxProfile::EMPLOYEE, rentalTrips: [$before, $after])['corrections']);
     }
 
     public function testAFlightToWorkHasNoAllowance(): void

@@ -2168,11 +2168,11 @@
       </trans-unit>
       <trans-unit id="m544" resname="mileage.tax.corrections.rental">
         <source>mileage.tax.corrections.rental</source>
-        <target>Rental cars over New Year, counted in full in both years</target>
+        <target>Rental cars over New Year, counted in full in both years. If you paid all of it in this year, the old amount was mostly right</target>
       </trans-unit>
       <trans-unit id="m545" resname="mileage.plausibility.rental_over_new_year">
         <source>mileage.plausibility.rental_over_new_year</source>
-        <target>{1}One rental goes over New Year. Its costs are shared between both years by kilometres; for the tax, the year in which you paid usually counts.|[0,Inf[%count% rentals go over New Year. Their costs are shared between both years by kilometres; for the tax, the year in which you paid usually counts.</target>
+        <target>{1}One rental goes over New Year. If it has trips in both years, its costs are shared by kilometres; for the tax, the year in which you paid usually counts.|[0,Inf[%count% rentals go over New Year. If they have trips in both years, the costs are shared by kilometres; for the tax, the year in which you paid usually counts.</target>
       </trans-unit>
     </body>
   </file>

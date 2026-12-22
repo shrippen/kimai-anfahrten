@@ -119,7 +119,7 @@ class TaxCalculator
             'private_use' => $privateUse,
             'total_km' => round(array_sum(array_map(static fn (Trip $trip) => $trip->getTotalDistanceKm(), $trips)), 1),
             'total' => round($commute['amount'] + $family['amount'] + $businessTotal + $meals['amount'], 2),
-        ] + self::corrections($year, $commute, $this->rentalCorrection($trips, $allocation), $calculateMeals);
+        ] + self::corrections($year, $commute, $this->rentalCorrection($trips, $allocation, $profile), $calculateMeals);
     }
 
     /**
@@ -177,13 +177,14 @@ class TaxCalculator
      * @param Trip[] $trips
      * @param array<int, float> $allocation today's shares
      */
-    private function rentalCorrection(array $trips, array $allocation): float
+    private function rentalCorrection(array $trips, array $allocation, TaxProfile $profile): float
     {
         $before = $this->rentalCostAllocator->allocateAll($trips);
         $difference = 0.0;
         foreach ($trips as $trip) {
             $id = spl_object_id($trip);
-            if (isset($before[$id]) && $trip->getPurpose() === TripPurpose::BUSINESS && $trip->getAssignedVehicle()?->isBusinessAsset() !== true) {
+            $inBookkeeping = $profile === TaxProfile::SELF_EMPLOYED && $trip->getAssignedVehicle()?->isBusinessAsset() === true;
+            if (isset($before[$id]) && $trip->getPurpose() === TripPurpose::BUSINESS && !$inBookkeeping) {
                 $difference += $before[$id] - $allocation[$id];
             }
         }
