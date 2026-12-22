@@ -13,7 +13,7 @@ Form/TripForm.php	TripForm::buildForm	length=139
 Migrations/Version20260926000000.php	Version20260926000000::up	length=82
 Service/DawarichClient.php	DawarichClient::parseTrack	ccn=17
 Service/LogbookService.php	LogbookService::analyse	ccn=18
-Service/MealAllowanceCalculator.php	MealAllowanceCalculator::calculate	ccn=34 length=143
+Service/MealAllowanceCalculator.php	MealAllowanceCalculator::calculate	ccn=34 length=142
 Service/PlaceInput.php	PlaceInput::apply	ccn=20
 Service/PlausibilityChecker.php	PlausibilityChecker::evaluate	ccn=34 length=92
 Service/TripMapper.php	TripMapper::apply	ccn=37

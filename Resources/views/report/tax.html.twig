@@ -186,7 +186,7 @@
                     {% if editable|length > 0 %}<p class="text-body-secondary small mt-2 mb-0">{{ 'mileage.meal.provided.hint'|trans }}</p>{% endif %}
                     <div class="table-responsive">
                         <table id="mileage-meals" class="table table-sm mt-2 mb-0">
-                            <thead><tr><th>{{ 'mileage.trip.date'|trans }}</th><th>{{ 'mileage.meal.kind'|trans }}</th><th class="text-end d-none d-sm-table-cell">{{ 'mileage.commute.hours'|trans }}</th><th class="d-none d-md-table-cell">{{ 'mileage.trip.destination'|trans }}</th><th>{{ 'mileage.meal.provided'|trans }}</th><th class="text-end">{{ 'mileage.meal.amount'|trans }}</th></tr></thead>
+                            <thead><tr><th>{{ 'mileage.trip.date'|trans }}</th><th>{{ 'mileage.meal.kind'|trans }}</th><th class="text-end d-none d-sm-table-cell">{{ 'mileage.commute.hours'|trans }}</th><th class="d-none d-md-table-cell">{{ 'mileage.trip.destination'|trans }}</th>{% if not self_employed %}<th>{{ 'mileage.meal.provided'|trans }}</th>{% endif %}<th class="text-end">{{ 'mileage.meal.amount'|trans }}</th></tr></thead>
                             <tbody>
                                 {% for d in meals.days %}
                                     <tr class="{{ d.three_month ? 'text-body-secondary' : '' }}">
@@ -194,7 +194,7 @@
                                         <td>{{ ('mileage.meal.kind.' ~ d.kind)|trans }}{% if d.three_month %} ({{ 'mileage.meal.three_month'|trans }}){% endif %}{% if d.overnight %}<div class="text-body-secondary small">{{ ('mileage.meal.overnight.' ~ d.overnight)|trans }}</div>{% endif %}</td>
                                         <td class="text-end d-none d-sm-table-cell kpu-num">{{ d.kind == 'absence' ? (d.hours * 3600)|round|duration : '' }}</td>
                                         <td class="d-none d-md-table-cell">{{ d.destination }}</td>
-                                        <td>
+                                        {% if not self_employed %}<td>
                                             {% if d.date in editable %}
                                                 {% for meal in meal_types %}
                                                     <label class="form-check form-check-inline mb-0"><input type="checkbox" class="form-check-input" form="mileage-meals-form" name="meals[{{ d.date }}][]" value="{{ meal.value }}"{% if meal in d.meals %} checked{% endif %}> {{ meal.label|trans }}</label>
@@ -202,7 +202,7 @@
                                             {% else %}
                                                 {{ d.meals|map(meal => meal.label|trans)|join(', ') }}
                                             {% endif %}
-                                        </td>
+                                        </td>{% endif %}
                                         <td class="text-end kpu-num">{{ d.amount|money('EUR') }}</td>
                                     </tr>
                                 {% endfor %}

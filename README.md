@@ -79,8 +79,9 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
   spätere dort, gilt das als Übernachtung; Dawarich-*Visits* über Mitternacht bestätigen das. Unklare Fälle
   (Zuhause unbekannt, Lücke über 14 Tage — einstellbar, Visit zu Hause) werden nicht gezählt, sondern als
   „zu prüfen" gezeigt; „Übernachtung" an der Fahrt erzwingt die Reise. Das Zeitfenster für die Dawarich-Messung („Von/Bis") ist davon getrennt.
-  **Gestellte Mahlzeiten** kreuzt man im Steuerbericht je Tag an; sie kürzen die Pauschale um 20 % (Frühstück) und je
-  40 % (Mittag-, Abendessen) von 28 €, höchstens auf 0 € (§ 9 Abs. 4a Satz 8 EStG). Zuzahlungen zählen nicht mit.
+  **Vom Arbeitgeber gestellte Mahlzeiten** kreuzt man im Steuerprofil „Arbeitnehmer" im Bericht je Tag an; sie kürzen
+  die Pauschale um 20 % (Frühstück) und je 40 % (Mittag-, Abendessen) von 28 €, höchstens auf 0 € (§ 9 Abs. 4a Satz 8
+  EStG). Zuzahlungen zählen nicht mit.
 - Selbstständige: **Privatnutzung** betrieblicher Fahrzeuge (1-%-Regel inkl. E-Auto/Hybrid-Faktor,
   0,03-%-Zuschlag Wohnung–Betrieb, Privatanteil nach Fahrtenbuch)
 - **Plausibilitätsprüfung**: Arbeitswege ohne Arbeitszeit, am Wochenende, an Urlaubs-/Krankheitstagen
@@ -179,7 +180,7 @@ Authentifizierung mit einem Kimai-API-Token (`Authorization: Bearer …`, *Profi
 | GET | `/api/mileage/suggestions` | offene erkannte Fahrten, optional `?from=…&to=…` wie bei den Fahrten |
 | POST | `/api/mileage/suggestions/{id}/accept` | übernehmen, optional `purpose`, `vehicle`, `project`, `distanceKm`, `comment`, `timesheet` |
 | POST | `/api/mileage/suggestions/{id}/dismiss` | verwerfen |
-| GET | `/api/mileage/tax/2026` | Jahreszusammenfassung |
+| GET | `/api/mileage/tax/2026` | Jahreszusammenfassung (`meals.cut`: Kürzung für gestellte Mahlzeiten) |
 
 Andere Benutzer mit `?user=<id>` (nur mit den passenden Rechten, sonst 403). Ungültige Eingaben ergeben 400 mit
 `{"errors": {"feld": "Meldung"}}`, abgeschlossene Monate ohne `edit_locked_mileage` 403.
@@ -195,7 +196,7 @@ Entfernung eingetragen (oder 0), gibt es ohne `distanceKm` einen Fehler 400 stat
   "installed": true, "pluginVersion": "0.11.0", "apiVersions": ["v1"],
   "permissions": {"view": true, "editOwn": true, "deleteOwn": true, "editLocked": false,
                   "viewTeam": false, "viewOther": false, "editOther": false},
-  "features": ["tripTimesheet", "dateRange", "acceptFields", "commuteCheck", "places", "placesWrite"],
+  "features": ["tripTimesheet", "dateRange", "acceptFields", "commuteCheck", "places", "placesWrite", "mealCut"],
   "profile": {"commuteKm": 12.5, "defaultVehicle": "own_car", "defaultVehicleId": 6, "dawarichConfigured": true},
   "lockedMonths": ["2025-12", "2026-01"]
 }

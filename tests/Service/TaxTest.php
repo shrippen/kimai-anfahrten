@@ -8,6 +8,7 @@ use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\PrivateUseMethod;
+use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TaxProfile;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Enum\VehicleType;
@@ -149,6 +150,24 @@ class TaxTest extends TestCase
         $trip = (new Trip())->setDate(new \DateTimeImmutable('2026-01-02'))->setPurpose(TripPurpose::PRIVATE)->setAssignedVehicle($vehicle);
 
         self::assertSame([], $this->calculator()->summarize([$trip], 2026, TaxProfile::EMPLOYEE)['private_use']);
+    }
+
+    public function testProvidedMealsCutOnlyForEmployees(): void
+    {
+        $tz = new \DateTimeZone('Europe/Berlin');
+        $trips = [];
+        $meals = [];
+        foreach (['2026-03-02', '2026-03-03', '2026-03-04'] as $day) {
+            $trips[] = (new Trip())->setUser(new User(1))->setDate(new \DateTimeImmutable($day))->setPurpose(TripPurpose::BUSINESS)->setDistanceKm(0)
+                ->setDepartureAt(new \DateTimeImmutable($day . ' 07:00', $tz))->setArrivalAt(new \DateTimeImmutable($day . ' 17:30', $tz));
+            $meals[$day] = [ProvidedMeal::BREAKFAST];
+        }
+
+        // 3 days of 14 €, breakfast takes 5.60 € each; exact values, the API passes them on
+        $employee = $this->calculator()->summarize($trips, 2026, TaxProfile::EMPLOYEE, $tz, null, $meals)['meals'];
+        self::assertSame([16.8, 25.2], [$employee['cut'], $employee['amount']]);
+        $selfEmployed = $this->calculator()->summarize($trips, 2026, TaxProfile::SELF_EMPLOYED, $tz, null, $meals)['meals'];
+        self::assertSame([0.0, 42.0], [$selfEmployed['cut'], $selfEmployed['amount']]);
     }
 
     public function testTotalIncludesMeals(): void

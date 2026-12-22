@@ -21,9 +21,10 @@ final class ApiInfo
      * tripTimesheet = "timesheet" on POST/PATCH trips, dateRange = from/to on GET trips and suggestions,
      * acceptFields = project/distanceKm/comment/timesheet on accepting a suggestion (and "timesheet" in its JSON),
      * commuteCheck = a commute without distance and without the profile's commute distance is a 400,
-     * places = GET /api/mileage/places, placesWrite = POST/PATCH /api/mileage/places and coordinates in the places.
+     * places = GET /api/mileage/places, placesWrite = POST/PATCH /api/mileage/places and coordinates in the places,
+     * mealCut = "cut" in the meals of the tax summary.
      */
-    public const FEATURES = ['tripTimesheet', 'dateRange', 'acceptFields', 'commuteCheck', 'places', 'placesWrite'];
+    public const FEATURES = ['tripTimesheet', 'dateRange', 'acceptFields', 'commuteCheck', 'places', 'placesWrite', 'mealCut'];
 
     /**
      * @param array<string, bool> $permissions of the token owner

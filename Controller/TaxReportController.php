@@ -86,7 +86,7 @@ class TaxReportController extends AbstractController
             'target_user' => $user,
             'trip_count' => \count($trips),
             'summary' => $summary,
-            'meal_days' => $this->mealDays($user, $summary['meals']['days']),
+            'meal_days' => $this->mealDays($user, $profile, $summary['meals']['days']),
             'meal_types' => ProvidedMeal::cases(),
             'user_param' => $userParam,
             'profile' => $profile,
@@ -147,14 +147,14 @@ class TaxReportController extends AbstractController
     }
 
     /**
-     * Days whose provided meals the current user may change; none on days without an allowance (three-month rule).
+     * Days whose provided meals the current user may change: only for employees (they cut nothing otherwise), none on days without an allowance (three-month rule).
      *
      * @param list<array{date: string, three_month: bool, ...}> $days
      * @return list<string>
      */
-    private function mealDays(User $user, array $days): array
+    private function mealDays(User $user, TaxProfile $profile, array $days): array
     {
-        if (!$this->canEditTripsOf($user)) {
+        if ($profile !== TaxProfile::EMPLOYEE || !$this->canEditTripsOf($user)) {
             return [];
         }
         $open = array_filter($days, fn (array $day) => !$day['three_month'] && $this->lockService->mayChangeDay($user, new \DateTimeImmutable($day['date'])));

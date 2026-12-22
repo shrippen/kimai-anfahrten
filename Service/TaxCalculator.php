@@ -96,7 +96,7 @@ class TaxCalculator
         }
         ksort($business);
 
-        $meals = $this->mealCalculator->calculate($trips, $rates, $timezone, $confirmOvernight, $providedMeals);
+        $meals = $this->mealCalculator->calculate($trips, $rates, $timezone, $confirmOvernight, self::employerMeals($providedMeals, $profile));
         $privateUse = $profile === TaxProfile::SELF_EMPLOYED ? $this->privateUse($trips, $year, $rates) : [];
 
         return [
@@ -112,6 +112,18 @@ class TaxCalculator
             'total_km' => round($totalKm, 1),
             'total' => round($commute['amount'] + $businessTotal + $meals['amount'], 2),
         ];
+    }
+
+    /**
+     * The law cuts the allowance for meals from the employer. No official source was found for a cut without one, so
+     * the self-employed get none.
+     *
+     * @param array<string, list<ProvidedMeal>> $providedMeals
+     * @return array<string, list<ProvidedMeal>>
+     */
+    private static function employerMeals(array $providedMeals, TaxProfile $profile): array
+    {
+        return $profile === TaxProfile::EMPLOYEE ? $providedMeals : [];
     }
 
     public function businessRate(VehicleType $vehicle, TaxRates $rates): ?float

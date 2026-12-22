@@ -8,7 +8,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 ### English
 
 #### New
-- Provided meals: tick breakfast, lunch and dinner per day in the tax report. They cut the meal allowance by 20 % and 40 % each of the allowance for a full day (§ 9 (4a) sentence 8 EStG), at most down to €0. In closed months this needs `edit_locked_mileage`.
+- Provided meals (tax profile "employee"): tick breakfast, lunch and dinner per day in the tax report. They cut the meal allowance by 20 % and 40 % each of the allowance for a full day (§ 9 (4a) sentence 8 EStG), at most down to €0. In closed months this needs `edit_locked_mileage`. API: `meals.cut` in the tax summary (feature `mealCut`).
 
 #### Note
 - The meals are kept in a new table. After updating, run `bin/console kimai:reload -n` and then `bin/console kimai:bundle:mileage:install` (in Docker as `www-data`: `docker exec -u www-data …`). Without the table the trips, team and tax pages fail with an error.
@@ -22,7 +22,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 ### Deutsch
 
 #### Neu
-- Gestellte Mahlzeiten: Frühstück, Mittag- und Abendessen im Steuerbericht je Tag ankreuzen. Sie kürzen die Verpflegungspauschale um 20 % und je 40 % der Pauschale für einen vollen Tag (§ 9 Abs. 4a Satz 8 EStG), höchstens auf 0 €. In abgeschlossenen Monaten braucht das `edit_locked_mileage`.
+- Gestellte Mahlzeiten (Steuerprofil „Arbeitnehmer“): Frühstück, Mittag- und Abendessen im Steuerbericht je Tag ankreuzen. Sie kürzen die Verpflegungspauschale um 20 % und je 40 % der Pauschale für einen vollen Tag (§ 9 Abs. 4a Satz 8 EStG), höchstens auf 0 €. In abgeschlossenen Monaten braucht das `edit_locked_mileage`. API: `meals.cut` in der Steuerübersicht (Feature `mealCut`).
 
 #### Hinweis
 - Die Mahlzeiten liegen in einer neuen Tabelle. Nach dem Update `bin/console kimai:reload -n` und danach `bin/console kimai:bundle:mileage:install` ausführen (in Docker als `www-data`: `docker exec -u www-data …`). Ohne die Tabelle brechen Fahrten-, Team- und Steuerseite mit einem Fehler ab.

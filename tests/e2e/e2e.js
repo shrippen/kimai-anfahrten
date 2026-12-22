@@ -133,7 +133,8 @@ async function closedVehicles(browser) {
 
 async function providedMeals(browser) {
   section('Provided meals');
-  const url = BASE + '/de/mileage/tax/2026';
+  const report = BASE + '/de/mileage/tax/2026';
+  const url = report + '?profile=employee';
   await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date: '2026-11-10', distanceKm: 80, destination: 'Kunde Fern', departure: '08:00', arrival: '17:15' }) });
   const page = await login(browser, 'hans');
   await page.goto(url);
@@ -149,11 +150,13 @@ async function providedMeals(browser) {
 
   // July of hans is closed
   const token = await page.locator('#mileage-meals-form [name=_token]').inputValue();
-  const closed = await page.request.post(url + '/meals', { form: { _token: token, days: '2026-07-10', 'meals[2026-07-10][]': 'lunch' }, maxRedirects: 0 });
+  const closed = await page.request.post(report + '/meals', { form: { _token: token, days: '2026-07-10', 'meals[2026-07-10][]': 'lunch' }, maxRedirects: 0 });
   check(closed.status() === 403, 'closed month → 403');
 
-  await page.goto(url + '?format=print');
+  await page.goto(url + '&format=print');
   check((await row.innerText()).includes('Frühstück') && await page.locator('#mileage-meals input').count() === 0, 'print names the meal');
+  await page.goto(report + '?profile=self_employed');
+  check((await page.locator('#mileage-meals').textContent()).includes('14,00') && await page.locator('#mileage-meals input').count() === 0, 'no cut for the self-employed');
   await page.close();
 }
 
