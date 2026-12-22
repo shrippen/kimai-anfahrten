@@ -18,6 +18,7 @@ use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Enum\TripSource;
 use KimaiPlugin\MileageBundle\Enum\VehicleType;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
+use KimaiPlugin\MileageBundle\Repository\ProvidedMealsRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
@@ -52,6 +53,7 @@ class MileageApiController extends AbstractController
 
     public function __construct(
         private readonly TripRepository $tripRepository,
+        private readonly ProvidedMealsRepository $mealsRepository,
         private readonly VehicleRepository $vehicleRepository,
         private readonly TripSuggestionRepository $suggestionRepository,
         private readonly UserRepository $userRepository,
@@ -305,7 +307,7 @@ class MileageApiController extends AbstractController
     {
         $user = $this->targetUser($request);
         $profile = TaxProfile::tryFrom((string) $request->query->get('profile')) ?? $this->configuration->getTaxProfile($user);
-        $summary = $this->taxCalculator->summarize($this->tripRepository->findByUserAndYear($user, $year), $year, $profile, $user->getDateTimezone());
+        $summary = $this->taxCalculator->summarize($this->tripRepository->findByUserAndYear($user, $year), $year, $profile, $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year));
 
         return $this->json([
             'year' => $year,

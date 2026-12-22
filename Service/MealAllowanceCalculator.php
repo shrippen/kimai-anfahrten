@@ -5,6 +5,7 @@ namespace KimaiPlugin\MileageBundle\Service;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
+use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 
 /**
@@ -26,7 +27,10 @@ use KimaiPlugin\MileageBundle\Enum\TripPurpose;
  * - three-month rule: at the same destination place (per name for trips entered by hand) the allowance ends after
  *   three months, a break of at least four weeks starts a new period
  *
- * Deliberate simplification: no reduction for meals provided.
+ * - provided meals (from the employer or on their behalf) cut the day's allowance by 20 % (breakfast) and 40 %
+ *   (lunch, dinner) of the rate for a full day, at most down to zero (§ 9 Abs. 4a Satz 8 EStG)
+ *
+ * Deliberate simplification: what the traveller paid for a provided meal (Satz 10) does not lower the cut.
  */
 class MealAllowanceCalculator
 {
@@ -45,18 +49,20 @@ class MealAllowanceCalculator
      * @param Trip[] $trips all trips of one user (commutes tell where home and the workplace are)
      * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): ?bool)|null $confirmOvernight
      *        whether the traveller stayed at the place $trip arrived at between the two times (null: unknown)
+     * @param array<string, list<ProvidedMeal>> $providedMeals keyed by day ("YYYY-MM-DD")
      * @return array{
-     *     days: list<array{date: string, hours: float, kind: string, amount: float, destination: ?string, three_month: bool, overnight: ?string}>,
+     *     days: list<array{date: string, hours: float, kind: string, amount: float, destination: ?string, three_month: bool, overnight: ?string, meals: list<ProvidedMeal>}>,
      *     review: list<array{date: string, reason: string, destination: ?string}>,
      *     hint_home_work: bool,
      *     partial_days: int,
      *     full_days: int,
      *     excluded_days: int,
      *     missing_times: int,
+     *     cut: float,
      *     amount: float
      * }
      */
-    public function calculate(array $trips, TaxRates $rates, \DateTimeZone $timezone, ?callable $confirmOvernight = null): array
+    public function calculate(array $trips, TaxRates $rates, \DateTimeZone $timezone, ?callable $confirmOvernight = null, array $providedMeals = []): array
     {
         $anchors = $this->homeAndWork($trips);
         $business = [];
@@ -146,7 +152,7 @@ class MealAllowanceCalculator
 
         $result = [];
         $streaks = [];
-        $totals = ['partial_days' => 0, 'full_days' => 0, 'excluded_days' => 0, 'amount' => 0.0];
+        $totals = ['partial_days' => 0, 'full_days' => 0, 'excluded_days' => 0, 'cut' => 0.0, 'amount' => 0.0];
 
         foreach ($days as $date => $day) {
             $kind = $day['kind'] ?? ($day['hours'] > self::MIN_HOURS ? 'absence' : null);
@@ -173,13 +179,11 @@ class MealAllowanceCalculator
             }
 
             $amount = $threeMonth ? 0.0 : ($kind === 'full_day' ? $rates->mealFull : $rates->mealPartial);
-            if ($threeMonth) {
-                $totals['excluded_days']++;
-            } elseif ($kind === 'full_day') {
-                $totals['full_days']++;
-            } else {
-                $totals['partial_days']++;
-            }
+            $totals[$threeMonth ? 'excluded_days' : ($kind === 'full_day' ? 'full_days' : 'partial_days')]++;
+            $meals = $providedMeals[$date] ?? [];
+            $cut = self::mealCut($meals, $amount, $rates);
+            $amount = round($amount - $cut, 2);
+            $totals['cut'] += $cut;
             $totals['amount'] += $amount;
 
             $result[] = [
@@ -190,6 +194,7 @@ class MealAllowanceCalculator
                 'destination' => $day['destination'],
                 'three_month' => $threeMonth,
                 'overnight' => $day['overnight'],
+                'meals' => $meals,
             ];
         }
 
@@ -199,6 +204,21 @@ class MealAllowanceCalculator
             'hint_home_work' => \in_array('no_home', array_column($review, 'reason'), true),
             'missing_times' => $missing,
         ] + $totals;
+    }
+
+    /**
+     * What the provided meals take off the allowance of a day, e.g. breakfast on a day of 14 €: 20 % of 28 € = 5.60 €.
+     *
+     * @param list<ProvidedMeal> $meals
+     */
+    private static function mealCut(array $meals, float $allowance, TaxRates $rates): float
+    {
+        $cut = 0.0;
+        foreach ($meals as $meal) {
+            $cut += $meal->cutShare() * $rates->mealFull;
+        }
+
+        return min(round($cut, 2), $allowance);
     }
 
     /**

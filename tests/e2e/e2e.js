@@ -131,9 +131,36 @@ async function closedVehicles(browser) {
   await page.close();
 }
 
+async function providedMeals(browser) {
+  section('Provided meals');
+  const url = BASE + '/de/mileage/tax/2026';
+  await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date: '2026-11-10', distanceKm: 80, destination: 'Kunde Fern', departure: '08:00', arrival: '17:15' }) });
+  const page = await login(browser, 'hans');
+  await page.goto(url);
+  await page.locator('details:has(#mileage-meals) summary').click();
+  const row = page.locator('#mileage-meals tbody tr', { hasText: 'Kunde Fern' });
+  check((await row.innerText()).includes('14,00'), 'a day away gives 14 €');
+  await row.getByLabel('Frühstück').check();
+  await page.screenshot({ path: SHOTS + '/meals.png', fullPage: true });
+  await page.getByRole('button', { name: 'Mahlzeiten speichern' }).click();
+  await page.getByText('Gestellte Mahlzeiten gespeichert.').first().waitFor();
+  check(await row.isVisible() && (await row.innerText()).includes('8,40') && await row.getByLabel('Frühstück').isChecked(), 'breakfast cuts it to 8.40 €');
+  check((await page.locator('.card', { has: page.locator('#mileage-meals') }).innerText()).includes('5,60'), 'the cut is shown');
+
+  // July of hans is closed
+  const token = await page.locator('#mileage-meals-form [name=_token]').inputValue();
+  const closed = await page.request.post(url + '/meals', { form: { _token: token, days: '2026-07-10', 'meals[2026-07-10][]': 'lunch' }, maxRedirects: 0 });
+  check(closed.status() === 403, 'closed month → 403');
+
+  await page.goto(url + '?format=print');
+  check((await row.innerText()).includes('Frühstück') && await page.locator('#mileage-meals input').count() === 0, 'print names the meal');
+  await page.close();
+}
+
 async function closedMonths(browser) {
   await closedRentals(browser);
   await closedVehicles(browser);
+  await providedMeals(browser);
 }
 
 (async () => {

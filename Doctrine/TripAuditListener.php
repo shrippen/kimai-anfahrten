@@ -9,6 +9,7 @@ use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Events;
 use Doctrine\ORM\UnitOfWork;
 use KimaiPlugin\MileageBundle\Entity\Attachment;
+use KimaiPlugin\MileageBundle\Entity\ProvidedMeals;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\TripAudit;
@@ -27,6 +28,8 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  *
  * Rentals: their costs are shared by the trips, so changing or deleting one that touches a closed month
  * needs "edit_locked_mileage", too. A new one changes no trip of a closed month and is allowed.
+ *
+ * Provided meals: they cut the meal allowance of their day, so in a closed month they need "edit_locked_mileage".
  *
  * Vehicles: one that a trip of a closed month has cannot be deleted, whatever the permission. The database
  * would clear it from the trip without an entry in the audit log.
@@ -59,6 +62,7 @@ class TripAuditListener
 
         $this->guardRentals($uow);
         $this->guardVehicles($uow);
+        $this->guardProvidedMeals($uow);
 
         foreach ($uow->getScheduledEntityInsertions() as $entity) {
             if ($entity instanceof Trip) {
@@ -168,6 +172,15 @@ class TripAuditListener
         foreach ($uow->getScheduledEntityDeletions() as $entity) {
             if ($entity instanceof Vehicle && $this->lockService->isVehicleLocked($entity)) {
                 throw new AccessDeniedException('A closed month of the logbook has this vehicle.');
+            }
+        }
+    }
+
+    private function guardProvidedMeals(UnitOfWork $uow): void
+    {
+        foreach ([...$uow->getScheduledEntityInsertions(), ...$uow->getScheduledEntityUpdates(), ...$uow->getScheduledEntityDeletions()] as $entity) {
+            if ($entity instanceof ProvidedMeals && !$this->lockService->mayChangeDay($entity->getUser(), $entity->getDate())) {
+                $this->refuse();
             }
         }
     }

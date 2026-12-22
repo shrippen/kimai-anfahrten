@@ -100,7 +100,7 @@ Unit-Tests, PHPStan gegen den Kimai-Quellcode und Browser-Tests gegen ein echtes
       Privatanteil nach Fahrtenbuch
 - [x] **Sätze nach Jahr** (2020–2026 hinterlegt, Einstellung überschreibt nur bei Bedarf)
 - [x] Verpflegungsmehraufwand (14 €/28 €), mehrtägige Reisen, Dreimonatsfrist mit 4-Wochen-Unterbrechung.
-      *Vereinfacht*: keine Kürzung für gestellte Mahlzeiten, Reiseziele werden über den Namen verglichen
+      *Vereinfacht*: Zuzahlungen zu gestellten Mahlzeiten mindern die Kürzung nicht, Reiseziele werden über den Namen verglichen
 - [ ] Sonderfälle: Sammelpunkt / weiträumiges Tätigkeitsgebiet, Familienheimfahrten (doppelte Haushaltsführung),
       mehrere Tätigkeitsstätten — *offen*, bei Bedarf als Dienstreise/Arbeitsweg manuell zuordnen
 - [x] Plausibilitätsprüfung inkl. Urlaub/Krankheit aus dem HolidayBundle (optional, ohne feste Abhängigkeit)

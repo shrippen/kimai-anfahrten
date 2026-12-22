@@ -1870,6 +1870,38 @@
         <source>mileage.vehicle.retired</source>
         <target>It is already retired (inactive).</target>
       </trans-unit>
+      <trans-unit id="m470" resname="mileage.meal.provided">
+        <source>mileage.meal.provided</source>
+        <target>Provided</target>
+      </trans-unit>
+      <trans-unit id="m471" resname="mileage.meal.provided.breakfast">
+        <source>mileage.meal.provided.breakfast</source>
+        <target>Breakfast</target>
+      </trans-unit>
+      <trans-unit id="m472" resname="mileage.meal.provided.lunch">
+        <source>mileage.meal.provided.lunch</source>
+        <target>Lunch</target>
+      </trans-unit>
+      <trans-unit id="m473" resname="mileage.meal.provided.dinner">
+        <source>mileage.meal.provided.dinner</source>
+        <target>Dinner</target>
+      </trans-unit>
+      <trans-unit id="m474" resname="mileage.meal.provided.hint">
+        <source>mileage.meal.provided.hint</source>
+        <target>Tick the meals your employer, or someone on their behalf, provided. They cut the day by 20 % (breakfast) and 40 % each (lunch, dinner) of the allowance for a full day, at most down to €0. What you paid towards them is not considered.</target>
+      </trans-unit>
+      <trans-unit id="m475" resname="mileage.meal.provided.cut">
+        <source>mileage.meal.provided.cut</source>
+        <target>Cut for provided meals: −%amount%</target>
+      </trans-unit>
+      <trans-unit id="m476" resname="mileage.meal.provided.save">
+        <source>mileage.meal.provided.save</source>
+        <target>Save meals</target>
+      </trans-unit>
+      <trans-unit id="m477" resname="mileage.meal.provided.saved">
+        <source>mileage.meal.provided.saved</source>
+        <target>Provided meals saved.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

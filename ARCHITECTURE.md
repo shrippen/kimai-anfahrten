@@ -16,7 +16,7 @@ and console commands all work on the same trips.
 | Path | Its one task |
 |---|---|
 | `Enum/` | The fixed choices of the domain (purpose, vehicle type, tax profile, month status, source of a trip). |
-| `Entity/` | What is stored: trip, vehicle, place, rental, receipt, month lock, trip history, suggestion, detection run, the user's Dawarich key. |
+| `Entity/` | What is stored: trip, vehicle, place, rental, receipt, month lock, trip history, suggestion, detection run, provided meals, the user's Dawarich key. |
 | `Repository/` | The queries, one class per entity. |
 | `Migrations/` | One version file per schema change. |
 | `Doctrine/` | The guards on every write, whatever the way in: a closed month stays closed, every change to a trip is recorded (`TripAuditListener`); the Dawarich key is stored apart from the user's preferences (`DawarichKeyListener`). |

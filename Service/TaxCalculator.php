@@ -5,6 +5,7 @@ namespace KimaiPlugin\MileageBundle\Service;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\PrivateUseMethod;
+use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TaxProfile;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Enum\VehicleType;
@@ -31,9 +32,10 @@ class TaxCalculator
     /**
      * @param Trip[] $trips trips of one user in one year
      * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): ?bool)|null $confirmOvernight see MealAllowanceCalculator
+     * @param array<string, list<ProvidedMeal>> $providedMeals keyed by day ("YYYY-MM-DD")
      * @return array<string, mixed>
      */
-    public function summarize(array $trips, int $year, TaxProfile $profile = TaxProfile::SELF_EMPLOYED, ?\DateTimeZone $timezone = null, ?callable $confirmOvernight = null): array
+    public function summarize(array $trips, int $year, TaxProfile $profile = TaxProfile::SELF_EMPLOYED, ?\DateTimeZone $timezone = null, ?callable $confirmOvernight = null, array $providedMeals = []): array
     {
         $rates = $this->rateSchedule->forYear($year);
         $timezone ??= new \DateTimeZone(date_default_timezone_get());
@@ -94,7 +96,7 @@ class TaxCalculator
         }
         ksort($business);
 
-        $meals = $this->mealCalculator->calculate($trips, $rates, $timezone, $confirmOvernight);
+        $meals = $this->mealCalculator->calculate($trips, $rates, $timezone, $confirmOvernight, $providedMeals);
         $privateUse = $profile === TaxProfile::SELF_EMPLOYED ? $this->privateUse($trips, $year, $rates) : [];
 
         return [

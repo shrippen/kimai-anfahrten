@@ -7,6 +7,7 @@ use App\Entity\User;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
+use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Service\MealAllowanceCalculator;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
@@ -39,6 +40,24 @@ class MealAllowanceCalculatorTest extends TestCase
             ->setDepartureAt(new \DateTimeImmutable($from, $this->tz))
             // Kimai hands out UTC objects — the calculator must not depend on the object timezone
             ->setArrivalAt((new \DateTimeImmutable($to, $this->tz))->setTimezone(new \DateTimeZone('UTC')));
+    }
+
+    public function testProvidedMealsCutTheAllowance(): void
+    {
+        // three days: 14 + 28 + 14 €
+        $trips = [$this->trip('2026-03-02 08:00', '2026-03-04 18:00')];
+        $meals = [
+            '2026-03-02' => [ProvidedMeal::DINNER],                          // 14 - 11.20
+            '2026-03-03' => [ProvidedMeal::BREAKFAST, ProvidedMeal::LUNCH],  // 28 - 5.60 - 11.20
+            '2026-03-04' => ProvidedMeal::cases(),                           // 14 - 28, not below zero
+            '2026-03-05' => ProvidedMeal::cases(),                           // no journey, no cut
+        ];
+        $result = (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz, null, $meals);
+
+        self::assertSame([2.8, 11.2, 0.0], array_column($result['days'], 'amount'));
+        self::assertEqualsWithDelta(14.0, $result['amount'], 0.001);
+        self::assertEqualsWithDelta(42.0, $result['cut'], 0.001);
+        self::assertSame([2, 1], [$result['partial_days'], $result['full_days']]);
     }
 
     public function testOneDayOverEightHours(): void

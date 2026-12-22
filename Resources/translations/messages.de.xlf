@@ -1870,6 +1870,38 @@
         <source>mileage.vehicle.retired</source>
         <target>Es ist bereits stillgelegt (inaktiv).</target>
       </trans-unit>
+      <trans-unit id="m470" resname="mileage.meal.provided">
+        <source>mileage.meal.provided</source>
+        <target>Gestellt</target>
+      </trans-unit>
+      <trans-unit id="m471" resname="mileage.meal.provided.breakfast">
+        <source>mileage.meal.provided.breakfast</source>
+        <target>Frühstück</target>
+      </trans-unit>
+      <trans-unit id="m472" resname="mileage.meal.provided.lunch">
+        <source>mileage.meal.provided.lunch</source>
+        <target>Mittagessen</target>
+      </trans-unit>
+      <trans-unit id="m473" resname="mileage.meal.provided.dinner">
+        <source>mileage.meal.provided.dinner</source>
+        <target>Abendessen</target>
+      </trans-unit>
+      <trans-unit id="m474" resname="mileage.meal.provided.hint">
+        <source>mileage.meal.provided.hint</source>
+        <target>Mahlzeiten ankreuzen, die der Arbeitgeber oder in seinem Auftrag ein anderer gestellt hat. Sie kürzen den Tag um 20 % (Frühstück) und je 40 % (Mittag- und Abendessen) der Pauschale für einen vollen Tag, höchstens auf 0 €. Eigene Zuzahlungen werden nicht berücksichtigt.</target>
+      </trans-unit>
+      <trans-unit id="m475" resname="mileage.meal.provided.cut">
+        <source>mileage.meal.provided.cut</source>
+        <target>Kürzung für gestellte Mahlzeiten: −%amount%</target>
+      </trans-unit>
+      <trans-unit id="m476" resname="mileage.meal.provided.save">
+        <source>mileage.meal.provided.save</source>
+        <target>Mahlzeiten speichern</target>
+      </trans-unit>
+      <trans-unit id="m477" resname="mileage.meal.provided.saved">
+        <source>mileage.meal.provided.saved</source>
+        <target>Gestellte Mahlzeiten gespeichert.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

@@ -10,6 +10,7 @@ use Doctrine\ORM\UnitOfWork;
 use KimaiPlugin\MileageBundle\Doctrine\TripAuditListener;
 use KimaiPlugin\MileageBundle\Entity\Attachment;
 use KimaiPlugin\MileageBundle\Entity\MonthLock;
+use KimaiPlugin\MileageBundle\Entity\ProvidedMeals;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
@@ -129,5 +130,19 @@ class TripAuditListenerTest extends TestCase
         $this->expectException(AccessDeniedException::class);
 
         $this->flush(['delete' => [new Vehicle()]], [], self::MAY_EDIT_LOCKED);
+    }
+
+    public function testMealsOfAClosedMonthAreRefused(): void
+    {
+        $this->expectException(AccessDeniedException::class);
+
+        $this->flush(['delete' => [new ProvidedMeals(new User(1), new \DateTimeImmutable('2026-07-10'))]]);
+    }
+
+    public function testMealsOfAnOpenMonthAreWritten(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        $this->flush(['insert' => [new ProvidedMeals(new User(1), new \DateTimeImmutable('2026-08-10'))]]);
     }
 }

@@ -3,12 +3,16 @@
 namespace KimaiPlugin\MileageBundle\Controller;
 
 use App\Controller\AbstractController;
+use App\Entity\User;
 use App\Pdf\HtmlToPdfConverter;
 use App\Repository\UserRepository;
+use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TaxProfile;
+use KimaiPlugin\MileageBundle\Repository\ProvidedMealsRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
+use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use KimaiPlugin\MileageBundle\Service\OvernightVisitChecker;
 use KimaiPlugin\MileageBundle\Service\PlausibilityChecker;
 use KimaiPlugin\MileageBundle\Service\TaxCalculator;
@@ -16,6 +20,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Yearly overview for the tax return: EÜR (self-employed) or Anlage N (employee).
@@ -24,6 +29,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('mileage')]
 class TaxReportController extends AbstractController
 {
+    use MileageUiTrait;
     use TargetUserTrait;
 
     public function __construct(
@@ -35,6 +41,9 @@ class TaxReportController extends AbstractController
         private readonly HtmlToPdfConverter $pdfConverter,
         private readonly MileagePages $pages,
         private readonly OvernightVisitChecker $overnightChecker,
+        private readonly ProvidedMealsRepository $mealsRepository,
+        private readonly MonthLockService $lockService,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
@@ -50,7 +59,7 @@ class TaxReportController extends AbstractController
         // The evaluation checks overnight stays against Dawarich visits (the other summaries do not ask Dawarich);
         // that uses the user's Dawarich credentials, so only with the right to edit the trips.
         $confirm = $this->canEditTripsOf($user) ? $this->overnightChecker->forUser($user) : null;
-        $summary = $this->taxCalculator->summarize($trips, $year, $profile, $user->getDateTimezone(), $confirm);
+        $summary = $this->taxCalculator->summarize($trips, $year, $profile, $user->getDateTimezone(), $confirm, $this->mealsRepository->findMeals($user, $year));
         $format = (string) $request->query->get('format');
 
         $userParam = $user === $this->getUser() ? null : $user->getId();
@@ -77,6 +86,9 @@ class TaxReportController extends AbstractController
             'target_user' => $user,
             'trip_count' => \count($trips),
             'summary' => $summary,
+            'meal_days' => $this->mealDays($user, $summary['meals']['days']),
+            'meal_types' => ProvidedMeal::cases(),
+            'user_param' => $userParam,
             'profile' => $profile,
             'profiles' => TaxProfile::cases(),
             'findings' => array_merge(
@@ -97,5 +109,56 @@ class TaxReportController extends AbstractController
         }
 
         return $this->render('@Mileage/report/tax.html.twig', $context);
+    }
+
+    /**
+     * Which meals were provided on the days of the meal allowance (form in the report).
+     */
+    #[Route(path: '/{year}/meals', name: 'mileage_tax_meals', requirements: ['year' => '\d{4}'], methods: ['POST'])]
+    public function meals(Request $request, int $year): Response
+    {
+        $user = $this->getTargetUser($request, $this->userRepository);
+        if (!$this->canEditTripsOf($user)) {
+            throw $this->createAccessDeniedException();
+        }
+        $this->assertCsrf($request, 'mileage_tax_meals');
+
+        $ticked = $request->request->all('meals');
+        $days = [];
+        foreach (explode(',', (string) $request->request->get('days')) as $day) {
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $day);
+            if ($date === false || $date->format('Y-m-d') !== $day || (int) $date->format('Y') !== $year) {
+                throw $this->createNotFoundException('Not a day of this year');
+            }
+            if (!$this->lockService->mayChangeDay($user, $date)) {
+                throw $this->createAccessDeniedException('This month of the logbook is closed.');
+            }
+            $names = \is_array($ticked[$day] ?? null) ? $ticked[$day] : [];
+            $days[$day] = array_values(array_filter(ProvidedMeal::cases(), static fn (ProvidedMeal $meal) => \in_array($meal->value, $names, true)));
+        }
+        $this->mealsRepository->saveMeals($user, $year, $days);
+
+        return $this->actionResult($request, $this->translator->trans('mileage.meal.provided.saved'), null, 'mileage_tax_report', [
+            'year' => $year,
+            'user' => $user === $this->getUser() ? null : $user->getId(),
+            'profile' => TaxProfile::tryFrom((string) $request->query->get('profile'))?->value,
+            '_fragment' => 'mileage-meals',
+        ]);
+    }
+
+    /**
+     * Days whose provided meals the current user may change; none on days without an allowance (three-month rule).
+     *
+     * @param list<array{date: string, three_month: bool, ...}> $days
+     * @return list<string>
+     */
+    private function mealDays(User $user, array $days): array
+    {
+        if (!$this->canEditTripsOf($user)) {
+            return [];
+        }
+        $open = array_filter($days, fn (array $day) => !$day['three_month'] && $this->lockService->mayChangeDay($user, new \DateTimeImmutable($day['date'])));
+
+        return array_column($open, 'date');
     }
 }

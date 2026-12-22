@@ -7,6 +7,12 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 
 ### English
 
+#### New
+- Provided meals: tick breakfast, lunch and dinner per day in the tax report. They cut the meal allowance by 20 % and 40 % each of the allowance for a full day (§ 9 (4a) sentence 8 EStG), at most down to €0. In closed months this needs `edit_locked_mileage`.
+
+#### Note
+- The meals are kept in a new table. After updating, run `bin/console kimai:reload -n` and then `bin/console kimai:bundle:mileage:install` (in Docker as `www-data`: `docker exec -u www-data …`). Without the table the trips, team and tax pages fail with an error.
+
 #### Fixed
 - A rental that touches a closed month can no longer be changed or deleted without the permission `edit_locked_mileage`. Before, deleting it removed its receipts and unlinked the trips of the closed month, and its costs could be changed. Receipts can still be handed in.
 - A vehicle that trips of closed months have can no longer be deleted: those trips lost it without a trace in the history. The dialog offers to retire it instead, which sets it to inactive.
@@ -14,6 +20,12 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 - Detected trips and team approval: after reloading, Firefox could tick other rows than the ones you had chosen. The selection now starts as the page says (UI kit 0.9.1).
 
 ### Deutsch
+
+#### Neu
+- Gestellte Mahlzeiten: Frühstück, Mittag- und Abendessen im Steuerbericht je Tag ankreuzen. Sie kürzen die Verpflegungspauschale um 20 % und je 40 % der Pauschale für einen vollen Tag (§ 9 Abs. 4a Satz 8 EStG), höchstens auf 0 €. In abgeschlossenen Monaten braucht das `edit_locked_mileage`.
+
+#### Hinweis
+- Die Mahlzeiten liegen in einer neuen Tabelle. Nach dem Update `bin/console kimai:reload -n` und danach `bin/console kimai:bundle:mileage:install` ausführen (in Docker als `www-data`: `docker exec -u www-data …`). Ohne die Tabelle brechen Fahrten-, Team- und Steuerseite mit einem Fehler ab.
 
 #### Behoben
 - Ein Mietvorgang, der einen abgeschlossenen Monat berührt, lässt sich ohne das Recht `edit_locked_mileage` nicht mehr ändern oder löschen. Bisher entfernte das Löschen die Belege und löste die Fahrten des abgeschlossenen Monats, und die Kosten ließen sich ändern. Belege können weiter nachgereicht werden.
