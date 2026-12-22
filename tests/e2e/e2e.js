@@ -77,6 +77,13 @@ async function closedRentals(browser) {
     const buttons = await page.locator(`a[href$="${urls[name]}/edit"], a[href$="${urls[name]}/delete"]`).count();
     check((buttons > 0) === (expected === 200), `${name}: edit and delete offered only in open months (${buttons})`);
   }
+
+  await page.goto(BASE + `${urls['Open Rent']}/edit`);
+  await page.fill('#rental_form_startDate', '10.07.2026');
+  await page.fill('#rental_form_endDate', '12.07.2026');
+  await page.click('form[name=rental_form] [type=submit]');
+  await page.waitForSelector('.invalid-feedback');
+  check((await page.locator('form[name=rental_form]').innerText()).includes('Dieser Monat ist abgeschlossen'), 'moving a rental into a closed month is a form error');
   await page.close();
 }
 
