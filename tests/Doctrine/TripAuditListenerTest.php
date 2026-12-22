@@ -8,6 +8,7 @@ use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\UnitOfWork;
 use KimaiPlugin\MileageBundle\Doctrine\TripAuditListener;
+use KimaiPlugin\MileageBundle\Entity\Attachment;
 use KimaiPlugin\MileageBundle\Entity\MonthLock;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
@@ -62,6 +63,30 @@ class TripAuditListenerTest extends TestCase
     private function rental(string $start, string $end): Rental
     {
         return (new Rental())->setUser(new User(1))->setStartDate(new \DateTimeImmutable($start))->setEndDate(new \DateTimeImmutable($end));
+    }
+
+    private function trip(string $date): Trip
+    {
+        return (new Trip())->setUser(new User(1))->setDate(new \DateTimeImmutable($date));
+    }
+
+    private function receipt(Trip $trip): Attachment
+    {
+        return (new Attachment('a.pdf', 'a.pdf', 'application/pdf', 1))->setTrip($trip);
+    }
+
+    public function testANewTripInAClosedMonthIsRefused(): void
+    {
+        $this->expectException(AccessDeniedException::class);
+
+        $this->flush(['insert' => [$this->trip('2026-07-15')]]);
+    }
+
+    public function testDeletingAReceiptOfAClosedMonthIsRefused(): void
+    {
+        $this->expectException(AccessDeniedException::class);
+
+        $this->flush(['delete' => [$this->receipt($this->trip('2026-07-15'))]]);
     }
 
     public function testDeletingARentalOfAClosedMonthIsRefused(): void

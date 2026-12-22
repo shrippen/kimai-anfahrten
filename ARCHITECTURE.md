@@ -101,6 +101,8 @@ and console commands all work on the same trips.
   entity manager (not in `AUDIT.md`).
 - Three services build queries themselves: `CommuteGenerator`, `PlausibilityChecker`
   and `SuggestionService` (not in `AUDIT.md`).
+- Two templates (trips, logbook) decide per row themselves whether the buttons of a
+  closed month show, from the locks of the year and one permission (not in `AUDIT.md`).
 - The defaults of eleven settings stand twice (`AUDIT.md`, finding 3).
 - A new commute is put together in three places (`AUDIT.md`, finding 4); deleting a
   trip with its receipts stands twice, for rentals a third time

@@ -55,4 +55,15 @@ class TeamServiceTest extends TestCase
         self::assertFalse($edit->canEdit($user, $user));
         self::assertFalse($edit->canDelete($user, $other));
     }
+
+    public function testClosingAMonthOfOthersNeedsBothPermissions(): void
+    {
+        $user = new User(1);
+        $other = new User(2);
+
+        self::assertTrue($this->service('lock_mileage')->canLock($user, $user));
+        self::assertFalse($this->service('lock_mileage')->canLock($user, $other));
+        self::assertTrue($this->service('lock_mileage', 'edit_other_mileage')->canLock($user, $other));
+        self::assertFalse($this->service('edit_other_mileage')->canLock($user, $other));
+    }
 }

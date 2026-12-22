@@ -70,6 +70,14 @@ class TeamService
         return $this->auth->isGranted($owner === $current ? 'delete_own_mileage' : 'delete_other_mileage');
     }
 
+    /**
+     * Close and reopen a month.
+     */
+    public function canLock(?UserInterface $current, User $owner): bool
+    {
+        return $this->auth->isGranted('lock_mileage') && ($owner === $current || $this->auth->isGranted('edit_other_mileage'));
+    }
+
     public function canApprove(User $current, User $member): bool
     {
         if ($this->auth->isGranted('approve_other_mileage')) {
