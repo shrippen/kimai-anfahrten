@@ -1856,7 +1856,7 @@
       </trans-unit>
       <trans-unit id="m466" resname="mileage.vehicle.delete_locked">
         <source>mileage.vehicle.delete_locked</source>
-        <target>Fahrten aus abgeschlossenen Monaten haben dieses Fahrzeug, deshalb bleibt es. Setze es in „Bearbeiten“ auf inaktiv, dann wird es bei neuen Fahrten nicht mehr vorgeschlagen.</target>
+        <target>Fahrten aus abgeschlossenen Monaten haben dieses Fahrzeug, deshalb bleibt es. Setze es in „Bearbeiten“ auf inaktiv, dann ist es bei neuen Fahrten nicht mehr vorausgewählt.</target>
       </trans-unit>
     </body>
   </file>
