@@ -101,6 +101,8 @@ and console commands all work on the same trips.
   entity manager (not in `AUDIT.md`).
 - Three services build queries themselves: `CommuteGenerator`, `PlausibilityChecker`
   and `SuggestionService` (not in `AUDIT.md`).
+- Two templates (trips, logbook) decide per row themselves whether the buttons of a
+  closed month show, from the locks of the year and one permission (not in `AUDIT.md`).
 - The target user is written into addresses 27 times (`AUDIT.md`, finding 7).
 - `Service/` is one flat folder of 45 files and also holds the page headers
   (`MileagePages`) and the API's self-description (`ApiInfo`)

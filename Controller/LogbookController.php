@@ -112,7 +112,7 @@ class LogbookController extends AbstractController
             'year' => $year,
             'locks' => $this->lockRepository->findByUserAndYear($user, $year),
             'counts' => $counts,
-            'can_lock' => $this->canLock($user),
+            'can_lock' => $this->teamService->canLock($this->getUser(), $user),
             'can_unlock' => $this->isGranted('unlock_mileage'),
             'approval_enabled' => $this->configuration->isApprovalEnabled(),
             'period' => [
@@ -131,7 +131,7 @@ class LogbookController extends AbstractController
     public function lock(Request $request, int $year, int $month): Response
     {
         $user = $this->getTargetUser($request, $this->userRepository);
-        if (!$this->canLock($user) || $month < 1 || $month > 12) {
+        if (!$this->teamService->canLock($this->getUser(), $user) || $month < 1 || $month > 12) {
             throw $this->createAccessDeniedException();
         }
         $this->assertCsrf($request, 'mileage_month_lock');
@@ -227,11 +227,6 @@ class LogbookController extends AbstractController
             'entries' => $entries,
             'trip_id' => $tripId,
         ]);
-    }
-
-    private function canLock(User $user): bool
-    {
-        return $this->isGranted('lock_mileage') && ($user === $this->getUser() || $this->isGranted('edit_other_mileage'));
     }
 
     private function assertCanView(User $user): void
