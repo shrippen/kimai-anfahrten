@@ -89,7 +89,7 @@ class TripController extends AbstractController
 
         $km = ['business' => 0.0, 'commute' => 0.0, 'family' => 0.0, 'private' => 0.0];
         foreach ($trips as $trip) {
-            $km[$trip->getPurpose()->value] += $trip->getTotalDistanceKm();
+            $km[$trip->getPurpose()->kmKey()] += $trip->getTotalDistanceKm();
         }
 
         $canEdit = $this->canEditTripsOf($user);

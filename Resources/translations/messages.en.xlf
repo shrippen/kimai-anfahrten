@@ -136,7 +136,7 @@
       </trans-unit>
       <trans-unit id="m035" resname="mileage.trip.purpose_help">
         <source>mileage.trip.purpose_help</source>
-        <target>Commute = home ↔ regular place of work or assembly point. Trip home to the family = with a second household for work, from the place of work to your family and back, as one entry or two. Business = travel away from the regular place of work, e.g. to a customer.</target>
+        <target>Commute = home ↔ regular place of work or assembly point. Trip home to the family = with a second household for work, from the place of work to your family; its allowance covers the way back. If that is an entry of its own, it is a "Way back from the family". Business = travel away from the regular place of work, e.g. to a customer.</target>
       </trans-unit>
       <trans-unit id="m036" resname="mileage.trip.purpose.commute">
         <source>mileage.trip.purpose.commute</source>
@@ -208,7 +208,7 @@
       </trans-unit>
       <trans-unit id="m053" resname="mileage.trip.distance_help">
         <source>mileage.trip.distance_help</source>
-        <target>Commute: one-way distance. Otherwise: driven kilometres (one direction if round trip is ticked).</target>
+        <target>Commute, trip home to the family: one-way distance. Otherwise: driven kilometres (one direction if round trip is ticked).</target>
       </trans-unit>
       <trans-unit id="m054" resname="mileage.trip.round_trip">
         <source>mileage.trip.round_trip</source>
@@ -2010,9 +2010,13 @@
         <source>mileage.tax.family.business_asset</source>
         <target>Of these with a car of the business, without an allowance of their own: the costs are in the bookkeeping</target>
       </trans-unit>
-      <trans-unit id="m521" resname="mileage.tax.family.back">
-        <source>mileage.tax.family.back</source>
-        <target>Ways back, part of the way home</target>
+      <trans-unit id="m521" resname="mileage.trip.purpose.family_back">
+        <source>mileage.trip.purpose.family_back</source>
+        <target>Way back from the family</target>
+      </trans-unit>
+      <trans-unit id="m522" resname="mileage.suggestion.accept_as.family_back">
+        <source>mileage.suggestion.accept_as.family_back</source>
+        <target>Accept as way back from the family</target>
       </trans-unit>
     </body>
   </file>
