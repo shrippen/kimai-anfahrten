@@ -134,12 +134,9 @@ class TaxTest extends TestCase
             $this->commute('2025-03-06', 0)->setEndPlace($work),
         ];
 
-        // two days of 14 €, also when the server is silent; before: a journey of 56 €
-        $down = static fn (): OvernightCheck => OvernightCheck::UNAVAILABLE;
-        foreach ([null, $down] as $confirm) {
-            $summary = $this->calculator()->summarize($atHome, 2025, timezone: $utc, confirmOvernight: $confirm, places: [$work]);
-            self::assertSame([28.0, ['meals' => 28.0]], [$summary['meals']['amount'], $summary['corrections']]);
-        }
+        // two days of 14 €; before: a journey of 56 €
+        $summary = $this->calculator()->summarize($atHome, 2025, timezone: $utc, places: [$work]);
+        self::assertSame([28.0, ['meals' => 28.0], false], [$summary['meals']['amount'], $summary['corrections'], $summary['corrections_open']]);
 
         // the home is only a place of the user: a journey that was "to review" counts now, so the year was too low
         $home = (new Place())->setName('Daheim')->setType(PlaceType::HOME);
@@ -147,14 +144,13 @@ class TaxTest extends TestCase
         $summary = $this->calculator()->summarize($away, 2025, timezone: $utc, places: [$home]);
         self::assertSame([56.0, ['meals_low' => -56.0]], [$summary['meals']['amount'], $summary['corrections']]);
 
-        // nor is a journey that the report does not count itself
-        $summary = $this->calculator()->summarize($away, 2025, timezone: $utc, confirmOvernight: $down, places: [$home]);
-        self::assertSame([0.0, []], [$summary['meals']['amount'], $summary['corrections']]);
-
-        // the silence of the server alone is no correction
-        $away[0]->setStartPlace($home);
-        $summary = $this->calculator()->summarize($away, 2025, timezone: $utc, confirmOvernight: $down, places: [$home]);
-        self::assertSame([0.0, []], [$summary['meals']['amount'], $summary['corrections']]);
+        // When the server is silent, the meals cannot be compared, also where only the old rule asked it; the rest can.
+        $down = static fn (): OvernightCheck => OvernightCheck::UNAVAILABLE;
+        foreach ([[$atHome, [$work]], [$away, [$home]]] as [$trips, $places]) {
+            $summary = $this->calculator()->summarize([...$trips, $this->commute('2025-04-01', 500, VehicleType::OTHER)], 2025, timezone: $utc, confirmOvernight: $down, places: $places);
+            self::assertSame([['flight' => 188.4], true], [$summary['corrections'], $summary['corrections_open']]);
+        }
+        self::assertFalse($this->calculator()->summarize([$atHome[0]], 2025, timezone: $utc, confirmOvernight: $down)['corrections_open']);
     }
 
     private function family(string $date, float $km, VehicleType $vehicle = VehicleType::OWN_CAR): Trip

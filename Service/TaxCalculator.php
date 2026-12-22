@@ -102,8 +102,8 @@ class TaxCalculator
         ksort($business);
 
         $confirmOvernight = self::askOnce($confirmOvernight);
-        $calculateMeals = fn (MealRules $rules, ?callable $confirm) => $this->mealCalculator->calculate($trips, $rates, $timezone ?? new \DateTimeZone(date_default_timezone_get()), $confirm, self::employerMeals($providedMeals, $profile), $rules, $places);
-        $meals = $calculateMeals(MealRules::CURRENT, $confirmOvernight);
+        $calculateMeals = fn (MealRules $rules) => $this->mealCalculator->calculate($trips, $rates, $timezone ?? new \DateTimeZone(date_default_timezone_get()), $confirmOvernight, self::employerMeals($providedMeals, $profile), $rules, $places);
+        $meals = $calculateMeals(MealRules::CURRENT);
 
         return [
             'profile' => $profile,
@@ -114,12 +114,11 @@ class TaxCalculator
             'business' => $business,
             'business_total' => round($businessTotal, 2),
             'meals' => $meals,
-            'corrections' => self::corrections($year, $commute, $meals, static fn (MealRules $rules) => $calculateMeals($rules, self::silenceIsUnknown($confirmOvernight))),
             'private' => $private,
             'private_use' => $privateUse,
             'total_km' => round(array_sum(array_map(static fn (Trip $trip) => $trip->getTotalDistanceKm(), $trips)), 1),
             'total' => round($commute['amount'] + $family['amount'] + $businessTotal + $meals['amount'], 2),
-        ];
+        ] + self::corrections($year, $commute, $calculateMeals);
     }
 
     /**
@@ -148,33 +147,47 @@ class TaxCalculator
      * for flights and the second one with the 1 % rule, nights at home taken for journeys, and (meals_low, negative)
      * journeys it did not count because it did not know the home.
      *
+     * One night Dawarich gives no answer for can change every later day (three-month rule), so the meals are not
+     * compared then.
+     *
      * @param array<string, mixed> $commute see {@see summarizeCommute()}
-     * @param array<string, mixed> $shown the meals of the report
      * @param callable(MealRules): array<string, mixed> $calculateMeals
-     * @return array<string, float> how much higher it was, without what is the same
+     * @return array{corrections: array<string, float>, corrections_open: bool} how much higher it was, without what is
+     *     the same; open = the meals could not be compared
      */
-    private static function corrections(int $year, array $commute, array $shown, callable $calculateMeals): array
+    private static function corrections(int $year, array $commute, callable $calculateMeals): array
     {
         if ($year > self::LAST_CORRECTED_YEAR) {
-            return [];
+            return ['corrections' => [], 'corrections_open' => false];
         }
 
-        // by day: one that was too high must not hide one that was too low
-        $before = array_column($calculateMeals(MealRules::UNTIL_0_11)['days'], 'amount', 'date');
-        $now = array_column($calculateMeals(MealRules::CURRENT)['days'], 'amount', 'date');
-        $counted = array_column($shown['days'], 'amount', 'date');
-        $meals = ['meals' => 0.0, 'meals_low' => 0.0];
+        $old = $calculateMeals(MealRules::UNTIL_0_11);
+        $new = $calculateMeals(MealRules::CURRENT);
+        $open = \in_array('unavailable', array_column([...$old['review'], ...$new['review']], 'reason'), true);
+        $amounts = ['flight' => $commute['flight'], 'one_percent' => $commute['one_percent']] + ($open ? [] : self::mealDifferences($old['days'], $new['days']));
+
+        return ['corrections' => array_filter($amounts, static fn (float $amount) => $amount !== 0.0), 'corrections_open' => $open];
+    }
+
+    /**
+     * By day: one that was too high must not hide one that was too low.
+     *
+     * @param list<array<string, mixed>> $old
+     * @param list<array<string, mixed>> $new
+     * @return array{meals: float, meals_low: float}
+     */
+    private static function mealDifferences(array $old, array $new): array
+    {
+        $before = array_column($old, 'amount', 'date');
+        $now = array_column($new, 'amount', 'date');
+        $high = $low = 0.0;
         foreach (array_keys($before + $now) as $day) {
-            $old = $before[$day] ?? 0.0;
-            $meals['meals'] += max(0.0, $old - ($now[$day] ?? 0.0));
-            // only what the report counts itself, not a night that is still to be reviewed
-            $meals['meals_low'] += min(0.0, $old - ($counted[$day] ?? 0.0));
+            $difference = ($before[$day] ?? 0.0) - ($now[$day] ?? 0.0);
+            $high += max(0.0, $difference);
+            $low += min(0.0, $difference);
         }
 
-        return array_filter(
-            array_map(static fn (float $amount) => round($amount, 2), ['flight' => $commute['flight'], 'one_percent' => $commute['one_percent']] + $meals),
-            static fn (float $amount) => $amount !== 0.0,
-        );
+        return ['meals' => round($high, 2), 'meals_low' => round($low, 2)];
     }
 
     /**
@@ -194,26 +207,6 @@ class TaxCalculator
             $key = spl_object_id($leg) . '-' . $arrival->getTimestamp() . '-' . $departure->getTimestamp();
 
             return $answers[$key] ??= $confirm($leg, $arrival, $departure);
-        };
-    }
-
-    /**
-     * Version 0.11.0 counted a night when Dawarich did not answer. That is no difference between the rules, so the
-     * comparison takes such a night as one Dawarich knows nothing about.
-     *
-     * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirm
-     * @return (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null
-     */
-    private static function silenceIsUnknown(?callable $confirm): ?callable
-    {
-        if ($confirm === null) {
-            return null;
-        }
-
-        return static function (Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure) use ($confirm): OvernightCheck {
-            $check = $confirm($leg, $arrival, $departure);
-
-            return $check === OvernightCheck::UNAVAILABLE ? OvernightCheck::UNKNOWN : $check;
         };
     }
 

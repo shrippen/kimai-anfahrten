@@ -2126,6 +2126,10 @@
         <source>mileage.tax.corrections.meals_low</source>
         <target>Meals of journeys that were missing because the home was unknown</target>
       </trans-unit>
+      <trans-unit id="m537" resname="mileage.tax.corrections.open">
+        <source>mileage.tax.corrections.open</source>
+        <target>Meals: not compared yet, because Dawarich does not answer. Load the report again later; if it stays like this, check the connection in your profile.</target>
+      </trans-unit>
       <trans-unit id="m533" resname="mileage.tax.corrections.sum">
         <source>mileage.tax.corrections.sum</source>
         <target>Together</target>

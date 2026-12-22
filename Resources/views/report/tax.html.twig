@@ -58,7 +58,7 @@
 
     {{ alert({type: 'warning', description: 'mileage.tax.disclaimer'|trans, icon: 'warning', dismissible: false, important: false}) }}
 
-    {% if summary.corrections|length > 0 %}
+    {% if summary.corrections|length > 0 or summary.corrections_open %}
         <div class="card mb-3" id="mileage-corrections">
             {{ _self.section('mileage.tax.corrections.title'|trans, 'mileage.tax.corrections.hint'|trans) }}
             <div class="table-responsive">
@@ -67,7 +67,10 @@
                         {% for key, amount in summary.corrections %}
                             <tr><td>{{ ('mileage.tax.corrections.' ~ key)|trans }}</td><td class="text-end kpu-num">{{ (-amount)|money('EUR') }}</td></tr>
                         {% endfor %}
-                        <tr class="fw-bold"><td>{{ 'mileage.tax.corrections.sum'|trans }}</td><td class="text-end kpu-num">{{ summary.corrections|reduce((sum, amount) => sum - amount, 0)|money('EUR') }}</td></tr>
+                        {% if summary.corrections_open %}
+                            <tr><td colspan="2">{{ 'mileage.tax.corrections.open'|trans }}</td></tr>
+                        {% endif %}
+                        {% if summary.corrections|length > 0 %}<tr class="fw-bold"><td>{{ 'mileage.tax.corrections.sum'|trans }}</td><td class="text-end kpu-num">{{ summary.corrections|reduce((sum, amount) => sum - amount, 0)|money('EUR') }}</td></tr>{% endif %}
                     </tbody>
                 </table>
             </div>

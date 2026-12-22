@@ -2126,6 +2126,10 @@
         <source>mileage.tax.corrections.meals_low</source>
         <target>Verpflegung für Reisen, die ohne bekanntes Zuhause fehlten</target>
       </trans-unit>
+      <trans-unit id="m537" resname="mileage.tax.corrections.open">
+        <source>mileage.tax.corrections.open</source>
+        <target>Verpflegung: noch nicht verglichen, weil Dawarich nicht antwortet. Lade den Bericht später neu; bleibt es dabei, prüfe die Verbindung im Profil.</target>
+      </trans-unit>
       <trans-unit id="m533" resname="mileage.tax.corrections.sum">
         <source>mileage.tax.corrections.sum</source>
         <target>Zusammen</target>
