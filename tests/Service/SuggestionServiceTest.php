@@ -11,6 +11,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\TripSuggestion;
+use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Enum\SuggestionStatus;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
@@ -228,6 +229,22 @@ class SuggestionServiceTest extends TestCase
         $trip->setDestination('Anderer Kunde');
         self::assertNull($trip->getEndPlace());
         self::assertNull($trip->getEndCoordinates());
+    }
+
+    public function testAFlightGetsNoVehicleOfTheUser(): void
+    {
+        // the only vehicle of the user is of the same type as a detected flight
+        $van = (new Vehicle())->setType(VehicleType::OTHER);
+        $tripService = $this->createMock(TripService::class);
+        $tripService->method('createTrip')->willReturnCallback(static fn (User $user, \DateTimeImmutable $date) => (new Trip())->setUser($user)->setDate($date)->setAssignedVehicle($van));
+        $service = $this->service($tripService);
+        $user = new User(1);
+
+        $flight = $service->accept($this->commuteSuggestion($user)->setVehicle(VehicleType::OTHER), TripPurpose::FAMILY, VehicleType::OTHER);
+        self::assertSame([null, VehicleType::OTHER], [$flight->getAssignedVehicle(), $flight->getVehicle()]);
+
+        // a drive has no detected type: the vehicle stays
+        self::assertSame($van, $service->accept($this->commuteSuggestion($user), TripPurpose::FAMILY, VehicleType::OTHER)->getAssignedVehicle());
     }
 
     public function testSuggestionDateUsesUserTimezone(): void

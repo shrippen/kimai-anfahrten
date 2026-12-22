@@ -201,8 +201,9 @@ class SuggestionService
         }
 
         $trip = $this->tripService->createTrip($user, $suggestion->getDate());
-        if ($trip->getAssignedVehicle()?->getType() !== $vehicle) {
-            // The user picked another kind of vehicle than the default one.
+        $detectedOther = $vehicle === VehicleType::OTHER && $suggestion->getVehicle() === VehicleType::OTHER;
+        if ($detectedOther || $trip->getAssignedVehicle()?->getType() !== $vehicle) {
+            // The user picked another kind of vehicle than the default one, or it was a plane or a boat.
             $trip->setAssignedVehicle(null);
             $trip->setVehicle($vehicle);
         }
