@@ -49,25 +49,37 @@ class OvernightVisitCheckerTest extends TestCase
             'status' => $status, 'confidence' => 80, 'confidence_band' => 'high', 'place' => ['latitude' => $lat, 'longitude' => $lon, 'id' => 5]];
     }
 
-    public function testDownServerIsAskedOnce(): void
+    public function testDownServerIsNotAskedForEveryNight(): void
     {
         $user = new User(1);
         $dawarich = $this->createMock(DawarichClient::class);
         // each request may wait 20 s, once per night of two years
-        $dawarich->expects(self::once())->method('fetchVisits')->willThrowException(new DawarichException('mileage.dawarich.error.connection', [], new TransportException('timeout')));
+        $dawarich->expects(self::exactly(3))->method('fetchVisits')->willThrowException(new DawarichException('mileage.dawarich.error.connection', [], new TransportException('timeout')));
         $checker = new OvernightVisitChecker($dawarich, new MileageConfiguration(new SystemConfiguration()), $this->createMock(PlaceRepository::class), new DistanceCalculator());
 
-        foreach (['2026-03-02', '2026-04-02', '2026-05-02'] as $day) {
+        foreach (['2026-03-02', '2026-04-02', '2026-05-02', '2026-06-02', '2026-07-02'] as $day) {
             $leg = (new Trip())->setEndCoordinates(53.54, 9.98);
             self::assertNull($checker->check($user, $leg, new \DateTimeImmutable($day), new \DateTimeImmutable($day . ' +1 day'), []));
         }
     }
 
-    public function testOneFailedAnswerDoesNotEndTheCheck(): void
+    /**
+     * @return iterable<string, array{DawarichException}>
+     */
+    public static function singleFailures(): iterable
+    {
+        yield 'HTTP error' => [new DawarichException('mileage.dawarich.error.http', ['%status%' => 500])];
+        yield 'timeout' => [new DawarichException('mileage.dawarich.error.connection', [], new TransportException('timeout'))];
+    }
+
+    /**
+     * @dataProvider singleFailures
+     */
+    public function testOneFailureDoesNotEndTheCheck(DawarichException $failure): void
     {
         $night = ['start' => strtotime('2026-04-02 18:00'), 'end' => strtotime('2026-04-03 08:00'), 'latitude' => 52.52, 'longitude' => 13.405];
         $dawarich = $this->createMock(DawarichClient::class);
-        $dawarich->method('fetchVisits')->willReturnOnConsecutiveCalls(self::throwException(new DawarichException('mileage.dawarich.error.http', ['%status%' => 500])), [$night]);
+        $dawarich->method('fetchVisits')->willReturnOnConsecutiveCalls(self::throwException($failure), [$night]);
         $checker = new OvernightVisitChecker($dawarich, new MileageConfiguration(new SystemConfiguration()), $this->createMock(PlaceRepository::class), new DistanceCalculator());
         $home = (new Place())->setType(PlaceType::HOME)->setLatitude(52.52)->setLongitude(13.405);
         $leg = (new Trip())->setEndCoordinates(53.54, 9.98);

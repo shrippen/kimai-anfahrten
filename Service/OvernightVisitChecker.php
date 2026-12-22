@@ -15,8 +15,11 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
  */
 class OvernightVisitChecker
 {
-    /** @var array<int, true> users whose Dawarich did not answer: not asked again for every night of the year */
-    private array $unreachable = [];
+    /** After so many requests in a row without an answer the server counts as down: each waits for its timeout. */
+    private const MAX_UNANSWERED = 3;
+
+    /** @var array<int, int> user id => requests in a row without an answer */
+    private array $unanswered = [];
 
     public function __construct(
         private readonly DawarichClient $dawarichClient,
@@ -52,7 +55,7 @@ class OvernightVisitChecker
     public function check(User $user, Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure, array $homeAndWork): ?bool
     {
         $at = $leg->getEndCoordinates() ?? ($leg->getEndPlace() !== null ? [$leg->getEndPlace()->getLatitude(), $leg->getEndPlace()->getLongitude()] : null);
-        if ($at === null || isset($this->unreachable[$user->getId()])) {
+        if ($at === null || ($this->unanswered[$user->getId()] ?? 0) >= self::MAX_UNANSWERED) {
             return null;
         }
 
@@ -60,13 +63,14 @@ class OvernightVisitChecker
             $visits = $this->dawarichClient->fetchVisits($user, $arrival->modify('-1 hour'), $departure);
             $timezone = $user->getDateTimezone();
         } catch (\Exception $e) {
-            // a single HTTP error may pass, but every request to a dead server waits for its timeout
             if ($e->getPrevious() instanceof TransportExceptionInterface) {
-                $this->unreachable[$user->getId()] = true;
+                $this->unanswered[$user->getId()] = ($this->unanswered[$user->getId()] ?? 0) + 1;
             }
 
             return null;
         }
+
+        $this->unanswered[$user->getId()] = 0;
 
         $confirmed = null;
         foreach ($visits as $visit) {
