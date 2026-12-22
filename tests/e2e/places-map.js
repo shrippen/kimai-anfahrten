@@ -1,6 +1,8 @@
 // The page "Orte": list beside the map, both linked. 30 places, so the list is longer than the screen.
 const TOWN = { lat: 52, lng: 13, step: 0.1 }; // made-up grid, no real addresses
 const COUNT = 30;
+/** Places of an earlier import, see seed.php. */
+const SEEDED = 2;
 const ACTIVE = '[data-kpu-active]';
 
 const inView = (locator) => locator.evaluate((el) => {
@@ -25,7 +27,7 @@ async function wide(page, { check, texts }) {
   check(map.x >= list.x + list.width && Math.abs(map.y - list.y) < 40, 'map beside the list');
   const heads = await texts(page, 'thead th');
   check(!heads.join().toLowerCase().includes('radius'), 'no radius column: ' + heads.filter(Boolean).join(', '));
-  check(await page.locator('.kpu-map-area').count() === COUNT, 'every place is an area');
+  check(await page.locator('.kpu-map-area').count() === COUNT + SEEDED, 'every place is an area');
 
   await row(page, 'Karte 01').hover();
   check(await page.locator('.kpu-map-area' + ACTIVE).count() === 1, 'hover on a row highlights its area');
@@ -115,7 +117,7 @@ module.exports = async (browser, tools) => {
     };
     ids.push((await (await tools.api('hans', '/api/mileage/places', { method: 'POST', body: JSON.stringify(place) })).json()).id);
   }
-  tools.check(before.length === 0 && ids.every(Boolean), `${COUNT} places created`);
+  tools.check(before.length === SEEDED && ids.every(Boolean), `${COUNT} places created`);
 
   for (const [check, options] of [[wide, {}], [middle, { viewport: { width: 1000, height: 800 } }], [narrow, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
     const page = await tools.login(browser, 'hans', options);
