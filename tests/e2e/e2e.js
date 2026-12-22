@@ -147,8 +147,7 @@ async function updateHint(browser) {
   await page.goto(BASE + '/de/admin/system-config/');
   const setting = page.locator('form', { hasText: 'Nach Updates suchen' });
   await setting.getByLabel('Nach Updates suchen').uncheck();
-  await Promise.all([page.waitForLoadState('load'), setting.locator('[type=submit]').first().click()]);
-  await page.waitForTimeout(500);
+  await Promise.all([page.waitForNavigation(), setting.locator('[type=submit]').first().click()]);
   await forget();
   await page.goto(BASE + '/de/mileage/', { waitUntil: 'networkidle' });
   check(requests === 1 && await hint.count() === 0, 'setting off: no note, no request');

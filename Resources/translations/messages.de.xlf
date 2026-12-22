@@ -2064,7 +2064,7 @@
       </trans-unit>
       <trans-unit id="m518" resname="mileage.update_check_help">
         <source>mileage.update_check_help</source>
-        <target>Zeigt Admins bei „Alle Fahrten“ einen Hinweis, wenn es eine neue Version gibt. Dafür fragt deren Browser höchstens einmal am Tag shrippen.github.io, ohne Angaben zu dieser Installation. Installiert wird nichts.</target>
+        <target>Zeigt System-Admins bei „Alle Fahrten“ einen Hinweis, wenn es eine neue Version gibt. Dafür fragt deren Browser höchstens einmal am Tag shrippen.github.io, ohne Angaben zu dieser Installation. Installiert wird nichts.</target>
       </trans-unit>
       <trans-unit id="m519" resname="mileage.logbook.km.family">
         <source>mileage.logbook.km.family</source>

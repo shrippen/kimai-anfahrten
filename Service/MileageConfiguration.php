@@ -191,17 +191,17 @@ class MileageConfiguration
     }
 
     /**
-     * Whether users may point the server at their own Dawarich instance. Off by default: the URL is
-     * requested by the Kimai server, so a free URL lets every user probe the internal network (SSRF).
-     */
-    /**
-     * Whether the browser of an admin may ask shrippen.github.io for a newer version of the plugin.
+     * Whether the browser of a system admin may ask shrippen.github.io for a newer version of the plugin.
      */
     public function isUpdateCheckEnabled(): bool
     {
         return self::flag($this->setting('mileage.update_check'));
     }
 
+    /**
+     * Whether users may point the server at their own Dawarich instance. Off by default: the URL is
+     * requested by the Kimai server, so a free URL lets every user probe the internal network (SSRF).
+     */
     public function isUserDawarichUrlAllowed(): bool
     {
         return (bool) $this->setting('mileage.dawarich_user_url');
