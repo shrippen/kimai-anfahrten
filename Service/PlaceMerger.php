@@ -3,6 +3,7 @@
 namespace KimaiPlugin\MileageBundle\Service;
 
 use KimaiPlugin\MileageBundle\Entity\Place;
+use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
@@ -52,26 +53,39 @@ class PlaceMerger
     }
 
     /**
-     * The three-month rule and the nights away look back at earlier trips. So a closed month can change from the
-     * first trip of the duplicate on, and with the trip right before it:
+     * Whether merging can change the meal allowance of a closed month. The three-month rule looks back, so only
+     * months from the first trip of the duplicate on change, and those of the journey this trip may belong to:
      *
-     *   closed: into    closed: into    open: duplicate    closed: into
-     *   not touched     touched         first trip         touched
+     *   closed: into    home    closed: into    open: duplicate    closed: into
+     *   not touched             touched         first trip         touched
      */
     private function touchesLockedMonth(Place $duplicate, Place $into): bool
     {
-        $trips = $this->tripRepository->findByPlaces([$duplicate, $into]);
-        foreach ($trips as $i => $trip) {
-            if ($trip->getStartPlace() !== $duplicate && $trip->getEndPlace() !== $duplicate) {
+        $first = $this->tripRepository->findByPlaces([$duplicate])[0] ?? null;
+        $user = $first?->getUser();
+        $date = $first?->getDate();
+        if ($user === null || $date === null) {
+            return false;
+        }
+
+        foreach ($this->tripRepository->findByPlaces([$duplicate, $into]) as $trip) {
+            if ($trip->getDate() >= $date && $this->lockService->isTripLocked($trip)) {
+                return true;
+            }
+        }
+
+        $earlier = $this->tripRepository->findByUserBetween($user, new \DateTimeImmutable('@0'), $date);
+        foreach (array_reverse(\array_slice($earlier, 0, (int) array_search($first, $earlier, true))) as $trip) {
+            // the meal allowance joins these only, whatever lies between them
+            if ($trip->getPurpose() !== TripPurpose::BUSINESS || $trip->getDepartureAt() === null || $trip->getArrivalAt() === null) {
                 continue;
             }
-            foreach (\array_slice($trips, max(0, $i - 1)) as $affected) {
-                if ($this->lockService->isTripLocked($affected)) {
-                    return true;
-                }
+            if ($trip->getEndPlace()?->getType()->isBase() === true) {
+                return false; // at home: no journey goes on from here
             }
-
-            return false;
+            if ($this->lockService->isTripLocked($trip)) {
+                return true;
+            }
         }
 
         return false;

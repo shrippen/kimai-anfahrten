@@ -262,8 +262,10 @@ class SuggestionService
         $result = ['imported' => 0, 'merged' => 0, 'kept' => 0];
         $rows = $this->dawarichClient->fetchPlaces($user);
         $areas = [];
+        $created = [];
         foreach ($this->dawarichClient->fetchAreas($user) as $area) {
-            $place = $this->placeRepository->findOneByDawarichArea($user, $area['id']) ?? (new Place())
+            $known = $this->placeRepository->findOneByDawarichArea($user, $area['id']);
+            $place = $known ?? (new Place())
                 ->setUser($user)
                 ->setDawarichAreaId($area['id'])
                 ->setType(self::guessPlaceType($area['name']));
@@ -276,6 +278,7 @@ class SuggestionService
 
             $this->placeRepository->save($place, false);
             $areas[self::positionKey($area)] = $place;
+            $created[self::positionKey($area)] = $known === null;
             $result['imported']++;
         }
         // the merge looks up trips by place, so a new one needs its id
@@ -286,8 +289,10 @@ class SuggestionService
             // newer Dawarich versions keep every area as a place too, with the same name and position
             $area = $areas[self::positionKey($row)] ?? null;
             if ($area !== null) {
-                // imported twice by an earlier version of the plugin
-                if ($known !== null) {
+                // imported twice by an earlier version of the plugin; the API can give one place both ids
+                if ($known !== null && $known !== $area) {
+                    // the type of a new place is only a guess
+                    $area->setType($created[self::positionKey($row)] ? $known->getType() : $area->getType());
                     $result[$this->placeMerger->merge($known, $area) ? 'merged' : 'kept']++;
                 }
                 continue;

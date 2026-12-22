@@ -9,6 +9,7 @@ use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Events;
 use Doctrine\ORM\UnitOfWork;
 use KimaiPlugin\MileageBundle\Entity\Attachment;
+use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\ProvidedMeals;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
@@ -274,6 +275,8 @@ class TripAuditListener
             $value === null, \is_scalar($value) => $value,
             $value instanceof \DateTimeInterface => $value->format(\DateTimeInterface::ATOM),
             $value instanceof \BackedEnum => $value->value,
+            // with the name: a place may be gone later
+            $value instanceof Place => \sprintf('%s (#%d)', $value->getName(), $value->getId()),
             \is_object($value) && method_exists($value, 'getId') => $value->getId(),
             default => get_debug_type($value),
         };
