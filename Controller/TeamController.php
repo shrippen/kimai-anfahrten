@@ -70,7 +70,7 @@ class TeamController extends AbstractController
         $totals = ['submitted' => 0, 'approved' => 0, 'business' => 0.0, 'amount' => 0.0];
         foreach ($users as $user) {
             $trips = $this->tripRepository->findByUserBetween($user, $from, $to);
-            $km = ['business' => 0.0, 'commute' => 0.0, 'private' => 0.0];
+            $km = ['business' => 0.0, 'commute' => 0.0, 'family' => 0.0, 'private' => 0.0];
             foreach ($trips as $trip) {
                 $km[$trip->getPurpose()->value] += $trip->getTotalDistanceKm();
             }

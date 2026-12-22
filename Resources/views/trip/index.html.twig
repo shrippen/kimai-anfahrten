@@ -78,7 +78,9 @@
         {label: 'mileage.logbook.km.commute'|trans, value: mileage.km(km.commute, 0)},
         {label: 'mileage.logbook.km.private'|trans, value: mileage.km(km.private, 0)},
     ] %}
+    {% if km.family > 0 %}{% set details = details|merge([{label: 'mileage.trip.purpose.family'|trans, value: mileage.km(km.family, 0)}]) %}{% endif %}
     {% set total_details = summary.meals.amount > 0 ? [{label: 'mileage.kpi.meals'|trans, value: summary.meals.amount|money('EUR')}] : [] %}
+    {% if summary.family.amount > 0 %}{% set total_details = total_details|merge([{label: 'mileage.tax.family.title'|trans, value: summary.family.amount|money('EUR')}]) %}{% endif %}
     {{ kit.kpi_bar([
         {label: 'mileage.trip.total_distance'|trans, value: mileage.km(summary.total_km, 0), details: details},
         {label: (p ~ 'commute')|trans, value: summary.commute.amount|money('EUR'), hint: 'mileage.tax.commute_days_count'|trans({'%count%': summary.commute.days})},

@@ -108,6 +108,31 @@
         </div>
     </div>
 
+    {% set family = summary.family %}
+    {% if family.trips > 0 %}
+        <div class="card mb-3">
+            {{ _self.section('mileage.tax.family.title'|trans, (p ~ 'family_hint')|trans) }}
+            <div class="table-responsive">
+                <table class="table card-table table-vcenter mb-0">
+                    <tbody>
+                        <tr>
+                            <td>
+                                {{ 'mileage.tax.family.weeks'|trans }}
+                                {% if not family.proven %}<div class="small text-body-secondary">{{ 'mileage.tax.family.not_proven'|trans }}</div>{% endif %}
+                                {% if family.extra|length > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.extra'|trans }}: {{ family.extra|map(d => _self.day(d))|join(', ') }}</div>{% endif %}
+                                {% if family.provided > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.provided'|trans }}: {{ family.provided|amount }}</div>{% endif %}
+                            </td>
+                            <td class="text-end kpu-num">{{ family.weeks|amount }}</td>
+                        </tr>
+                        <tr><td>{{ 'mileage.tax.commute_km'|trans }}</td><td class="text-end kpu-num">{{ mileage.km(family.km, 0) }}</td></tr>
+                        <tr class="fw-bold"><td>{{ 'mileage.tax.family.total'|trans }}</td><td class="text-end kpu-num">{{ family.amount|money('EUR') }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer small text-body-secondary">{{ 'mileage.tax.family.footer'|trans }}</div>
+        </div>
+    {% endif %}
+
     <div class="card mb-3">
         {{ _self.section((p ~ 'business')|trans, (p ~ 'business_hint')|trans) }}
         <div class="table-responsive">
@@ -230,7 +255,7 @@
                                 <td class="text-end d-none d-md-table-cell text-nowrap kpu-num">{{ mileage.km(u.km.private, 0) }}</td>
                                 <td class="text-end d-none d-lg-table-cell kpu-num">{{ 'mileage.logbook.share'|trans({'%share%': u.private_share|round(2)|amount}) }}</td>
                                 <td class="text-end kpu-num">{{ u.one_percent is not null ? u.one_percent|money('EUR') : '–' }}</td>
-                                <td class="text-end d-none d-sm-table-cell kpu-num">{{ u.commute_addition is not null ? u.commute_addition|money('EUR') : '–' }}</td>
+                                <td class="text-end d-none d-sm-table-cell kpu-num">{{ u.commute_addition is not null ? u.commute_addition|money('EUR') : '–' }}{% if u.family_addition is not null %}<div class="small text-body-secondary">{{ 'mileage.trip.purpose.family'|trans }}: {{ u.family_addition|money('EUR') }}</div>{% endif %}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

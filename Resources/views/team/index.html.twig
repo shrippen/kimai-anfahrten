@@ -44,6 +44,7 @@
             'trips': {class: 'd-none d-sm-table-cell text-end w-min', title: 'mileage.tax.trips'},
             'business': {class: 'd-none d-md-table-cell text-end w-min text-nowrap', title: 'mileage.logbook.km.business'},
             'commute': {class: 'd-none d-lg-table-cell text-end w-min text-nowrap', title: 'mileage.logbook.km.commute'},
+            'family': {class: 'd-none d-xl-table-cell text-end w-min text-nowrap', title: 'mileage.trip.purpose.family'},
             'private': {class: 'd-none d-lg-table-cell text-end w-min text-nowrap', title: 'mileage.logbook.km.private'},
             'amount': {class: 'd-none d-sm-table-cell text-end w-min text-nowrap', title: 'mileage.approval.amount'},
             'status': {class: 'alwaysVisible w-min', title: 'status'},
@@ -60,6 +61,7 @@
                     <td class="{{ datatable_column_class('mileage_team', 'trips') }} kpu-num">{{ row.trips|amount }}</td>
                     <td class="{{ datatable_column_class('mileage_team', 'business') }} kpu-num">{{ mileage.km(row.km.business, 0) }}</td>
                     <td class="{{ datatable_column_class('mileage_team', 'commute') }} kpu-num">{{ mileage.km(row.km.commute, 0) }}</td>
+                    <td class="{{ datatable_column_class('mileage_team', 'family') }} kpu-num">{{ mileage.km(row.km.family, 0) }}</td>
                     <td class="{{ datatable_column_class('mileage_team', 'private') }} kpu-num">{{ mileage.km(row.km.private, 0) }}</td>
                     <td class="{{ datatable_column_class('mileage_team', 'amount') }} kpu-num">{{ row.total|money('EUR') }}</td>
                     <td class="{{ datatable_column_class('mileage_team', 'status') }}">{{ mileage.month_status(row.lock) }}</td>

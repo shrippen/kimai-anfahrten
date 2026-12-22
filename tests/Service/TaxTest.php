@@ -12,6 +12,7 @@ use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TaxProfile;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Enum\VehicleType;
+use KimaiPlugin\MileageBundle\Service\FamilyTripCalculator;
 use KimaiPlugin\MileageBundle\Service\MealAllowanceCalculator;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\RentalCostAllocator;
@@ -31,7 +32,7 @@ class TaxTest extends TestCase
 
     private function calculator(array $settings = []): TaxCalculator
     {
-        return new TaxCalculator($this->schedule($settings), new RentalCostAllocator(), new MealAllowanceCalculator());
+        return new TaxCalculator($this->schedule($settings), new RentalCostAllocator(), new MealAllowanceCalculator(), new FamilyTripCalculator());
     }
 
     private function commute(string $date, float $km, VehicleType $vehicle = VehicleType::OWN_CAR): Trip
@@ -54,6 +55,58 @@ class TaxTest extends TestCase
         // years outside the table use the nearest known year
         self::assertSame(0.38, $schedule->forYear(2031)->commuteRate);
         self::assertSame(0.30, $schedule->forYear(2015)->commuteRateFrom21);
+    }
+
+    private function family(string $date, float $km, VehicleType $vehicle = VehicleType::OWN_CAR): Trip
+    {
+        return $this->commute($date, $km, $vehicle)->setPurpose(TripPurpose::FAMILY);
+    }
+
+    public function testOneFamilyTripAWeek(): void
+    {
+        $trips = [
+            $this->family('2026-03-06', 300.9),
+            $this->family('2026-03-08', 310), // same week, the longer one counts
+            $this->family('2026-03-13', 300, VehicleType::PUBLIC_TRANSPORT),
+            $this->family('2026-03-20', 300, VehicleType::COMPANY_CAR),
+        ];
+
+        $employee = $this->calculator()->summarize($trips, 2026, TaxProfile::EMPLOYEE);
+        // (310 + 300) km × 0.38; nothing with the employer's car
+        self::assertSame(['trips' => 4, 'weeks' => 2, 'km' => 610.0, 'amount' => 231.8, 'extra' => ['2026-03-06'], 'provided' => 1, 'proven' => true], $employee['family']);
+        self::assertSame(231.8, $employee['total']);
+        self::assertSame(0, $employee['commute']['days']);
+        self::assertSame(2421.8, $employee['total_km']); // there and back
+
+        self::assertSame(3, $this->calculator()->summarize($trips, 2026)['family']['weeks']);
+    }
+
+    public function testFamilyTripsHaveNoAnnualCap(): void
+    {
+        $trips = [];
+        for ($week = 0; $week < 40; $week++) {
+            $trips[] = $this->family((new \DateTimeImmutable('2026-01-09'))->modify("+$week weeks")->format('Y-m-d'), 500, VehicleType::PUBLIC_TRANSPORT);
+        }
+
+        self::assertSame(7600.0, $this->calculator()->summarize($trips, 2026, TaxProfile::EMPLOYEE)['total']);
+    }
+
+    public function testFamilyTripsBefore2026AreNotCounted(): void
+    {
+        $family = $this->calculator()->summarize([$this->family('2025-03-07', 300)], 2025, TaxProfile::EMPLOYEE)['family'];
+
+        self::assertSame([1, 0, 0.0, false], [$family['trips'], $family['weeks'], $family['amount'], $family['proven']]);
+    }
+
+    public function testFamilyTripsWithACarOfTheBusiness(): void
+    {
+        $car = (new Vehicle())->setType(VehicleType::OWN_CAR)->setBusinessAsset(true)->setPrivateUse(PrivateUseMethod::ONE_PERCENT)->setListPrice(60000);
+        $trips = [$this->family('2026-03-06', 300)->setAssignedVehicle($car), $this->family('2026-03-07', 300)->setAssignedVehicle($car)];
+
+        $use = $this->calculator()->summarize($trips, 2026)['private_use'][0];
+        // 60000 € × 0.002 % × 600 km = 720 €, minus one trip of 300 × 0.38 = 114 €
+        self::assertSame(606.0, $use['family_addition']);
+        self::assertNull($use['commute_addition']);
     }
 
     public function testCommuteOverrideFromSettings(): void

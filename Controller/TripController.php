@@ -87,7 +87,7 @@ class TripController extends AbstractController
             $trips = $this->tripRepository->findByUserBetween($user, $from, $from->modify('last day of this month'));
         }
 
-        $km = ['business' => 0.0, 'commute' => 0.0, 'private' => 0.0];
+        $km = ['business' => 0.0, 'commute' => 0.0, 'family' => 0.0, 'private' => 0.0];
         foreach ($trips as $trip) {
             $km[$trip->getPurpose()->value] += $trip->getTotalDistanceKm();
         }
@@ -480,7 +480,7 @@ class TripController extends AbstractController
         $trip->setPointCount($result->pointCount);
 
         // A time window measures everything that was driven, so it is not a single direction.
-        if ($trip->getPurpose() !== TripPurpose::COMMUTE) {
+        if (!$trip->getPurpose()->isThereAndBack()) {
             $trip->setRoundTrip(false);
         }
 

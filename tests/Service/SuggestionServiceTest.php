@@ -181,6 +181,25 @@ class SuggestionServiceTest extends TestCase
         self::assertNull($trip->getEndCoordinates());
     }
 
+    public function testTheWayBackBelongsToTheFamilyTrip(): void
+    {
+        $flat = (new Place())->setName('Zweitwohnung')->setLatitude(52.4)->setLongitude(13.06);
+        $family = (new Place())->setName('Zuhause')->setLatitude(53.54)->setLongitude(9.98);
+        $user = new User(1);
+        $way = static fn (string $start, Place $from, Place $to) => (new TripSuggestion(new \DateTimeImmutable($start), new \DateTimeImmutable($start . ' +3 hours')))
+            ->setUser($user)->setDistanceKm(300)->setStartPlace($from)->setEndPlace($to)->setStartLabel($from->getName())->setEndLabel($to->getName());
+        $saved = [];
+        $service = $this->acceptingService($saved);
+
+        $first = $service->acceptTracked($way('2026-03-06 16:00', $flat, $family), TripPurpose::FAMILY, VehicleType::OWN_CAR);
+        $back = $service->acceptTracked($way('2026-03-09 05:00', $family, $flat), TripPurpose::FAMILY, VehicleType::OWN_CAR);
+        $second = $service->acceptTracked($way('2026-03-13 16:00', $flat, $family), TripPurpose::FAMILY, VehicleType::OWN_CAR);
+
+        self::assertSame([true, false, true], [$first['created'], $back['created'], $second['created']]);
+        self::assertSame($first['trip'], $back['trip']);
+        self::assertSame(600.0, $first['trip']->getTotalDistanceKm());
+    }
+
     public function testSuggestionDateUsesUserTimezone(): void
     {
         $user = new User(1);
@@ -193,7 +212,7 @@ class SuggestionServiceTest extends TestCase
     }
 
     /**
-     * Service whose TripService hands out plain trips and whose repository has no trips yet.
+     * Service whose TripService hands out plain trips and whose repository has the saved trips only.
      *
      * @param list<Trip> $saved receives the saved trips
      */
@@ -202,9 +221,11 @@ class SuggestionServiceTest extends TestCase
         $tripService = $this->createMock(TripService::class);
         $tripService->method('createTrip')->willReturnCallback(static fn (User $user, \DateTimeImmutable $date) => (new Trip())->setUser($user)->setDate($date));
         $repository = $this->createMock(TripRepository::class);
-        $repository->method('findByUserBetween')->willReturn([]);
         $repository->method('save')->willReturnCallback(static function (Trip $trip) use (&$saved): void {
             $saved[] = $trip;
+        });
+        $repository->method('findByUserBetween')->willReturnCallback(static function () use (&$saved): array {
+            return $saved;
         });
 
         return $this->service($tripService, $repository);

@@ -136,7 +136,7 @@
       </trans-unit>
       <trans-unit id="m035" resname="mileage.trip.purpose_help">
         <source>mileage.trip.purpose_help</source>
-        <target>Arbeitsweg = Wohnung ↔ erste Tätigkeitsstätte oder Sammelpunkt (Entfernungspauschale). Dienstreise = Auswärtstätigkeit, z. B. zum Kunden.</target>
+        <target>Arbeitsweg = Wohnung ↔ erste Tätigkeitsstätte oder Sammelpunkt (Entfernungspauschale). Familienheimfahrt = bei doppelter Haushaltsführung vom Arbeitsort zur Familie und zurück. Dienstreise = Auswärtstätigkeit, z. B. zum Kunden.</target>
       </trans-unit>
       <trans-unit id="m036" resname="mileage.trip.purpose.commute">
         <source>mileage.trip.purpose.commute</source>
@@ -208,7 +208,7 @@
       </trans-unit>
       <trans-unit id="m053" resname="mileage.trip.distance_help">
         <source>mileage.trip.distance_help</source>
-        <target>Arbeitsweg: einfache Entfernung. Dienstreise: gefahrene Kilometer (bei Hin- und Rückfahrt eine Richtung).</target>
+        <target>Arbeitsweg, Familienheimfahrt: einfache Entfernung. Dienstreise: gefahrene Kilometer (bei Hin- und Rückfahrt eine Richtung).</target>
       </trans-unit>
       <trans-unit id="m054" resname="mileage.trip.round_trip">
         <source>mileage.trip.round_trip</source>
@@ -1957,6 +1957,50 @@
       <trans-unit id="m491" resname="mileage.place.type_help">
         <source>mileage.place.type_help</source>
         <target>Sammelpunkt: Ort, an dem du auf Anweisung des Arbeitgebers dauerhaft fast jeden Arbeitstag beginnst, oder der nächste Zugang zu einem weiträumigen Einsatzgebiet. Nur ohne erste Tätigkeitsstätte. Fahrten von zu Hause dorthin sind Arbeitswege.</target>
+      </trans-unit>
+      <trans-unit id="m492" resname="mileage.trip.purpose.family">
+        <source>mileage.trip.purpose.family</source>
+        <target>Familienheimfahrt</target>
+      </trans-unit>
+      <trans-unit id="m493" resname="mileage.suggestion.accept_as.family">
+        <source>mileage.suggestion.accept_as.family</source>
+        <target>Als Familienheimfahrt übernehmen</target>
+      </trans-unit>
+      <trans-unit id="m494" resname="mileage.tax.family.title">
+        <source>mileage.tax.family.title</source>
+        <target>Familienheimfahrten</target>
+      </trans-unit>
+      <trans-unit id="m495" resname="mileage.tax.emp.family_hint">
+        <source>mileage.tax.emp.family_hint</source>
+        <target>Anlage N-Doppelte Haushaltsführung</target>
+      </trans-unit>
+      <trans-unit id="m496" resname="mileage.tax.se.family_hint">
+        <source>mileage.tax.se.family_hint</source>
+        <target>Betriebsausgaben, doppelte Haushaltsführung</target>
+      </trans-unit>
+      <trans-unit id="m497" resname="mileage.tax.family.weeks">
+        <source>mileage.tax.family.weeks</source>
+        <target>Gezählte Fahrten (höchstens eine je Kalenderwoche)</target>
+      </trans-unit>
+      <trans-unit id="m498" resname="mileage.tax.family.extra">
+        <source>mileage.tax.family.extra</source>
+        <target>Weitere in derselben Woche, nicht gezählt</target>
+      </trans-unit>
+      <trans-unit id="m499" resname="mileage.tax.family.provided">
+        <source>mileage.tax.family.provided</source>
+        <target>Mit Firmenwagen, nicht abziehbar</target>
+      </trans-unit>
+      <trans-unit id="m500" resname="mileage.tax.family.not_proven">
+        <source>mileage.tax.family.not_proven</source>
+        <target>Das Plugin rechnet Familienheimfahrten erst ab 2026.</target>
+      </trans-unit>
+      <trans-unit id="m501" resname="mileage.tax.family.total">
+        <source>mileage.tax.family.total</source>
+        <target>Entfernungspauschale Familienheimfahrten</target>
+      </trans-unit>
+      <trans-unit id="m502" resname="mileage.tax.family.footer">
+        <source>mileage.tax.family.footer</source>
+        <target>Entfernungspauschale je Entfernungskilometer zwischen eigenem Hausstand und Arbeitsort, ohne 4.500-€-Grenze (§ 9 Abs. 1 Satz 3 Nr. 5 EStG). Höhere Kosten für Bahn und Bus sowie Unterkunft und Umzug rechnet das Plugin nicht. Gezählt wird die Woche, in der die Fahrt beginnt.</target>
       </trans-unit>
     </body>
   </file>

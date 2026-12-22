@@ -131,6 +131,26 @@ async function closedVehicles(browser) {
   await page.close();
 }
 
+// Two trips of one week: the tax report counts one
+async function familyTrips(browser) {
+  section('Trips home to the family');
+  const ids = [];
+  for (const date of ['2026-10-09', '2026-10-11']) {
+    ids.push((await (await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date, purpose: 'family', vehicle: 'own_car', distanceKm: 300, start: 'Zweitwohnung', destination: 'Familie' }) })).json()).id);
+  }
+  const { family } = await (await api('hans', '/api/mileage/tax/2026')).json();
+  check([family.trips, family.weeks, family.amount].join() === '2,1,114', 'one trip a week counts');
+  const page = await login(browser, 'hans');
+  await page.goto(BASE + '/de/mileage/tax/2026');
+  const card = await page.locator('.card', { hasText: 'Entfernungspauschale Familienheimfahrten' }).innerText();
+  check(card.includes('114,00') && card.includes('nicht gezählt: '), 'tax report shows them and the day that does not count');
+  await page.screenshot({ path: SHOTS + '/family-trips.png', fullPage: true });
+  await page.goto(BASE + '/de/mileage/2026/10');
+  check((await texts(page, 'tbody tr')).filter((row) => row.includes('Familienheimfahrt') && row.includes('600')).length === 2, 'trips listed there and back');
+  await page.close();
+  for (const id of ids) { await api('hans', `/api/mileage/trips/${id}`, { method: 'DELETE' }); }
+}
+
 async function providedMeals(browser) {
   section('Provided meals');
   const report = BASE + '/de/mileage/tax/2026';
@@ -209,6 +229,7 @@ async function addressSearch(browser) {
 async function closedMonths(browser) {
   await closedRentals(browser);
   await closedVehicles(browser);
+  await familyTrips(browser);
   await providedMeals(browser);
   await addressSearch(browser);
 }

@@ -308,11 +308,11 @@ class Trip
 
     /**
      * Kilometres actually travelled (logbook value).
-     * A commute always consists of the way there and back.
+     * A commute or Familienheimfahrt always consists of the way there and back.
      */
     public function getTotalDistanceKm(): float
     {
-        if ($this->purpose === TripPurpose::COMMUTE || $this->roundTrip) {
+        if ($this->purpose->isThereAndBack() || $this->roundTrip) {
             return $this->distanceKm * 2;
         }
 

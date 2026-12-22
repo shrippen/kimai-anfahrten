@@ -105,8 +105,11 @@ Unit-Tests, PHPStan gegen den Kimai-Quellcode und Browser-Tests gegen ein echtes
 - [x] Sammelpunkt und Zugang zu einem weiträumigen Tätigkeitsgebiet als Art eines Orts; Fahrten von zu Hause dorthin sind
       Arbeitswege (§ 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG).
       *Vereinfacht*: Die Abwesenheit für die Verpflegung zählt ab dem Sammelpunkt, nicht ab der Wohnung
-- [ ] Sonderfälle: Familienheimfahrten (doppelte Haushaltsführung),
-      mehrere Tätigkeitsstätten — *offen*, bei Bedarf als Dienstreise/Arbeitsweg manuell zuordnen
+- [x] Familienheimfahrten bei doppelter Haushaltsführung als Fahrtzweck, ab 2026: höchstens eine je Kalenderwoche, eigene
+      Zeile im Bericht (§ 9 Abs. 1 Satz 3 Nr. 5 Satz 5–8, § 4 Abs. 5 Satz 1 Nr. 6 EStG).
+      *Vereinfacht*: höhere Kosten für Bahn und Bus zählen nicht, eine Woche über den Jahreswechsel zählt in beiden Jahren
+- [ ] Familienheimfahrten vor 2026: Satz für diese Jahre an amtlicher Quelle belegen
+- [ ] Sonderfälle: mehrere Tätigkeitsstätten — *offen*, bei Bedarf als Dienstreise/Arbeitsweg manuell zuordnen
 - [x] Plausibilitätsprüfung inkl. Urlaub/Krankheit aus dem HolidayBundle (optional, ohne feste Abhängigkeit)
 - [x] PDF-Bericht — mit Bezeichnungen der Formularabschnitte statt Zeilennummern (die ändern sich jedes Jahr)
 - [x] **Kundenübersicht zur manuellen Übernahme** mit CSV (kein Rechnungsversand)
