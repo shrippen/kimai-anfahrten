@@ -131,7 +131,7 @@ unabhängig davon. GUI-Regel beachten: alles Fehlende zuerst in Kante (`kimai/kn
 - [x] **Orte als Flächen:** `L.circle([lat, lon], {radius})` statt nur Punkten (Dawarich-Areas sind Kreise, kein
       Polygon nötig); Pin (`kpu-map-pin`) bleibt als Mittelpunkt; Farbe je Ortstyp aus `--knust-*`, zur Laufzeit gelesen;
       vorläufige Orte gestrichelt; `fitBounds` über die Kreisgrenzen (`circle.getBounds()`), nicht nur die Mittelpunkte;
-      `data-markers` wird `[lat, lon, name, radius, type, id]`, die Fahrtenkarte bleibt unverändert
+      `data-areas` wird Objekte des Kits (`MapList`), die Fahrtenkarte bleibt unverändert
 - [x] **Hover in beide Richtungen:** Zeile hovern hebt die Fläche auf der Karte hervor (dickerer Rand, stärkere Füllung,
       größerer Pin, Name als Label); Fläche hovern hebt die Zeile in der Liste hervor (Hintergrund und Streifen in der
       Typfarbe). Zeilen bekommen `data-place-id`; gleiches Verhalten bei Tastaturfokus auf der Zeile

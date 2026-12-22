@@ -57,7 +57,7 @@
             {{ kit.split(list, include('@Mileage/_map.html.twig', {
                 map_id: 'places-map',
                 map_class: '',
-                areas: places|map(p => {id: p.id, lat: p.latitude, lng: p.longitude, radius: p.radius, label: p.name ~ ' · ' ~ 'mileage.unit.m'|trans({'%m%': p.radius}), color: p.type.color, provisional: p.temporary}),
+                areas: places|map(p => {id: p.id, lat: p.latitude, lng: p.longitude, radius: p.radius, label: p.name ~ ' · ' ~ 'mileage.unit.m'|trans({'%m%': p.radius|amount}), color: p.type.color, provisional: p.temporary}),
             })) }}
         {% else %}
             {{ parent() }}
