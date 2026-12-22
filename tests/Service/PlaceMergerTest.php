@@ -8,7 +8,6 @@ use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\TripSuggestion;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
-use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
@@ -41,23 +40,20 @@ class PlaceMergerTest extends TestCase
             $trips,
             static fn (Trip $trip) => $trip->getStartPlace() === $of || $trip->getEndPlace() === $of
         )));
-        $tripRepository->method('findByUserBetween')->willReturnCallback(static fn (User $user, \DateTimeInterface $from, \DateTimeInterface $to) => array_values(array_filter(
-            $trips,
-            static fn (Trip $trip) => $trip->getDate() >= $from && $trip->getDate() <= $to
-        )));
         $suggestionRepository = $this->createMock(TripSuggestionRepository::class);
         $suggestionRepository->method('findByPlace')->willReturn($suggestions);
         $locks = $this->createMock(MonthLockService::class);
-        $locks->method('isTripLocked')->willReturnCallback(static fn (Trip $trip) => \in_array($trip->getDate()?->format('Y-m'), $lockedMonths, true));
+        $locks->method('isPeriodLocked')->willReturnCallback(static fn (User $user, \DateTimeImmutable $start, \DateTimeImmutable $end) => array_filter(
+            $lockedMonths,
+            static fn (string $month) => $month >= $start->format('Y-m') && $month <= $end->format('Y-m')
+        ) !== []);
 
         return (new PlaceMerger($places, $tripRepository, $suggestionRepository, $locks))->merge($this->duplicate, $this->area);
     }
 
     private function trip(string $date, ?Place $from, ?Place $to): Trip
     {
-        $day = new \DateTimeImmutable($date . ' 08:00');
-
-        return (new Trip())->setUser(new User(1))->setDate($day)->setDepartureAt($day)->setArrivalAt($day->modify('+1 hour'))->setStartPlace($from)->setEndPlace($to);
+        return (new Trip())->setUser(new User(1))->setDate(new \DateTimeImmutable($date))->setStartPlace($from)->setEndPlace($to);
     }
 
     public function testTripsAndSuggestionsMove(): void
@@ -77,7 +73,7 @@ class PlaceMergerTest extends TestCase
     }
 
     /**
-     * The duplicate has one trip in May, the area one in each of the other months, in March with the way home.
+     * The duplicate has trips in May 2026 and January 2027.
      *
      * @return array<string, array{list<string>, bool}>
      */
@@ -85,10 +81,11 @@ class PlaceMergerTest extends TestCase
     {
         return [
             'nothing closed' => [[], true],
-            'closed long before' => [['2026-03'], true],
-            'trip right before closed' => [['2026-04'], false],
+            'another year closed' => [['2025-12', '2028-01'], true],
             'month of the duplicate closed' => [['2026-05'], false],
-            'later month closed' => [['2026-06'], false],
+            // the meal allowance looks back and joins journeys over the whole year
+            'earlier month closed' => [['2026-01'], false],
+            'later month without a trip closed' => [['2027-12'], false],
         ];
     }
 
@@ -96,47 +93,12 @@ class PlaceMergerTest extends TestCase
      * @dataProvider lockedMonths
      * @param list<string> $locked
      */
-    public function testClosedMonthsStayAsTheyAre(array $locked, bool $merged): void
+    public function testYearsWithAClosedMonthStayAsTheyAre(array $locked, bool $merged): void
     {
-        $home = (new Place())->setType(PlaceType::HOME);
-        $trips = [$this->trip('2026-03-02', null, $this->area), $this->trip('2026-03-03', $this->area, $home), $this->trip('2026-04-02', null, $this->area), $this->trip('2026-05-02', null, $this->duplicate), $this->trip('2026-06-02', null, $this->area)];
+        $trips = [$this->trip('2026-05-02', null, $this->duplicate), $this->trip('2027-01-04', null, $this->duplicate)];
 
         self::assertSame($merged, $this->merge($trips, $locked, removed: $merged ? 1 : 0));
-        self::assertSame($merged ? $this->area : $this->duplicate, $trips[3]->getEndPlace());
-    }
-
-    /**
-     * The meal allowance joins business trips over private ones between them, back to the last arrival at home.
-     */
-    public function testAJourneyFromAClosedMonthStays(): void
-    {
-        $home = (new Place())->setType(PlaceType::HOME);
-        $there = $this->trip('2026-04-30', $home, $this->area);
-        $coffee = $this->trip('2026-05-01', $this->area, null)->setPurpose(TripPurpose::PRIVATE);
-        $back = $this->trip('2026-05-02', $this->duplicate, $home);
-        self::assertFalse($this->merge([$there, $coffee, $back], ['2026-04'], removed: 0));
-
-        // the closed month has no trip to either place, but the journey goes on into it
-        $on = $this->trip('2026-05-20', $this->duplicate, null);
-        self::assertFalse($this->merge([$this->trip('2026-05-19', $home, $this->area), $on, $this->trip('2026-06-02', null, $home)], ['2026-06'], removed: 0));
-
-        // at home in between: the closed month is over
-        $return = $this->trip('2026-05-01', $this->area, $home);
-        self::assertTrue($this->merge([$there, $return, $this->trip('2026-05-03', $home, $this->duplicate)], ['2026-04']));
-    }
-
-    /**
-     * Which places are home decides on every night of the year.
-     */
-    public function testHomeStaysWithAClosedMonthInTheYear(): void
-    {
-        $this->area->setType(PlaceType::HOME);
-        $this->duplicate->setType(PlaceType::HOME);
-        $office = (new Place())->setType(PlaceType::WORK);
-        $trips = [$this->trip('2025-12-01', null, $office), $this->trip('2026-04-02', null, $office), $this->trip('2026-05-04', $office, $this->duplicate)];
-
-        self::assertFalse($this->merge($trips, ['2026-04'], removed: 0));
-        self::assertTrue($this->merge($trips, ['2025-12']));
+        self::assertSame($merged ? $this->area : $this->duplicate, $trips[0]->getEndPlace());
     }
 
     public function testWhatTheUserEnteredIsNotLost(): void
