@@ -3,8 +3,6 @@
 namespace KimaiPlugin\MileageBundle\Service;
 
 use KimaiPlugin\MileageBundle\Entity\Place;
-use KimaiPlugin\MileageBundle\Entity\Trip;
-use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
@@ -29,7 +27,7 @@ class PlaceMerger
      */
     public function merge(Place $duplicate, Place $into): bool
     {
-        if ($duplicate->getType() !== $into->getType() || $this->customersDiffer($duplicate, $into) || $this->touchesLockedMonth($duplicate, $into)) {
+        if ($duplicate->getType() !== $into->getType() || $this->customersDiffer($duplicate, $into) || $this->touchesLockedMonth($duplicate)) {
             return false;
         }
 
@@ -54,47 +52,18 @@ class PlaceMerger
     }
 
     /**
-     * Whether merging can change the meal allowance of a closed month: of any from the first trip of the duplicate
-     * on (three-month rule, journeys), and of those the journey this trip belongs to began in.
-     *
-     *   closed        home    closed     open: duplicate    closed
-     *   not touched           touched    first trip         touched
+     * Whether merging can change the meal allowance of a closed month. The tax report takes the trips of a calendar
+     * year together: the three-month rule looks back, and a journey can fill a month without a trip. So one closed
+     * month keeps every year the duplicate has trips in.
      */
-    private function touchesLockedMonth(Place $duplicate, Place $into): bool
+    private function touchesLockedMonth(Place $duplicate): bool
     {
-        $first = $this->tripRepository->findByPlace($duplicate)[0] ?? null;
-        $user = $first?->getUser();
-        $date = $first?->getDate();
-        if ($user === null || $date === null) {
-            return false;
+        $years = [];
+        foreach ($this->tripRepository->findByPlace($duplicate) as $trip) {
+            $years[(int) $trip->getDate()?->format('Y')] = $trip->getUser();
         }
-
-        $trips = $this->tripRepository->findByUserBetween($user, new \DateTimeImmutable('1970-01-01'), new \DateTimeImmutable('9999-12-31'));
-        // home and workplace decide on all nights of their year
-        $from = $into->getType()->isBase() ? $date->format('Y-01-01') : $date->format('Y-m-d');
-        foreach ($trips as $trip) {
-            if ($trip->getDate()?->format('Y-m-d') >= $from && $this->lockService->isTripLocked($trip)) {
-                return true;
-            }
-        }
-
-        return $this->beganInLockedMonth(\array_slice($trips, 0, (int) array_search($first, $trips, true)));
-    }
-
-    /**
-     * @param list<Trip> $earlier trips before the first one of the duplicate, the oldest first
-     */
-    private function beganInLockedMonth(array $earlier): bool
-    {
-        foreach (array_reverse($earlier) as $trip) {
-            // the meal allowance joins these only, whatever lies between them
-            if ($trip->getPurpose() !== TripPurpose::BUSINESS || $trip->getDepartureAt() === null || $trip->getArrivalAt() === null) {
-                continue;
-            }
-            if ($trip->getEndPlace()?->getType()->isBase() === true) {
-                return false; // at home: no journey goes on from here
-            }
-            if ($this->lockService->isTripLocked($trip)) {
+        foreach ($years as $year => $user) {
+            if ($user !== null && $this->lockService->isPeriodLocked($user, new \DateTimeImmutable($year . '-01-01'), new \DateTimeImmutable($year . '-12-31'))) {
                 return true;
             }
         }
