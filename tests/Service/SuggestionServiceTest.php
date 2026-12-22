@@ -27,6 +27,7 @@ use KimaiPlugin\MileageBundle\Service\GpsPoint;
 use KimaiPlugin\MileageBundle\Service\InvalidInputException;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\PlaceMatcher;
+use KimaiPlugin\MileageBundle\Service\PlaceMerger;
 use KimaiPlugin\MileageBundle\Service\SuggestionService;
 use KimaiPlugin\MileageBundle\Service\TimesheetMatcher;
 use KimaiPlugin\MileageBundle\Service\TrackAnalyzer;
@@ -37,7 +38,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 
 class SuggestionServiceTest extends TestCase
 {
-    private function service(?TripService $tripService = null, ?TripRepository $tripRepository = null, ?EntityManagerInterface $entityManager = null, ?DawarichClient $dawarich = null, ?PlaceRepository $places = null): SuggestionService
+    private function service(?TripService $tripService = null, ?TripRepository $tripRepository = null, ?EntityManagerInterface $entityManager = null, ?DawarichClient $dawarich = null, ?PlaceRepository $places = null, ?PlaceMerger $merger = null): SuggestionService
     {
         $config = new MileageConfiguration(new SystemConfiguration());
         $distance = new DistanceCalculator();
@@ -56,6 +57,7 @@ class SuggestionServiceTest extends TestCase
             $tripRepository ?? $this->createMock(TripRepository::class),
             $entityManager ?? $this->createMock(EntityManagerInterface::class),
             $tripService ?? $this->createMock(TripService::class),
+            $merger ?? $this->createMock(PlaceMerger::class),
         );
     }
 
@@ -74,8 +76,28 @@ class SuggestionServiceTest extends TestCase
             $saved[] = [$place->getDawarichAreaId(), $place->getDawarichPlaceId()];
         });
 
-        self::assertSame(2, $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
+        self::assertSame(['imported' => 2, 'merged' => 0, 'kept' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
         self::assertSame([[1, null], [null, 22]], $saved);
+    }
+
+    public function testDuplicatesOfEarlierImportsAreMerged(): void
+    {
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([
+            ['id' => 1, 'name' => 'Büro', 'latitude' => 52.5, 'longitude' => 13.4, 'radius' => 150],
+            ['id' => 2, 'name' => 'Lager', 'latitude' => 52.7, 'longitude' => 13.4, 'radius' => 150],
+        ]);
+        $dawarich->method('fetchPlaces')->willReturn([
+            ['id' => 21, 'name' => 'Büro', 'latitude' => 52.5, 'longitude' => 13.4],
+            ['id' => 22, 'name' => 'Lager', 'latitude' => 52.7, 'longitude' => 13.4],
+        ]);
+        $places = $this->createMock(PlaceRepository::class);
+        $places->method('findOneByDawarichPlace')->willReturnCallback(static fn (User $user, int $id) => (new Place())->setDawarichPlaceId($id));
+        $merger = $this->createMock(PlaceMerger::class);
+        // the second pair has a trip in a closed month
+        $merger->method('merge')->willReturnCallback(static fn (Place $duplicate, Place $into) => [$duplicate->getDawarichPlaceId(), $into->getDawarichAreaId()] === [21, 1]);
+
+        self::assertSame(['imported' => 2, 'merged' => 1, 'kept' => 1], $this->service(dawarich: $dawarich, places: $places, merger: $merger)->importAreas(new User(1)));
     }
 
     /**

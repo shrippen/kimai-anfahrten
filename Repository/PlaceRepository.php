@@ -45,9 +45,11 @@ class PlaceRepository extends ServiceEntityRepository
         }
     }
 
-    public function remove(Place $place): void
+    public function remove(Place $place, bool $flush = true): void
     {
         $this->getEntityManager()->remove($place);
-        $this->getEntityManager()->flush();
+        if ($flush) {
+            $this->getEntityManager()->flush();
+        }
     }
 }

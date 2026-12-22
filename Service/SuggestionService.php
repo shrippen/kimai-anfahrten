@@ -34,6 +34,7 @@ class SuggestionService
         private readonly TripRepository $tripRepository,
         private readonly EntityManagerInterface $entityManager,
         private readonly TripService $tripService,
+        private readonly PlaceMerger $placeMerger,
     ) {
     }
 
@@ -253,15 +254,15 @@ class SuggestionService
      * Imports Dawarich areas and places as places (existing imports are updated). Places get the radius
      * from the settings: older Dawarich versions send none.
      *
-     * @return int number of imported or updated places
+     * @return array{imported: int, merged: int, kept: int} places imported or updated; duplicates of earlier imports merged or left
      * @throws DawarichException
      */
-    public function importAreas(User $user): int
+    public function importAreas(User $user): array
     {
-        $count = 0;
+        $result = ['imported' => 0, 'merged' => 0, 'kept' => 0];
+        $rows = $this->dawarichClient->fetchPlaces($user);
         $areas = [];
         foreach ($this->dawarichClient->fetchAreas($user) as $area) {
-            $areas[self::positionKey($area)] = true;
             $place = $this->placeRepository->findOneByDawarichArea($user, $area['id']) ?? (new Place())
                 ->setUser($user)
                 ->setDawarichAreaId($area['id'])
@@ -274,14 +275,24 @@ class SuggestionService
                 ->setTemporary(false);
 
             $this->placeRepository->save($place, false);
-            $count++;
+            $areas[self::positionKey($area)] = $place;
+            $result['imported']++;
         }
-        foreach ($this->dawarichClient->fetchPlaces($user) as $row) {
+        // the merge looks up trips by place, so a new one needs its id
+        $this->entityManager->flush();
+
+        foreach ($rows as $row) {
+            $known = $this->placeRepository->findOneByDawarichPlace($user, $row['id']);
             // newer Dawarich versions keep every area as a place too, with the same name and position
-            if (isset($areas[self::positionKey($row)])) {
+            $area = $areas[self::positionKey($row)] ?? null;
+            if ($area !== null) {
+                // imported twice by an earlier version of the plugin
+                if ($known !== null) {
+                    $result[$this->placeMerger->merge($known, $area) ? 'merged' : 'kept']++;
+                }
                 continue;
             }
-            $place = $this->placeRepository->findOneByDawarichPlace($user, $row['id']) ?? (new Place())
+            $place = $known ?? (new Place())
                 ->setUser($user)
                 ->setDawarichPlaceId($row['id'])
                 ->setType(self::guessPlaceType($row['name']))
@@ -293,11 +304,11 @@ class SuggestionService
                 ->setTemporary(false);
 
             $this->placeRepository->save($place, false);
-            $count++;
+            $result['imported']++;
         }
         $this->entityManager->flush();
 
-        return $count;
+        return $result;
     }
 
     /**

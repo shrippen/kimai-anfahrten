@@ -154,9 +154,15 @@ class PlaceController extends AbstractController
         $list = ['user' => $user === $this->getUser() ? null : $user->getId()];
 
         try {
-            $count = $this->suggestionService->importAreas($user);
+            $result = $this->suggestionService->importAreas($user);
+            $messages = [$this->translator->trans('mileage.place.imported', ['%count%' => $result['imported']])];
+            foreach (['merged', 'kept'] as $kind) {
+                if ($result[$kind] > 0) {
+                    $messages[] = $this->translator->trans('mileage.place.' . $kind, ['%count%' => $result[$kind]]);
+                }
+            }
 
-            return $this->actionResult($request, $this->translator->trans('mileage.place.imported', ['%count%' => $count]), null, 'mileage_places', $list);
+            return $this->actionResult($request, implode(' ', $messages), null, 'mileage_places', $list);
         } catch (DawarichException $e) {
             return $this->actionResult($request, $this->translator->trans($e->getMessage(), $e->getParameters()), null, 'mileage_places', $list, 502);
         }

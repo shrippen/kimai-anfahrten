@@ -58,7 +58,7 @@ Unit-Tests, PHPStan gegen den Kimai-Quellcode und Browser-Tests gegen ein echtes
       4. Eine Fahrt öffnen: Liegt die Linie auf der Karte auf der gefahrenen Strecke?
       5. Einen Monat auf einmal erkennen lassen: Läuft es ohne Fehler durch (viele Seiten, viele Anfragen)?
       6. Eine Reise mit Übernachtung im Steuerbericht: Steht dort „bestätigt“ (Aufenthalte aus Dawarich)?
-- [ ] Doppelte Orte aus früheren Übernahmen zusammenführen (Fahrten umhängen; abgeschlossene Monate beachten)
+- [x] Doppelte Orte aus früheren Übernahmen zusammenführen (Fahrten umhängen; abgeschlossene Monate bleiben, wie sie sind)
 - [ ] Radius der Orte aus Dawarich übernehmen: Neuere Versionen liefern ihn (`visit_radius`), das Plugin nimmt den
       Radius aus den Einstellungen
 - [x] Button „Dawarich-Verbindung testen" (auf der Fahrten-Seite)

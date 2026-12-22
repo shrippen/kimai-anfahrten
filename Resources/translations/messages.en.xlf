@@ -2082,6 +2082,22 @@
         <source>mileage.suggestion.accept_as.family_back</source>
         <target>Accept as way back from the family</target>
       </trans-unit>
+      <trans-unit id="m523" resname="mileage.place.merged">
+        <source>mileage.place.merged</source>
+        <target>{0}No duplicate place merged.|{1}One duplicate place merged.|]1,Inf[%count% duplicate places merged.</target>
+      </trans-unit>
+      <trans-unit id="m524" resname="mileage.place.kept">
+        <source>mileage.place.kept</source>
+        <target>{0}No place stays twice.|{1}One place stays twice: merging it would change a closed month, or type or customer differ.|]1,Inf[%count% places stay twice: merging them would change a closed month, or type or customer differ.</target>
+      </trans-unit>
+      <trans-unit id="m525" resname="mileage.trip.start_place">
+        <source>mileage.trip.start_place</source>
+        <target>Place at the start</target>
+      </trans-unit>
+      <trans-unit id="m526" resname="mileage.trip.end_place">
+        <source>mileage.trip.end_place</source>
+        <target>Place at the destination</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

@@ -17,9 +17,11 @@ use App\Entity\Timesheet;
 use App\Entity\User;
 use App\Entity\UserPreference;
 use KimaiPlugin\MileageBundle\Entity\MonthLock;
+use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
+use KimaiPlugin\MileageBundle\Enum\PlaceType;
 
 $kimai = $argv[1] ?? '';
 require $kimai . '/vendor/autoload.php';
@@ -129,6 +131,14 @@ foreach (['Closed Car' => '2026-07-02', 'Open Car' => '2026-05-02'] as $name => 
 }
 $em->flush();
 $em->persist(new MonthLock($hans, 2026, 7, $hans));
+
+// places an earlier version of the plugin imported a second time (fake-dawarich), the trip of one in a closed month
+foreach ([[12, 'Zuhause', PlaceType::HOME, '2024-04-02'], [13, 'Büro', PlaceType::WORK, '2024-03-04']] as [$id, $name, $type, $date]) {
+    $place = (new Place())->setUser($hans)->setName($name)->setType($type)->setLatitude(52.5)->setLongitude(13.3)->setDawarichPlaceId($id);
+    $em->persist($place);
+    $em->persist((new Trip())->setUser($hans)->setDate(new DateTimeImmutable($date))->setDistanceKm(9)->setDestination($name)->setEndPlace($place));
+}
+$em->persist(new MonthLock($hans, 2024, 4, $hans));
 $em->flush();
 
 echo "seeded\n";

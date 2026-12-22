@@ -21,7 +21,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 #### Fixed
 - A rental that touches a closed month can no longer be changed or deleted without the permission `edit_locked_mileage`. Before, deleting it removed its receipts and unlinked the trips of the closed month, and its costs could be changed. Receipts can still be handed in.
 - A vehicle that trips of closed months have can no longer be deleted: those trips lost it without a trace in the history. The dialog offers to retire it instead, which sets it to inactive.
-- Import from Dawarich: newer Dawarich versions list every area as a place as well, so each area was imported twice. It is imported once now. Duplicates from earlier imports stay. If the two have different radiuses, trips can go to either, and the three-month rule of the meal allowance then counts them separately; check it in the tax report. Deleting one does not solve that: its trips lose the place.
+- Import from Dawarich: newer Dawarich versions list every area as a place as well, so each area was imported twice. It is imported once now. Duplicates from earlier imports are merged at the next import: trips and suggestions move to the area's place, with an entry in the history of each trip. A pair stays, and is reported, when merging would change a closed month or when type or customer differ. For open months the three-month rule of the meal allowance then counts both together, so its amount can change.
 - Detected trips and team approval: after reloading, Firefox could tick other rows than the ones you had chosen. The selection now starts as the page says (UI kit 0.9.1).
 
 ### Deutsch
@@ -40,7 +40,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 #### Behoben
 - Ein Mietvorgang, der einen abgeschlossenen Monat berührt, lässt sich ohne das Recht `edit_locked_mileage` nicht mehr ändern oder löschen. Bisher entfernte das Löschen die Belege und löste die Fahrten des abgeschlossenen Monats, und die Kosten ließen sich ändern. Belege können weiter nachgereicht werden.
 - Ein Fahrzeug, das Fahrten abgeschlossener Monate haben, lässt sich nicht mehr löschen: Die Fahrten verloren es ohne Eintrag im Protokoll. Der Dialog bietet stattdessen „Stilllegen“ an, das setzt es auf inaktiv.
-- Übernehmen aus Dawarich: Neuere Dawarich-Versionen führen jeden Bereich auch als Ort, deshalb wurde jeder Bereich doppelt übernommen. Er kommt jetzt nur einmal. Doppelte aus früheren Übernahmen bleiben. Haben die beiden verschiedene Radien, können sich Fahrten auf sie verteilen, und die Dreimonatsfrist der Verpflegungspauschale zählt dann getrennt; prüfe das im Steuerbericht. Löschen behebt das nicht: Die Fahrten verlieren dann den Ort.
+- Übernehmen aus Dawarich: Neuere Dawarich-Versionen führen jeden Bereich auch als Ort, deshalb wurde jeder Bereich doppelt übernommen. Er kommt jetzt nur einmal. Doppelte aus früheren Übernahmen werden beim nächsten Übernehmen zusammengeführt: Fahrten und Vorschläge kommen an den Ort des Bereichs, mit Eintrag im Verlauf jeder Fahrt. Ein Paar bleibt und wird gemeldet, wenn das einen abgeschlossenen Monat ändern würde oder Typ oder Kunde verschieden sind. In offenen Monaten zählt die Dreimonatsfrist der Verpflegungspauschale dann beide gemeinsam, der Betrag kann sich also ändern.
 - Erkannte Fahrten und Team-Freigabe: Nach dem Neuladen konnte Firefox andere Zeilen anhaken als gewählt. Die Auswahl beginnt jetzt so, wie die Seite sie vorgibt (UI-Kit 0.9.1).
 
 ## [0.11.0] — 2026-10-29

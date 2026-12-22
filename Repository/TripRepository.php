@@ -6,6 +6,7 @@ use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\Persistence\ManagerRegistry;
+use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
@@ -74,6 +75,24 @@ class TripRepository extends ServiceEntityRepository
         }
 
         return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * Trips that start or end at one of the places, the oldest first.
+     *
+     * @param list<Place> $places
+     * @return list<Trip>
+     */
+    public function findByPlaces(array $places): array
+    {
+        return $this->createQueryBuilder('t')
+            ->andWhere('t.startPlace IN (:places) OR t.endPlace IN (:places)')
+            ->setParameter('places', $places)
+            ->orderBy('t.date', 'ASC')
+            ->addOrderBy('t.departureAt', 'ASC')
+            ->addOrderBy('t.id', 'ASC')
+            ->getQuery()
+            ->getResult();
     }
 
     /**

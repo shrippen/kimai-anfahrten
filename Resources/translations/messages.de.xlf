@@ -2082,6 +2082,22 @@
         <source>mileage.suggestion.accept_as.family_back</source>
         <target>Als Rückfahrt von der Familie übernehmen</target>
       </trans-unit>
+      <trans-unit id="m523" resname="mileage.place.merged">
+        <source>mileage.place.merged</source>
+        <target>{0}Kein doppelter Ort zusammengeführt.|{1}Ein doppelter Ort zusammengeführt.|]1,Inf[%count% doppelte Orte zusammengeführt.</target>
+      </trans-unit>
+      <trans-unit id="m524" resname="mileage.place.kept">
+        <source>mileage.place.kept</source>
+        <target>{0}Kein Ort bleibt doppelt.|{1}Ein Ort bleibt doppelt: Das Zusammenführen würde einen abgeschlossenen Monat ändern, oder Typ oder Kunde sind verschieden.|]1,Inf[%count% Orte bleiben doppelt: Das Zusammenführen würde einen abgeschlossenen Monat ändern, oder Typ oder Kunde sind verschieden.</target>
+      </trans-unit>
+      <trans-unit id="m525" resname="mileage.trip.start_place">
+        <source>mileage.trip.start_place</source>
+        <target>Ort am Start</target>
+      </trans-unit>
+      <trans-unit id="m526" resname="mileage.trip.end_place">
+        <source>mileage.trip.end_place</source>
+        <target>Ort am Ziel</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

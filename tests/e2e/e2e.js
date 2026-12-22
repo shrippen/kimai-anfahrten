@@ -239,6 +239,27 @@ async function providedMeals(browser) {
   await page.close();
 }
 
+// seed.php: "Büro" and "Zuhause" of an earlier import, the trip to the latter in a closed month
+async function duplicatePlaces(browser) {
+  section('Duplicate places of earlier imports');
+  const users = await (await api('admin', '/api/users')).json();
+  const id = users.find((user) => user.username === 'hans').id;
+  const source = [{ name: 'mileage_dawarich_url', value: 'http://127.0.0.1:8002' }, { name: 'mileage_dawarich_api_key', value: 'test-key' }];
+  check((await api('admin', `/api/users/${id}/preferences`, { method: 'PATCH', body: JSON.stringify(source) })).ok, 'hans has a Dawarich now');
+  const page = await login(browser, 'hans');
+  await page.goto(BASE + '/de/mileage/places');
+  await submit(page, '.pa-desktop [data-kpu-post*="places/import"]');
+  await page.locator('.kpu-toast').waitFor();
+  const shown = (await texts(page, '.kpu-toast')).join();
+  check(shown.includes('Ein doppelter Ort zusammengeführt.') && shown.includes('Ein Ort bleibt doppelt'), `result names both (${shown})`);
+  const names = (await texts(page, 'tbody tr td:first-child')).map((name) => name.split(' ')[0]);
+  check(names.filter((name) => name === 'Büro').length === 1 && names.filter((name) => name === 'Zuhause').length === 2, `one pair merged, one left (${names})`);
+  await page.goto(BASE + '/de/mileage/history');
+  check((await texts(page, '.mileage-changes')).some((change) => /Ort am Ziel: \d+ → \d+/.test(change)), 'the trip has an entry in its history');
+  await page.screenshot({ path: SHOTS + '/duplicate-places.png' });
+  await page.close();
+}
+
 async function addressSearch(browser) {
   section('Address search for places');
   const page = await login(browser, 'admin');
@@ -293,6 +314,7 @@ async function closedMonths(browser) {
   await updateHint(browser);
   await providedMeals(browser);
   await addressSearch(browser);
+  await duplicatePlaces(browser);
 }
 
 (async () => {
