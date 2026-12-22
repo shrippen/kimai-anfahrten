@@ -300,7 +300,7 @@
       </trans-unit>
       <trans-unit id="m076" resname="mileage.commute.generate_help">
         <source>mileage.commute.generate_help</source>
-        <target>All days with recorded times this month. Untick home-office days — only days with a trip to the regular place of work count.</target>
+        <target>All days with recorded times this month. Untick home-office days — only days with a trip to the regular place of work or the assembly point count.</target>
       </trans-unit>
       <trans-unit id="m077" resname="mileage.commute.hours">
         <source>mileage.commute.hours</source>
@@ -1032,7 +1032,7 @@
       </trans-unit>
       <trans-unit id="m260" resname="mileage.tax.emp.commute_hint">
         <source>mileage.tax.emp.commute_hint</source>
-        <target>home ↔ regular place of work</target>
+        <target>home ↔ regular place of work or assembly point</target>
       </trans-unit>
       <trans-unit id="m261" resname="mileage.tax.se.business">
         <source>mileage.tax.se.business</source>
@@ -1808,7 +1808,7 @@
       </trans-unit>
       <trans-unit id="m454" resname="mileage.meal.hint_home_work">
         <source>mileage.meal.hint_home_work</source>
-        <target>Multi-day journeys need to know where home and the regular workplace are: create places of type "Home" and "Work" or enter the addresses in the profile.</target>
+        <target>Multi-day journeys need to know where home and the regular workplace (or the assembly point) are: create places of type "Home" and "Work" (or "Assembly point") or enter the addresses in the profile.</target>
       </trans-unit>
       <trans-unit id="m455" resname="mileage.meal.overnight.manual">
         <source>mileage.meal.overnight.manual</source>

@@ -19,7 +19,7 @@ use KimaiPlugin\MileageBundle\Enum\TripPurpose;
  *   trips entered by hand compare the names
  * - multi-day journey: partial rate on the days of departure and return, full rate in between. A journey stays
  *   open over night when the last leg of a day ends away from home and the regular workplace (places of type
- *   home/work, or the home/work address of the profile) and a later leg starts at that same place; the
+ *   home/work/assembly, or the home/work address of the profile) and a later leg starts at that same place; the
  *   "overnight" checkbox of a trip forces it. Unclear cases are not counted but listed for review (`review`):
  *   home/workplace unknown, a gap of more than {@see MileageConfiguration::getJourneyMaxGapDays()} days, or
  *   Dawarich visits showing the night at home (optional $confirmOvernight)

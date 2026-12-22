@@ -79,8 +79,8 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
   Ankunft der Dienstreisen (ohne Zeiten keine Pauschale; Fahrten, die dort beginnen, wo die vorige endete, bilden
   eine Reise — bei erkannten Fahrten über Ort bzw. Koordinaten, bei von Hand erfassten über den Namen; die
   Dreimonatsfrist zählt pro Ort). **Mehrtägige Reisen werden erkannt**: endet die letzte Fahrt eines Tages nicht
-  zu Hause/an der ersten Tätigkeitsstätte (Orte vom Typ „Zuhause"/„Arbeit" oder Profiladressen) und beginnt eine
-  spätere dort, gilt das als Übernachtung; Dawarich-*Visits* über Mitternacht bestätigen das. Unklare Fälle
+  zu Hause/an der ersten Tätigkeitsstätte/am Sammelpunkt (Orte vom Typ „Zuhause", „Arbeit", „Sammelpunkt" oder
+  Profiladressen) und beginnt eine spätere dort, gilt das als Übernachtung; Dawarich-*Visits* über Mitternacht bestätigen das. Unklare Fälle
   (Zuhause unbekannt, Lücke über 14 Tage — einstellbar, Visit zu Hause) werden nicht gezählt, sondern als
   „zu prüfen" gezeigt; „Übernachtung" an der Fahrt erzwingt die Reise. Das Zeitfenster für die Dawarich-Messung („Von/Bis") ist davon getrennt.
   **Vom Arbeitgeber gestellte Mahlzeiten** kreuzt man im Steuerprofil „Arbeitnehmer" im Bericht je Tag an; sie kürzen

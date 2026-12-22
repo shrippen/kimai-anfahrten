@@ -300,7 +300,7 @@
       </trans-unit>
       <trans-unit id="m076" resname="mileage.commute.generate_help">
         <source>mileage.commute.generate_help</source>
-        <target>Alle Tage mit erfassten Zeiten im Monat. Home-Office-Tage abwählen — nur Tage mit Fahrt zur ersten Tätigkeitsstätte zählen.</target>
+        <target>Alle Tage mit erfassten Zeiten im Monat. Home-Office-Tage abwählen — nur Tage mit Fahrt zur ersten Tätigkeitsstätte oder zum Sammelpunkt zählen.</target>
       </trans-unit>
       <trans-unit id="m077" resname="mileage.commute.hours">
         <source>mileage.commute.hours</source>
@@ -1032,7 +1032,7 @@
       </trans-unit>
       <trans-unit id="m260" resname="mileage.tax.emp.commute_hint">
         <source>mileage.tax.emp.commute_hint</source>
-        <target>Anlage N, Wege zwischen Wohnung und erster Tätigkeitsstätte</target>
+        <target>Anlage N, Wege zwischen Wohnung und erster Tätigkeitsstätte oder Sammelpunkt</target>
       </trans-unit>
       <trans-unit id="m261" resname="mileage.tax.se.business">
         <source>mileage.tax.se.business</source>
@@ -1808,7 +1808,7 @@
       </trans-unit>
       <trans-unit id="m454" resname="mileage.meal.hint_home_work">
         <source>mileage.meal.hint_home_work</source>
-        <target>Für mehrtägige Reisen muss bekannt sein, wo Zuhause und die erste Tätigkeitsstätte sind: Orte vom Typ „Zuhause“ und „Arbeit“ anlegen oder die Adressen im Profil eintragen.</target>
+        <target>Für mehrtägige Reisen muss bekannt sein, wo Zuhause und die erste Tätigkeitsstätte (oder der Sammelpunkt) sind: Orte vom Typ „Zuhause“ und „Arbeit“ (oder „Sammelpunkt“) anlegen oder die Adressen im Profil eintragen.</target>
       </trans-unit>
       <trans-unit id="m455" resname="mileage.meal.overnight.manual">
         <source>mileage.meal.overnight.manual</source>
