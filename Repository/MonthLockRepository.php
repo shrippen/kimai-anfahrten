@@ -24,6 +24,14 @@ class MonthLockRepository extends ServiceEntityRepository
     }
 
     /**
+     * @return MonthLock[]
+     */
+    public function findByUser(User $user): array
+    {
+        return $this->findBy(['user' => $user]);
+    }
+
+    /**
      * @return array<int, MonthLock> keyed by month
      */
     public function findByUserAndYear(User $user, int $year): array

@@ -95,6 +95,17 @@ class TripRepository extends ServiceEntityRepository
     }
 
     /**
+     * Trips to a destination of one of these names, in the database's sense of equal (without regard to case).
+     *
+     * @param list<string> $names
+     * @return Trip[]
+     */
+    public function findByDestination(User $user, array $names): array
+    {
+        return $this->findBy(['user' => $user, 'destination' => $names]);
+    }
+
+    /**
      * @return Trip[]
      */
     public function findByRental(Rental $rental): array

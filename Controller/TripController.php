@@ -23,6 +23,7 @@ use KimaiPlugin\MileageBundle\Repository\RentalRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\CommuteGenerator;
 use KimaiPlugin\MileageBundle\Service\DawarichClient;
 use KimaiPlugin\MileageBundle\Service\DawarichException;
@@ -36,6 +37,7 @@ use KimaiPlugin\MileageBundle\Service\TripService;
 use Pagerfanta\Adapter\ArrayAdapter;
 use Symfony\Component\Form\ClickableInterface;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -67,6 +69,7 @@ class TripController extends AbstractController
         private readonly RentalRepository $rentalRepository,
         private readonly AttachmentRepository $attachmentRepository,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
         private readonly MonthLockRepository $lockRepository,
         private readonly MileagePages $pages,
     ) {
@@ -218,8 +221,8 @@ class TripController extends AbstractController
 
         if ($request->isMethod('POST')) {
             $this->assertCsrf($request, 'mileage_trip_delete' . $trip->getId());
-            if (!$this->lockService->mayChange($trip)) {
-                $this->flashError($this->translator->trans('mileage.logbook.error.locked'));
+            if (!$this->closedAmounts->mayDelete($trip)) {
+                $this->flashError($this->translator->trans($this->lockService->mayChange($trip) ? 'mileage.logbook.error.share_locked' : 'mileage.logbook.error.locked'));
 
                 return $this->kpuFormSuccess($request, 'mileage_trips', $redirect);
             }
@@ -378,6 +381,7 @@ class TripController extends AbstractController
             'disabled' => $readOnly,
         ];
 
+        $before = $this->closedAmounts->amounts($trip);
         $form = $this->createForm(TripForm::class, $trip, $options);
         if ($dawarich) {
             [$from, $to] = $this->measureWindow($trip, $owner);
@@ -398,12 +402,10 @@ class TripController extends AbstractController
             $form->get('measureFrom')->setData($from);
             $form->get('measureTo')->setData($to);
         } elseif ($form->isSubmitted() && $form->isValid()) {
-            if (!$this->lockService->mayChange($trip)) {
-                $form->get('date')->addError(new FormError($this->translator->trans('mileage.logbook.error.locked')));
-            } else {
-                // Take over tax category and plate when a concrete vehicle was picked.
-                $trip->setAssignedVehicle($trip->getAssignedVehicle());
-                $this->tripService->prepare($trip);
+            // Take over tax category and plate when a concrete vehicle was picked.
+            $trip->setAssignedVehicle($trip->getAssignedVehicle());
+            $this->tripService->prepare($trip);
+            if ($this->isLockRespected($form, $trip, $before)) {
                 $this->tripRepository->save($trip);
                 $this->flashSuccess('action.update.success');
 
@@ -435,6 +437,24 @@ class TripController extends AbstractController
             'read_only' => $readOnly,
             'back' => $list,
         ]);
+    }
+
+    /**
+     * @param array<string, mixed> $before {@see ClosedAmountService::amounts()}
+     */
+    private function isLockRespected(FormInterface $form, Trip $trip, array $before): bool
+    {
+        [$field, $error] = match (true) {
+            !$this->lockService->mayChange($trip) => ['date', 'mileage.logbook.error.locked'],
+            !$this->closedAmounts->mayChange($trip, $before) => ['rental', 'mileage.logbook.error.share_locked'],
+            default => [null, null],
+        };
+        if ($field === null) {
+            return true;
+        }
+        $form->get($field)->addError(new FormError($this->translator->trans($error)));
+
+        return false;
     }
 
     /**

@@ -73,13 +73,20 @@ async function closedRentals(browser) {
 
   for (const [name, expected] of [['Closed Rent', 403], ['Linked Rent', 403], ['Open Rent', 200]]) {
     for (const action of ['edit', 'delete']) {
+      const status = action === 'edit' ? 200 : expected;
       const res = await page.goto(BASE + `${urls[name]}/${action}`);
-      check(res.status() === expected, `${name}: ${action} → ${res.status()} (expected ${expected})`);
+      check(res.status() === status, `${name}: ${action} → ${res.status()} (expected ${status})`);
     }
     await page.goto(BASE + urls[name]);
-    const buttons = await page.locator(`a[href$="${urls[name]}/edit"], a[href$="${urls[name]}/delete"]`).count();
-    check((buttons > 0) === (expected === 200), `${name}: edit and delete offered only in open months (${buttons})`);
+    const buttons = await page.locator(`a[href$="${urls[name]}/delete"]`).count();
+    check((buttons > 0) === (expected === 200), `${name}: delete offered only in open months (${buttons})`);
   }
+
+  await page.goto(BASE + `${urls['Closed Rent']}/edit`);
+  check(await page.isDisabled('#rental_form_rentalCosts') && await page.isDisabled('#rental_form_endDate'), 'costs and period of a closed rental are fixed');
+  await page.fill('#rental_form_comment', 'Vertrag im Ordner');
+  await submit(page, 'form[name=rental_form] [type=submit]');
+  check((await page.locator('body').innerText()).includes('Vertrag im Ordner'), 'its comment can be changed');
 
   await page.goto(BASE + `${urls['Open Rent']}/edit`);
   await page.fill('#rental_form_startDate', '10.07.2026');
@@ -132,6 +139,49 @@ async function closedVehicles(browser) {
   await submit(page, '#remote_form_modal.show [type=submit]');
   check(!(await texts(page, 'tbody tr')).some((r) => r.startsWith('Open Car')), 'vehicle of open months can be deleted');
   await page.close();
+}
+
+// Amounts of closed months come from vehicles and places, too: hans may not change them, the admin may, with an entry in the history
+async function closedAmounts(browser) {
+  section('Amounts of closed months');
+  const refused = 'Das würde Beträge abgeschlossener Monate ändern';
+  const page = await login(browser, 'hans');
+  const dialog = page.locator('#remote_form_modal.show');
+  await page.goto(BASE + '/de/mileage/vehicles');
+  await page.locator('tbody tr', { hasText: 'Closed Car' }).click();
+  await page.check('#vehicle_form_businessAsset');
+  await dialog.locator('[type=submit]').click();
+  await dialog.getByText(refused).waitFor();
+  check(true, 'business asset refused in the dialog');
+  await page.screenshot({ path: SHOTS + '/closed-amounts.png' });
+  await page.uncheck('#vehicle_form_businessAsset');
+  await page.fill('#vehicle_form_holder', 'Hans');
+  await submit(page, '#remote_form_modal.show [type=submit]');
+
+  const home = (await (await api('hans', '/api/mileage/places')).json()).find((place) => place.type === 'home');
+  const patch = (user, data) => api(user, `/api/mileage/places/${home.id}`, { method: 'PATCH', body: JSON.stringify(data) });
+  check((await patch('hans', { radius: home.radius + 50 })).status === 403, 'API: radius of the home → 403');
+  check((await patch('hans', { name: home.name })).ok, 'API: saving without a change is fine');
+  await page.goto(BASE + '/de/mileage/places');
+  await (await rowAction(page, 'Zuhause', 'Löschen')).click();
+  await submit(page, '#remote_form_modal.show [type=submit]');
+  check((await page.locator('body').innerText()).includes(refused) && (await texts(page, 'tbody tr')).some((r) => r.startsWith('Zuhause')), 'home cannot be deleted');
+
+  check((await patch('admin', { radius: home.radius + 50 })).ok, 'API: with the permission it can');
+  await page.goto(BASE + '/de/mileage/history');
+  const entry = (await texts(page, 'tbody tr')).find((r) => r.includes('Ort Zuhause')) ?? '';
+  check(entry.includes('Gesperrt') && entry.includes('Radius') && entry.includes(String(home.radius + 50)), `the history says so (${entry})`);
+  await page.screenshot({ path: SHOTS + '/closed-history.png' });
+  await patch('admin', { radius: home.radius });
+  await page.close();
+}
+
+const remove = async (user, place) => (await api(user, `/api/mileage/places/${place.id}`, { method: 'DELETE' })).status;
+
+async function closedMonths(browser) {
+  await closedRentals(browser);
+  await closedVehicles(browser);
+  await closedAmounts(browser);
 }
 
 // Only admins get the note on a new version, and nothing is fetched once the setting is off
@@ -326,8 +376,7 @@ async function addressSearch(browser) {
 
 /** Steps with their own login and data. */
 async function separateSteps(browser) {
-  await closedRentals(browser);
-  await closedVehicles(browser);
+  await closedMonths(browser);
   await placesMap(browser, { BASE, SHOTS, api, check, login, section, texts });
   await familyTrips(browser);
   await yearComparison(browser);
@@ -488,7 +537,7 @@ async function separateSteps(browser) {
   r = await api('hans', '/api/mileage/places', { method: 'POST', body: JSON.stringify({ name: 'Ort API', type: 'assembly', latitude: 52.52, longitude: 13.405 }) });
   const place = await r.json();
   check([r.status, place.type].join() === '201,assembly', 'create place (Sammelpunkt) → 201');
-  check((await api('hans', `/api/mileage/places/${place.id}`, { method: 'DELETE' })).status === 204, 'delete place → 204');
+  check((await remove('hans', place)) === 403 && (await remove('admin', place)) === 204, 'delete place, which decides over nights of closed months: only with the permission');
   r = await api('hans', '/api/mileage/places');
   check(r.ok && !(await r.json()).some((p) => p.id === place.id), 'deleted place gone');
   check((await api('hans', `/api/mileage/places/${place.id}`, { method: 'DELETE' })).status === 404, 'delete missing place → 404');

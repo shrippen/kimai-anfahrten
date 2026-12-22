@@ -956,7 +956,7 @@
       </trans-unit>
       <trans-unit id="m241" resname="mileage.logbook.history_help">
         <source>mileage.logbook.history_help</source>
-        <target>Jede Anlage, Änderung und Löschung einer Fahrt wird protokolliert.</target>
+        <target>Jede Anlage, Änderung und Löschung einer Fahrt wird protokolliert, bei Fahrzeugen, Orten und Mietvorgängen, was Beträge abgeschlossener Monate ändert.</target>
       </trans-unit>
       <trans-unit id="m242" resname="mileage.logbook.history_empty">
         <source>mileage.logbook.history_empty</source>
@@ -1852,7 +1852,7 @@
       </trans-unit>
       <trans-unit id="m465" resname="mileage.rental.locked_readonly">
         <source>mileage.rental.locked_readonly</source>
-        <target>Der Mietvorgang berührt einen abgeschlossenen Monat. Er kann nicht mehr geändert oder gelöscht werden, Belege können aber nachgereicht werden.</target>
+        <target>Der Mietvorgang berührt einen abgeschlossenen Monat. Er kann nicht mehr gelöscht werden; Kosten, Zeitraum und Kennzeichen bleiben. Anbieter und Kommentar kannst du ändern, Belege nachreichen.</target>
       </trans-unit>
       <trans-unit id="m466" resname="mileage.vehicle.delete_locked">
         <source>mileage.vehicle.delete_locked</source>
@@ -2141,6 +2141,26 @@
       <trans-unit id="m535" resname="mileage.meal.review.unavailable">
         <source>mileage.meal.review.unavailable</source>
         <target>Dawarich hat nicht geantwortet, die Nacht ist ungeprüft. Den Bericht später neu laden</target>
+      </trans-unit>
+      <trans-unit id="m542" resname="mileage.logbook.error.amounts_locked">
+        <source>mileage.logbook.error.amounts_locked</source>
+        <target>Das würde Beträge abgeschlossener Monate ändern. Öffne die Monate vorher wieder oder bitte jemanden mit dem Recht dazu.</target>
+      </trans-unit>
+      <trans-unit id="m538" resname="mileage.logbook.error.share_locked">
+        <source>mileage.logbook.error.share_locked</source>
+        <target>Die Kosten dieses Mietvorgangs verteilen sich auch auf Fahrten abgeschlossener Monate, ihr Anteil würde sich ändern. Öffne den Monat vorher wieder oder bitte jemanden mit dem Recht dazu.</target>
+      </trans-unit>
+      <trans-unit id="m539" resname="mileage.place.moved_help">
+        <source>mileage.place.moved_help</source>
+        <target>Bist du umgezogen, lege einen neuen Ort an.</target>
+      </trans-unit>
+      <trans-unit id="m540" resname="mileage.place.locked">
+        <source>mileage.place.locked</source>
+        <target>{0}Kein Ort blieb unverändert.|{1}Ein Ort blieb unverändert, weil Beträge abgeschlossener Monate davon abhängen.|]1,Inf[%count% Orte blieben unverändert, weil Beträge abgeschlossener Monate davon abhängen.</target>
+      </trans-unit>
+      <trans-unit id="m541" resname="mileage.place.label">
+        <source>mileage.place.label</source>
+        <target>Ort</target>
       </trans-unit>
     </body>
   </file>

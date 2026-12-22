@@ -35,6 +35,7 @@ class SuggestionService
         private readonly EntityManagerInterface $entityManager,
         private readonly TripService $tripService,
         private readonly PlaceMerger $placeMerger,
+        private readonly ClosedAmountService $closedAmounts,
     ) {
     }
 
@@ -260,61 +261,74 @@ class SuggestionService
      */
     public function importAreas(User $user): array
     {
-        $result = ['imported' => 0, 'merged' => 0, 'kept' => 0];
+        $result = ['imported' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 0];
         $rows = $this->dawarichClient->fetchPlaces($user);
+        $known = [];
+        $types = [];
+        foreach ($rows as $row) {
+            $known[$row['id']] = $this->placeRepository->findOneByDawarichPlace($user, $row['id']);
+            $types[self::positionKey($row)] = $known[$row['id']]?->getType();
+        }
         $areas = [];
-        $created = [];
         foreach ($this->dawarichClient->fetchAreas($user) as $area) {
-            $known = $this->placeRepository->findOneByDawarichArea($user, $area['id']);
-            $place = $known ?? (new Place())
+            // the type of a new place is only a guess, the one of its duplicate is not
+            $place = $this->placeRepository->findOneByDawarichArea($user, $area['id']) ?? (new Place())
                 ->setUser($user)
                 ->setDawarichAreaId($area['id'])
-                ->setType(self::guessPlaceType($area['name']));
+                ->setType($types[self::positionKey($area)] ?? self::guessPlaceType($area['name']));
 
-            $place->setName(mb_substr($area['name'], 0, 100))
-                ->setLatitude($area['latitude'])
-                ->setLongitude($area['longitude'])
-                ->setRadius(max(10, min(5000, $area['radius'])))
-                ->setTemporary(false);
-
-            $this->placeRepository->save($place, false);
+            $result[$this->takeOver($place, $area, max(10, min(5000, $area['radius'])))]++;
             $areas[self::positionKey($area)] = $place;
-            $created[self::positionKey($area)] = $known === null;
-            $result['imported']++;
         }
         // the merge looks up trips by place, so a new one needs its id
         $this->entityManager->flush();
 
         foreach ($rows as $row) {
-            $known = $this->placeRepository->findOneByDawarichPlace($user, $row['id']);
+            $place = $known[$row['id']];
             // newer Dawarich versions keep every area as a place too, with the same name and position
             $area = $areas[self::positionKey($row)] ?? null;
             if ($area !== null) {
                 // imported twice by an earlier version of the plugin; the API can give one place both ids
-                if ($known !== null && $known !== $area) {
-                    // the type of a new place is only a guess
-                    $area->setType($created[self::positionKey($row)] ? $known->getType() : $area->getType());
-                    $result[$this->placeMerger->merge($known, $area) ? 'merged' : 'kept']++;
+                if ($place !== null && $place !== $area) {
+                    $result[$this->placeMerger->merge($place, $area) ? 'merged' : 'kept']++;
                 }
                 continue;
             }
-            $place = $known ?? (new Place())
+            $place ??= (new Place())
                 ->setUser($user)
                 ->setDawarichPlaceId($row['id'])
                 ->setType(self::guessPlaceType($row['name']))
                 ->setRadius($this->configuration->getPlaceRadius());
 
-            $place->setName(mb_substr($row['name'], 0, 100))
-                ->setLatitude($row['latitude'])
-                ->setLongitude($row['longitude'])
-                ->setTemporary(false);
-
-            $this->placeRepository->save($place, false);
-            $result['imported']++;
+            $result[$this->takeOver($place, $row, $place->getRadius())]++;
         }
         $this->entityManager->flush();
 
         return $result;
+    }
+
+    /**
+     * Name, position and radius from Dawarich. A place that amounts of closed months depend on stays as it is.
+     *
+     * @param array{name: string, latitude: float, longitude: float} $row
+     * @return string what to count it as in the result
+     */
+    private function takeOver(Place $place, array $row, int $radius): string
+    {
+        $before = $this->closedAmounts->amounts($place);
+        $place->setName(mb_substr($row['name'], 0, 100))
+            ->setLatitude($row['latitude'])
+            ->setLongitude($row['longitude'])
+            ->setRadius($radius);
+
+        if ($place->getId() !== null && !$this->closedAmounts->mayChange($place, $before)) {
+            $place->setName($before['name'])->setLatitude($before['latitude'])->setLongitude($before['longitude'])->setRadius($before['radius']);
+
+            return 'locked';
+        }
+        $this->placeRepository->save($place->setTemporary(false), false);
+
+        return 'imported';
     }
 
     /**

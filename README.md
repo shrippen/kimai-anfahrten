@@ -58,10 +58,12 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 - **Mietvorgänge**: Miet- und Tankkosten werden auf alle Mietwagen-Fahrten im Zeitraum nach km verteilt —
   abziehbar ist nur der Anteil der Dienstreisen
 - Fahrtenbuch pro Fahrzeug und Jahr mit Prüfung auf km-Stand-Lücken und fehlende Angaben, CSV und Druck/PDF
-- **Monatsabschluss** (danach nur mit Sonderrecht änderbar) und **Änderungsprotokoll** für jede Fahrt
+- **Monatsabschluss** (danach nur mit Sonderrecht änderbar) und **Änderungsprotokoll** für jede Fahrt. Was Beträge
+  abgeschlossener Monate ändert, ist auch bei Fahrzeugen, Orten und Mietvorgängen gesperrt und wird protokolliert;
+  Namen und Notizen bleiben frei
 - Belege (PDF, Fotos) zu Fahrten und Mietvorgängen — in abgeschlossenen Monaten können Belege nachgereicht, aber
-  nur mit `edit_locked_mileage` gelöscht werden; dasselbe Recht braucht, wer einen Mietvorgang ändert oder löscht,
-  der einen abgeschlossenen Monat berührt. Ein Fahrzeug aus abgeschlossenen Monaten lässt sich nicht löschen, nur
+  nur mit `edit_locked_mileage` gelöscht werden; dasselbe Recht braucht, wer Kosten, Zeitraum oder Kennzeichen eines
+  Mietvorgangs ändert, der einen abgeschlossenen Monat berührt, oder ihn löscht. Ein Fahrzeug aus abgeschlossenen Monaten lässt sich nicht löschen, nur
   inaktiv setzen
 
 ![Fahrtenbuch](docs/fahrtenbuch.png)

@@ -10,12 +10,17 @@ use Doctrine\ORM\UnitOfWork;
 use KimaiPlugin\MileageBundle\Doctrine\TripAuditListener;
 use KimaiPlugin\MileageBundle\Entity\Attachment;
 use KimaiPlugin\MileageBundle\Entity\MonthLock;
+use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\ProvidedMeals;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
+use KimaiPlugin\MileageBundle\Enum\PlaceType;
+use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
+use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -54,11 +59,16 @@ class TripAuditListenerTest extends TestCase
         $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
         $entityManager->method('getClassMetadata')->willReturnCallback(static fn (string $class) => new ClassMetadata($class));
 
-        // every vehicle has a trip of the closed month
+        $locks->method('findByUser')->willReturn([new MonthLock(new User(1), 2026, 7, null)]);
+
+        // every vehicle and every saved rental and place has a trip of the closed month
         $trips = $this->createMock(TripRepository::class);
-        $trips->method('findByVehicle')->willReturn([(new Trip())->setUser(new User(1))->setDate(new \DateTimeImmutable('2026-07-01'))]);
+        foreach (['findByVehicle', 'findByRental', 'findByPlace'] as $method) {
+            $trips->method($method)->willReturn([$this->trip('2026-07-01')]);
+        }
         $service = new MonthLockService($locks, $trips, $tokens, $authorization);
-        (new TripAuditListener($service, $tokens))->onFlush(new OnFlushEventArgs($entityManager));
+        $closed = new ClosedAmountService($service, $locks, $trips, $this->createMock(PlaceRepository::class));
+        (new TripAuditListener($service, $tokens, $closed))->onFlush(new OnFlushEventArgs($entityManager));
     }
 
     private function rental(string $start, string $end): Rental
@@ -144,5 +154,78 @@ class TripAuditListenerTest extends TestCase
         $this->expectNotToPerformAssertions();
 
         $this->flush(['insert' => [new ProvidedMeals(new User(1), new \DateTimeImmutable('2026-08-10'))]]);
+    }
+
+    /**
+     * @template T of object
+     * @param T $record
+     * @return T
+     */
+    private function saved(object $record): object
+    {
+        (new \ReflectionProperty($record, 'id'))->setValue($record, 5);
+
+        return $record;
+    }
+
+    /**
+     * What changed amounts of the closed July without a word until 0.11.0.
+     *
+     * @return iterable<string, array{string, string, array<string, array{mixed, mixed}>}>
+     */
+    public static function amounts(): iterable
+    {
+        yield 'vehicle becomes a business asset' => ['update', 'vehicle', ['businessAsset' => [false, true]]];
+        yield 'list price' => ['update', 'vehicle', ['listPrice' => [30000.0, 40000.0]]];
+        yield 'vehicle no longer used in July' => ['update', 'vehicle', ['validFrom' => [null, new \DateTimeImmutable('2026-08-01')]]];
+        yield 'smaller radius of the home' => ['update', 'home', ['radius' => [500, 150]]];
+        yield 'home becomes another place' => ['update', 'customer', ['type' => [PlaceType::HOME, PlaceType::CUSTOMER]]];
+        yield 'place of a closed trip moves' => ['update', 'customer', ['latitude' => [52.0, 53.0]]];
+        yield 'home deleted' => ['delete', 'home', []];
+        yield 'place of a closed trip deleted' => ['delete', 'customer', []];
+        yield 'trip of an open month joins the rental' => ['insert', 'trip', []];
+        yield 'trip of an open month leaves the rental' => ['delete', 'trip', []];
+        yield 'trip of an open month gets longer' => ['update', 'trip', ['distanceKm' => [100.0, 200.0]]];
+    }
+
+    /**
+     * The state after the change.
+     */
+    private function record(string $kind): Vehicle|Place|Trip
+    {
+        $rental = $this->saved($this->rental('2026-07-30', '2026-08-02'));
+
+        return $this->saved(match ($kind) {
+            'vehicle' => (new Vehicle())->setUser(new User(1))->setBusinessAsset(true)->setListPrice(40000)->setValidFrom(new \DateTimeImmutable('2026-08-01')),
+            'home' => (new Place())->setUser(new User(1))->setName('Zuhause')->setType(PlaceType::HOME)->setRadius(150),
+            'customer' => (new Place())->setUser(new User(1))->setName('Kunde')->setType(PlaceType::CUSTOMER)->setLatitude(53.0),
+            default => $this->trip('2026-08-01')->setDistanceKm(200)->setRental($rental),
+        });
+    }
+
+    /**
+     * @dataProvider amounts
+     * @param array<string, array{mixed, mixed}> $changes
+     */
+    public function testAmountsOfAClosedMonthStay(string $action, string $kind, array $changes): void
+    {
+        $this->flush([$action => [$this->record($kind)]], $changes, self::MAY_EDIT_LOCKED);
+
+        $this->expectException(AccessDeniedException::class);
+        $this->flush([$action => [$this->record($kind)]], $changes);
+    }
+
+    public function testWhatChangesNoAmountIsWritten(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        $rental = $this->saved($this->rental('2026-07-10', '2026-07-12'));
+        $this->flush(['update' => [$rental]], ['provider' => ['A', 'B'], 'comment' => [null, 'x']]);
+        // sold in August: it was in use in July before and after
+        $this->flush(['update' => [(new Vehicle())->setUser(new User(1))->setValidTo(new \DateTimeImmutable('2026-08-20'))]], ['name' => ['A', 'B'], 'validTo' => [null, new \DateTimeImmutable('2026-08-20')]]);
+        $this->flush(['update' => [$this->record('home')]], ['name' => ['Zuhause', 'Daheim'], 'customer' => [null, null]]);
+        $this->flush(['update' => [$this->record('customer')]], ['radius' => [100, 150], 'name' => ['A', 'B']]);
+        $this->flush(['update' => [$this->record('trip')]], ['comment' => [null, 'x'], 'purpose' => [TripPurpose::PRIVATE, TripPurpose::BUSINESS]]);
+        $this->flush(['insert' => [$this->trip('2026-08-01')->setRental($this->rental('2026-07-30', '2026-08-02'))]]);
     }
 }

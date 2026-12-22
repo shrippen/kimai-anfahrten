@@ -13,6 +13,7 @@ use KimaiPlugin\MileageBundle\Form\RentalForm;
 use KimaiPlugin\MileageBundle\Repository\AttachmentRepository;
 use KimaiPlugin\MileageBundle\Repository\RentalRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use KimaiPlugin\MileageBundle\Service\RentalCostAllocator;
@@ -46,6 +47,7 @@ class RentalController extends AbstractController
         private readonly TranslatorInterface $translator,
         private readonly MileagePages $pages,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
     ) {
     }
 
@@ -81,7 +83,7 @@ class RentalController extends AbstractController
             'total' => array_sum(array_map(static fn (Rental $r) => $r->getTotalCosts(), $rentals)),
             'can_edit' => $canEdit,
             'can_delete' => $this->canDeleteTripsOf($user),
-            // closed months: neither edit nor delete
+            // closed months: not to be deleted; the form keeps what amounts are calculated from
             'read_only' => array_map(static fn (Rental $r) => $r->getId(), array_filter($rentals, fn (Rental $r) => !$this->lockService->mayChange($r))),
             'period' => [
                 'prev' => $this->generateUrl('mileage_rentals', ['year' => $year - 1, 'user' => $userParam]),
@@ -123,7 +125,7 @@ class RentalController extends AbstractController
             'page_setup' => $this->pages->create('mileage_rental_page', 'mileage.rental.list', $rental->getProvider(), [
                 'rental' => $rental,
                 'back' => $back,
-                'can_edit' => $canEdit && !$readOnly,
+                'can_edit' => $canEdit,
                 'can_delete' => $this->canDeleteTripsOf($user) && !$readOnly,
             ]),
             'rental' => $rental,
@@ -142,7 +144,7 @@ class RentalController extends AbstractController
     #[Route(path: '/{id}/edit', name: 'mileage_rental_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(Request $request, Rental $rental): Response
     {
-        if (!$this->canEditTripsOf($rental->getUser()) || !$this->lockService->mayChange($rental)) {
+        if (!$this->canEditTripsOf($rental->getUser())) {
             throw $this->createAccessDeniedException();
         }
 
@@ -177,11 +179,13 @@ class RentalController extends AbstractController
 
     private function handleForm(Request $request, Rental $rental, string $action): Response
     {
-        $form = $this->createForm(RentalForm::class, $rental, ['action' => $action]);
+        $before = $this->closedAmounts->amounts($rental);
+        $amountsLocked = $rental->getId() !== null && !$this->lockService->mayChange($rental);
+        $form = $this->createForm(RentalForm::class, $rental, ['action' => $action, 'amounts_locked' => $amountsLocked]);
         $form->handleRequest($request);
 
         // The period may be moved into a closed month. A new rental may lie there: it changes no trip of that month.
-        if ($form->isSubmitted() && $rental->getId() !== null && !$this->lockService->mayChange($rental)) {
+        if ($form->isSubmitted() && $rental->getId() !== null && !$this->closedAmounts->mayChange($rental, $before)) {
             $form->get('startDate')->addError(new FormError($this->translator->trans('mileage.logbook.error.locked')));
         }
 
@@ -208,7 +212,7 @@ class RentalController extends AbstractController
             'page_setup' => $this->pages->create('mileage_form', 'mileage.rental.list', $this->translator->trans($title), ['back' => $back]),
             'form' => $form->createView(),
             'title' => $this->translator->trans($title),
-            'intro' => $rental->getId() === null ? $this->translator->trans('mileage.rental.help') : null,
+            'intro' => $rental->getId() === null || $amountsLocked ? $this->translator->trans($amountsLocked ? 'mileage.rental.locked_readonly' : 'mileage.rental.help') : null,
             'back' => $back,
             'target_user' => $rental->getUser(),
         ]);

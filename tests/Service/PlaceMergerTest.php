@@ -11,6 +11,7 @@ use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use KimaiPlugin\MileageBundle\Service\PlaceMerger;
 use PHPUnit\Framework\TestCase;
@@ -31,8 +32,10 @@ class PlaceMergerTest extends TestCase
      * @param list<string> $lockedMonths
      * @param list<TripSuggestion> $suggestions
      */
-    private function merge(array $trips, array $lockedMonths = [], array $suggestions = [], int $removed = 1): bool
+    private function merge(array $trips, array $lockedMonths = [], array $suggestions = [], int $removed = 1, bool $mayDelete = true): bool
     {
+        $closed = $this->createMock(ClosedAmountService::class);
+        $closed->method('mayDelete')->with($this->duplicate)->willReturn($mayDelete);
         $places = $this->createMock(PlaceRepository::class);
         $places->expects(self::exactly($removed))->method('remove')->with($this->duplicate, false);
         $tripRepository = $this->createMock(TripRepository::class);
@@ -48,7 +51,7 @@ class PlaceMergerTest extends TestCase
             static fn (string $month) => $month >= $start->format('Y-m') && $month <= $end->format('Y-m')
         ) !== []);
 
-        return (new PlaceMerger($places, $tripRepository, $suggestionRepository, $locks))->merge($this->duplicate, $this->area);
+        return (new PlaceMerger($places, $tripRepository, $suggestionRepository, $locks, $closed))->merge($this->duplicate, $this->area);
     }
 
     private function trip(string $date, ?Place $from, ?Place $to): Trip
@@ -99,6 +102,11 @@ class PlaceMergerTest extends TestCase
 
         self::assertSame($merged, $this->merge($trips, $locked, removed: $merged ? 1 : 0));
         self::assertSame($merged ? $this->area : $this->duplicate, $trips[0]->getEndPlace());
+    }
+
+    public function testAPlaceThatClosedMonthsNeedStays(): void
+    {
+        self::assertFalse($this->merge([], removed: 0, mayDelete: false));
     }
 
     public function testWhatTheUserEnteredIsNotLost(): void

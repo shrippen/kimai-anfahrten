@@ -17,13 +17,16 @@ class RentalForm extends AbstractType
     {
         $money = ['required' => false, 'scale' => 2, 'html5' => true, 'attr' => ['min' => 0, 'step' => 0.01]];
 
+        // their amounts of a closed month depend on these
+        $locked = ['disabled' => $options['amounts_locked']];
+
         $builder
             ->add('provider', TextType::class, ['label' => 'mileage.rental.provider'])
-            ->add('licensePlate', TextType::class, ['label' => 'mileage.trip.license_plate', 'required' => false])
-            ->add('startDate', DatePickerType::class, ['label' => 'mileage.rental.start', 'input' => 'datetime_immutable'])
-            ->add('endDate', DatePickerType::class, ['label' => 'mileage.rental.end', 'input' => 'datetime_immutable'])
-            ->add('rentalCosts', NumberType::class, ['label' => 'mileage.rental.costs', 'help' => 'mileage.rental.costs_help'] + $money)
-            ->add('fuelCosts', NumberType::class, ['label' => 'mileage.rental.fuel_costs'] + $money)
+            ->add('licensePlate', TextType::class, $locked + ['label' => 'mileage.trip.license_plate', 'required' => false])
+            ->add('startDate', DatePickerType::class, $locked + ['label' => 'mileage.rental.start', 'input' => 'datetime_immutable'])
+            ->add('endDate', DatePickerType::class, $locked + ['label' => 'mileage.rental.end', 'input' => 'datetime_immutable'])
+            ->add('rentalCosts', NumberType::class, $locked + ['label' => 'mileage.rental.costs', 'help' => 'mileage.rental.costs_help'] + $money)
+            ->add('fuelCosts', NumberType::class, $locked + ['label' => 'mileage.rental.fuel_costs'] + $money)
             ->add('comment', TextareaType::class, ['label' => 'mileage.trip.comment', 'required' => false]);
     }
 
@@ -32,6 +35,8 @@ class RentalForm extends AbstractType
         $resolver->setDefaults([
             'data_class' => Rental::class,
             'translation_domain' => 'messages',
+            'amounts_locked' => false,
         ]);
+        $resolver->setAllowedTypes('amounts_locked', 'bool');
     }
 }

@@ -19,6 +19,7 @@ use KimaiPlugin\MileageBundle\Repository\TripAuditRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
 use KimaiPlugin\MileageBundle\Service\AutoDetector;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\DawarichException;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
@@ -53,6 +54,7 @@ class SuggestionController extends AbstractController
         private readonly MileageConfiguration $configuration,
         private readonly TranslatorInterface $translator,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
         private readonly TripRepository $tripRepository,
         private readonly TripAuditRepository $auditRepository,
         private readonly AttachmentRepository $attachmentRepository,
@@ -319,7 +321,7 @@ class SuggestionController extends AbstractController
                 // created by the action: remove it again, but only untouched (one audit entry = creation)
                 if (\count($this->auditRepository->findByTrip((int) $trip->getId())) > 1
                     || $this->attachmentRepository->findByTrip($trip) !== []
-                    || !$this->lockService->mayChange($trip)) {
+                    || !$this->closedAmounts->mayDelete($trip)) {
                     ++$changed;
                     continue;
                 }

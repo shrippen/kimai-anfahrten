@@ -8,11 +8,13 @@ use KimaiPlugin\MileageBundle\Entity\Attachment;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
+use KimaiPlugin\MileageBundle\Enum\VehicleType;
 use KimaiPlugin\MileageBundle\Repository\AttachmentRepository;
 use KimaiPlugin\MileageBundle\Repository\RentalRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
 use KimaiPlugin\MileageBundle\Service\AttachmentStorage;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\LogbookService;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
@@ -27,6 +29,7 @@ class TripServiceTest extends TestCase
     private RentalRepository&MockObject $rentals;
     private AttachmentRepository&MockObject $receipts;
     private AttachmentStorage&MockObject $files;
+    private ClosedAmountService&MockObject $closed;
     private TripService $service;
 
     protected function setUp(): void
@@ -35,6 +38,7 @@ class TripServiceTest extends TestCase
         $this->rentals = $this->createMock(RentalRepository::class);
         $this->receipts = $this->createMock(AttachmentRepository::class);
         $this->files = $this->createMock(AttachmentStorage::class);
+        $this->closed = $this->createMock(ClosedAmountService::class);
         $this->service = new TripService(
             $this->createMock(VehicleRepository::class),
             $this->rentals,
@@ -42,6 +46,7 @@ class TripServiceTest extends TestCase
             $this->createMock(LogbookService::class),
             new MileageConfiguration(new SystemConfiguration()),
             $this->createMock(MonthLockService::class),
+            $this->closed,
             $this->receipts,
             $this->files,
         );
@@ -60,6 +65,30 @@ class TripServiceTest extends TestCase
         self::assertSame('Home', $trip->getStartLocation());
         self::assertSame('Work', $trip->getDestination());
         self::assertSame(12.5, $trip->getDistanceKm());
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function joining(): array
+    {
+        return ['open rental' => [true], 'rental with trips of a closed month' => [false]];
+    }
+
+    /**
+     * @dataProvider joining
+     */
+    public function testAForgottenTripJoinsOnlyAnOpenRental(bool $mayJoin): void
+    {
+        $rental = (new Rental())->setUser(new User(1))->setStartDate(new \DateTimeImmutable('2026-07-30'))->setEndDate(new \DateTimeImmutable('2026-08-02'));
+        $trip = (new Trip())->setUser(new User(1))->setDate(new \DateTimeImmutable('2026-08-01'))->setVehicle(VehicleType::RENTAL_CAR);
+        $this->rentals->method('findCovering')->willReturn($rental);
+        $this->trips->method('findUnlinkedRentalTrips')->willReturn([$trip]);
+        $this->closed->method('mayJoin')->with($rental)->willReturn($mayJoin);
+
+        $this->service->prepare($trip);
+        self::assertSame($mayJoin ? $rental : null, $trip->getRental());
+        self::assertSame($mayJoin ? 1 : 0, $this->service->linkRentalTrips($rental));
     }
 
     public function testDeletingATripRemovesItsReceiptFiles(): void

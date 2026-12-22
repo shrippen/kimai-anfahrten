@@ -23,6 +23,7 @@ use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
 use KimaiPlugin\MileageBundle\Service\ApiInfo;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\DateRange;
 use KimaiPlugin\MileageBundle\Service\InvalidInputException;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
@@ -63,6 +64,7 @@ class MileageApiController extends AbstractController
         private readonly TaxCalculator $taxCalculator,
         private readonly MileageConfiguration $configuration,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
         private readonly ValidatorInterface $validator,
         private readonly EntityManagerInterface $entityManager,
         private readonly TranslatorInterface $translator,
@@ -155,6 +157,7 @@ class MileageApiController extends AbstractController
             throw $this->createAccessDeniedException();
         }
         $this->assertNotLocked($trip);
+        $this->assertAmountsMayChange($this->closedAmounts->mayDelete($trip));
         $this->tripService->delete($trip);
 
         return new Response(null, Response::HTTP_NO_CONTENT);
@@ -207,6 +210,7 @@ class MileageApiController extends AbstractController
     public function deletePlace(Place $place): Response
     {
         $this->assertCanEdit($place->getUser());
+        $this->assertAmountsMayChange($this->closedAmounts->mayDelete($place));
         $this->placeRepository->remove($place);
 
         return new Response(null, Response::HTTP_NO_CONTENT);
@@ -217,6 +221,7 @@ class MileageApiController extends AbstractController
      */
     private function savePlace(Place $place, array $data, int $status): JsonResponse
     {
+        $before = $this->closedAmounts->amounts($place);
         $errors = PlaceInput::apply($place, $data, fn (int $id) => $this->customerRepository->find($id));
         foreach ($this->validator->validate($place) as $violation) {
             $errors[$violation->getPropertyPath() ?: 'place'] ??= $this->translator->trans((string) $violation->getMessage());
@@ -224,6 +229,7 @@ class MileageApiController extends AbstractController
         if ($errors !== []) {
             return $this->json(['errors' => $errors], Response::HTTP_BAD_REQUEST);
         }
+        $this->assertAmountsMayChange($place->getId() === null || $this->closedAmounts->mayChange($place, $before));
         $this->placeRepository->save($place);
 
         return $this->json(ApiInfo::places([$place])[0], $status);
@@ -331,6 +337,7 @@ class MileageApiController extends AbstractController
     private function save(Trip $trip, array $data, int $status, array $errors = []): JsonResponse
     {
         $mayChange = $trip->getId() === null || $this->lockService->mayChange($trip);
+        $before = $this->closedAmounts->amounts($trip);
 
         $errors += $this->mapper->apply($trip, $data);
         if (\array_key_exists('vehicleId', $data)) {
@@ -358,6 +365,7 @@ class MileageApiController extends AbstractController
         $this->assertNotLocked($trip);
 
         $this->tripService->prepare($trip);
+        $this->assertAmountsMayChange($this->closedAmounts->mayChange($trip, $before));
         $this->tripRepository->save($trip);
 
         return $this->json($this->mapper->toArray($trip), $status);
@@ -515,6 +523,13 @@ class MileageApiController extends AbstractController
     {
         if (!$this->canEditTripsOf($user)) {
             throw $this->createAccessDeniedException();
+        }
+    }
+
+    private function assertAmountsMayChange(bool $allowed): void
+    {
+        if (!$allowed) {
+            throw $this->createAccessDeniedException('This changes amounts of a closed month of the logbook.');
         }
     }
 

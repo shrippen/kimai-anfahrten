@@ -12,11 +12,13 @@ use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Form\PlaceForm;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Service\AddressFinder;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\DawarichException;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
 use KimaiPlugin\MileageBundle\Service\SuggestionService;
 use Pagerfanta\Adapter\ArrayAdapter;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -46,6 +48,7 @@ class PlaceController extends AbstractController
         private readonly MileagePages $pages,
         private readonly MileageConfiguration $configuration,
         private readonly AddressFinder $addressFinder,
+        private readonly ClosedAmountService $closedAmounts,
     ) {
     }
 
@@ -127,6 +130,11 @@ class PlaceController extends AbstractController
 
         if ($request->isMethod('POST')) {
             $this->assertCsrf($request, $tokenId);
+            if (!$this->closedAmounts->mayDelete($place)) {
+                $this->flashError($this->translator->trans('mileage.logbook.error.amounts_locked'));
+
+                return $this->kpuFormSuccess($request, 'mileage_places', $list, true);
+            }
             $this->placeRepository->remove($place);
             $this->flashSuccess('action.delete.success');
 
@@ -155,7 +163,7 @@ class PlaceController extends AbstractController
         try {
             $result = $this->suggestionService->importAreas($user);
             $messages = [$this->translator->trans('mileage.place.imported', ['%count%' => $result['imported']])];
-            foreach (['merged', 'kept'] as $kind) {
+            foreach (['merged', 'kept', 'locked'] as $kind) {
                 if ($result[$kind] > 0) {
                     $messages[] = $this->translator->trans('mileage.place.' . $kind, ['%count%' => $result[$kind]]);
                 }
@@ -193,11 +201,15 @@ class PlaceController extends AbstractController
 
     private function handleForm(Request $request, Place $place, string $action): Response
     {
+        $before = $this->closedAmounts->amounts($place);
         $form = $this->createForm(PlaceForm::class, $place, [
             'action' => $action,
             'attr' => ['data-form-event' => 'kpu.reload'],
         ]);
         $form->handleRequest($request);
+        if ($form->isSubmitted() && $place->getId() !== null && !$this->closedAmounts->mayChange($place, $before)) {
+            $form->get($this->closedAmounts->changedFields($place, $before)[0])->addError(new FormError($this->translator->trans('mileage.logbook.error.amounts_locked') . ' ' . $this->translator->trans('mileage.place.moved_help')));
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             // a place the user saved is no longer a temporary one

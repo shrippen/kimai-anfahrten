@@ -20,6 +20,7 @@ use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
 use KimaiPlugin\MileageBundle\Service\AddressFinder;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\DawarichClient;
 use KimaiPlugin\MileageBundle\Service\DetectedTrip;
 use KimaiPlugin\MileageBundle\Service\DistanceCalculator;
@@ -39,12 +40,15 @@ use Symfony\Component\HttpClient\MockHttpClient;
 
 class SuggestionServiceTest extends TestCase
 {
-    private function service(?TripService $tripService = null, ?TripRepository $tripRepository = null, ?EntityManagerInterface $entityManager = null, ?DawarichClient $dawarich = null, ?PlaceRepository $places = null, ?PlaceMerger $merger = null): SuggestionService
+    private function service(?TripService $tripService = null, ?TripRepository $tripRepository = null, ?EntityManagerInterface $entityManager = null, ?DawarichClient $dawarich = null, ?PlaceRepository $places = null, ?PlaceMerger $merger = null, bool $mayChange = true): SuggestionService
     {
         $config = new MileageConfiguration(new SystemConfiguration());
         $distance = new DistanceCalculator();
         $http = new MockHttpClient();
         $client = $dawarich ?? new DawarichClient($http, $config, new TrackAnalyzer($distance, new TransportModeFilter()));
+
+        $closed = $this->getMockBuilder(ClosedAmountService::class)->disableOriginalConstructor()->onlyMethods(['mayChange'])->getMock();
+        $closed->method('mayChange')->willReturn($mayChange);
 
         return new SuggestionService(
             $client,
@@ -59,6 +63,7 @@ class SuggestionServiceTest extends TestCase
             $entityManager ?? $this->createMock(EntityManagerInterface::class),
             $tripService ?? $this->createMock(TripService::class),
             $merger ?? $this->createMock(PlaceMerger::class),
+            $closed,
         );
     }
 
@@ -77,7 +82,7 @@ class SuggestionServiceTest extends TestCase
             $saved[] = [$place->getDawarichAreaId(), $place->getDawarichPlaceId()];
         });
 
-        self::assertSame(['imported' => 2, 'merged' => 0, 'kept' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
+        self::assertSame(['imported' => 2, 'merged' => 0, 'kept' => 0, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
         self::assertSame([[1, null], [null, 22]], $saved);
     }
 
@@ -98,7 +103,20 @@ class SuggestionServiceTest extends TestCase
         // the second pair has a trip in a closed month
         $merger->method('merge')->willReturnCallback(static fn (Place $duplicate, Place $into) => [$duplicate->getDawarichPlaceId(), $into->getDawarichAreaId()] === [21, 1]);
 
-        self::assertSame(['imported' => 2, 'merged' => 1, 'kept' => 1], $this->service(dawarich: $dawarich, places: $places, merger: $merger)->importAreas(new User(1)));
+        self::assertSame(['imported' => 2, 'merged' => 1, 'kept' => 1, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places, merger: $merger)->importAreas(new User(1)));
+    }
+
+    public function testAPlaceThatClosedMonthsNeedIsNotMoved(): void
+    {
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([['id' => 1, 'name' => 'Zuhause', 'latitude' => 52.9, 'longitude' => 13.9, 'radius' => 50]]);
+        $home = (new Place())->setName('Daheim')->setType(PlaceType::HOME)->setLatitude(52.5)->setLongitude(13.4)->setRadius(300);
+        (new \ReflectionProperty(Place::class, 'id'))->setValue($home, 1);
+        $places = $this->createMock(PlaceRepository::class);
+        $places->method('findOneByDawarichArea')->willReturn($home);
+
+        self::assertSame(['imported' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 1], $this->service(dawarich: $dawarich, places: $places, mayChange: false)->importAreas(new User(1)));
+        self::assertSame(['Daheim', 52.5, 13.4, 300], [$home->getName(), $home->getLatitude(), $home->getLongitude(), $home->getRadius()]);
     }
 
     public function testPlaceWithBothIdsIsNoDuplicate(): void
@@ -112,7 +130,7 @@ class SuggestionServiceTest extends TestCase
         $places->method('findOneByDawarichArea')->willReturn($place);
         $places->method('findOneByDawarichPlace')->willReturn($place);
 
-        self::assertSame(['imported' => 1, 'merged' => 0, 'kept' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
+        self::assertSame(['imported' => 1, 'merged' => 0, 'kept' => 0, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
     }
 
     public function testNewPlaceTakesTheTypeOfItsDuplicate(): void

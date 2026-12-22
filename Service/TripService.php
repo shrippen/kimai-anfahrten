@@ -26,6 +26,7 @@ class TripService
         private readonly LogbookService $logbookService,
         private readonly MileageConfiguration $configuration,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
         private readonly AttachmentRepository $attachmentRepository,
         private readonly AttachmentStorage $attachmentStorage,
     ) {
@@ -95,7 +96,7 @@ class TripService
         }
 
         if ($trip->getVehicle() === VehicleType::RENTAL_CAR && $trip->getRental() === null) {
-            $trip->setRental($this->rentalRepository->findCovering($user, $date));
+            $trip->setRental($this->rentalToJoin($user, $date));
         }
         if ($trip->getVehicle() !== VehicleType::RENTAL_CAR) {
             $trip->setRental(null);
@@ -118,6 +119,17 @@ class TripService
     }
 
     /**
+     * Not a rental with trips of a closed month: their shares would change. The trip is then listed as one without
+     * costs on the overview.
+     */
+    private function rentalToJoin(User $user, \DateTimeImmutable $date): ?Rental
+    {
+        $rental = $this->rentalRepository->findCovering($user, $date);
+
+        return $rental !== null && $this->closedAmounts->mayJoin($rental) ? $rental : null;
+    }
+
+    /**
      * Links all rental-car trips in the rental period that have no rental yet.
      *
      * @return int number of linked trips
@@ -125,7 +137,7 @@ class TripService
     public function linkRentalTrips(Rental $rental): int
     {
         $user = $rental->getUser();
-        if ($user === null || $rental->getStartDate() === null || $rental->getEndDate() === null) {
+        if ($user === null || $rental->getStartDate() === null || $rental->getEndDate() === null || !$this->closedAmounts->mayJoin($rental)) {
             return 0;
         }
 

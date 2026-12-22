@@ -17,6 +17,7 @@ class PlaceMerger
         private readonly TripRepository $tripRepository,
         private readonly TripSuggestionRepository $suggestionRepository,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
     ) {
     }
 
@@ -28,7 +29,7 @@ class PlaceMerger
      */
     public function merge(Place $duplicate, Place $into): bool
     {
-        if ($duplicate->getType() !== $into->getType() || $this->customersDiffer($duplicate, $into) || $this->touchesLockedMonth($duplicate)) {
+        if ($duplicate->getType() !== $into->getType() || $this->customersDiffer($duplicate, $into) || $this->touchesLockedMonth($duplicate) || !$this->closedAmounts->mayDelete($duplicate)) {
             return false;
         }
 

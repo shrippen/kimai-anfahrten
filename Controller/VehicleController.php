@@ -10,9 +10,11 @@ use App\Utils\Pagination;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Form\VehicleForm;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use Pagerfanta\Adapter\ArrayAdapter;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -34,6 +36,7 @@ class VehicleController extends AbstractController
         private readonly MileagePages $pages,
         private readonly TranslatorInterface $translator,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
     ) {
     }
 
@@ -157,11 +160,15 @@ class VehicleController extends AbstractController
 
     private function handleForm(Request $request, Vehicle $vehicle, string $action): Response
     {
+        $before = $this->closedAmounts->amounts($vehicle);
         $form = $this->createForm(VehicleForm::class, $vehicle, [
             'action' => $action,
             'attr' => ['data-form-event' => 'kpu.reload'],
         ]);
         $form->handleRequest($request);
+        if ($form->isSubmitted() && $vehicle->getId() !== null && !$this->closedAmounts->mayChange($vehicle, $before)) {
+            $form->get($this->closedAmounts->changedFields($vehicle, $before)[0])->addError(new FormError($this->translator->trans('mileage.logbook.error.amounts_locked')));
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             $this->vehicleRepository->save($vehicle);

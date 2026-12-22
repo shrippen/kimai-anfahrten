@@ -956,7 +956,7 @@
       </trans-unit>
       <trans-unit id="m241" resname="mileage.logbook.history_help">
         <source>mileage.logbook.history_help</source>
-        <target>Every creation, change and deletion of a trip is logged.</target>
+        <target>Every creation, change and deletion of a trip is logged; for vehicles, places and rentals, what changes amounts of closed months.</target>
       </trans-unit>
       <trans-unit id="m242" resname="mileage.logbook.history_empty">
         <source>mileage.logbook.history_empty</source>
@@ -1852,7 +1852,7 @@
       </trans-unit>
       <trans-unit id="m465" resname="mileage.rental.locked_readonly">
         <source>mileage.rental.locked_readonly</source>
-        <target>The rental touches a closed month. It can no longer be changed or deleted, but receipts can still be handed in.</target>
+        <target>The rental touches a closed month. It can no longer be deleted; costs, period and plate stay. You can change provider and comment, and still hand in receipts.</target>
       </trans-unit>
       <trans-unit id="m466" resname="mileage.vehicle.delete_locked">
         <source>mileage.vehicle.delete_locked</source>
@@ -2141,6 +2141,26 @@
       <trans-unit id="m535" resname="mileage.meal.review.unavailable">
         <source>mileage.meal.review.unavailable</source>
         <target>Dawarich did not answer, the night is unchecked. Load the report again later</target>
+      </trans-unit>
+      <trans-unit id="m542" resname="mileage.logbook.error.amounts_locked">
+        <source>mileage.logbook.error.amounts_locked</source>
+        <target>This would change amounts of closed months. Reopen the months first, or ask someone who may change them.</target>
+      </trans-unit>
+      <trans-unit id="m538" resname="mileage.logbook.error.share_locked">
+        <source>mileage.logbook.error.share_locked</source>
+        <target>The costs of this rental are shared with trips of closed months, and their share would change. Reopen the month first, or ask someone who may change it.</target>
+      </trans-unit>
+      <trans-unit id="m539" resname="mileage.place.moved_help">
+        <source>mileage.place.moved_help</source>
+        <target>If you have moved, create a new place.</target>
+      </trans-unit>
+      <trans-unit id="m540" resname="mileage.place.locked">
+        <source>mileage.place.locked</source>
+        <target>{0}No place was left unchanged.|{1}One place was left unchanged because amounts of closed months depend on it.|]1,Inf[%count% places were left unchanged because amounts of closed months depend on them.</target>
+      </trans-unit>
+      <trans-unit id="m541" resname="mileage.place.label">
+        <source>mileage.place.label</source>
+        <target>Place</target>
       </trans-unit>
     </body>
   </file>
