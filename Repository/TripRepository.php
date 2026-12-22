@@ -78,16 +78,15 @@ class TripRepository extends ServiceEntityRepository
     }
 
     /**
-     * Trips that start or end at one of the places, the oldest first.
+     * Trips that start or end at the place, the oldest first.
      *
-     * @param list<Place> $places
      * @return list<Trip>
      */
-    public function findByPlaces(array $places): array
+    public function findByPlace(Place $place): array
     {
         return $this->createQueryBuilder('t')
-            ->andWhere('t.startPlace IN (:places) OR t.endPlace IN (:places)')
-            ->setParameter('places', $places)
+            ->andWhere('t.startPlace = :place OR t.endPlace = :place')
+            ->setParameter('place', $place)
             ->orderBy('t.date', 'ASC')
             ->addOrderBy('t.departureAt', 'ASC')
             ->addOrderBy('t.id', 'ASC')

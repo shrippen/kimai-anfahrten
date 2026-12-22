@@ -37,11 +37,14 @@ class PlaceMergerTest extends TestCase
         $places = $this->createMock(PlaceRepository::class);
         $places->expects(self::exactly($removed))->method('remove')->with($this->duplicate, false);
         $tripRepository = $this->createMock(TripRepository::class);
-        $tripRepository->method('findByPlaces')->willReturnCallback(static fn (array $of) => array_values(array_filter(
+        $tripRepository->method('findByPlace')->willReturnCallback(static fn (Place $of) => array_values(array_filter(
             $trips,
-            static fn (Trip $trip) => \in_array($trip->getStartPlace(), $of, true) || \in_array($trip->getEndPlace(), $of, true)
+            static fn (Trip $trip) => $trip->getStartPlace() === $of || $trip->getEndPlace() === $of
         )));
-        $tripRepository->method('findByUserBetween')->willReturn($trips);
+        $tripRepository->method('findByUserBetween')->willReturnCallback(static fn (User $user, \DateTimeInterface $from, \DateTimeInterface $to) => array_values(array_filter(
+            $trips,
+            static fn (Trip $trip) => $trip->getDate() >= $from && $trip->getDate() <= $to
+        )));
         $suggestionRepository = $this->createMock(TripSuggestionRepository::class);
         $suggestionRepository->method('findByPlace')->willReturn($suggestions);
         $locks = $this->createMock(MonthLockService::class);
@@ -113,9 +116,27 @@ class PlaceMergerTest extends TestCase
         $back = $this->trip('2026-05-02', $this->duplicate, $home);
         self::assertFalse($this->merge([$there, $coffee, $back], ['2026-04'], removed: 0));
 
+        // the closed month has no trip to either place, but the journey goes on into it
+        $on = $this->trip('2026-05-20', $this->duplicate, null);
+        self::assertFalse($this->merge([$this->trip('2026-05-19', $home, $this->area), $on, $this->trip('2026-06-02', null, $home)], ['2026-06'], removed: 0));
+
         // at home in between: the closed month is over
         $return = $this->trip('2026-05-01', $this->area, $home);
         self::assertTrue($this->merge([$there, $return, $this->trip('2026-05-03', $home, $this->duplicate)], ['2026-04']));
+    }
+
+    /**
+     * Which places are home decides on every night of the year.
+     */
+    public function testHomeStaysWithAClosedMonthInTheYear(): void
+    {
+        $this->area->setType(PlaceType::HOME);
+        $this->duplicate->setType(PlaceType::HOME);
+        $office = (new Place())->setType(PlaceType::WORK);
+        $trips = [$this->trip('2025-12-01', null, $office), $this->trip('2026-04-02', null, $office), $this->trip('2026-05-04', $office, $this->duplicate)];
+
+        self::assertFalse($this->merge($trips, ['2026-04'], removed: 0));
+        self::assertTrue($this->merge($trips, ['2025-12']));
     }
 
     public function testWhatTheUserEnteredIsNotLost(): void

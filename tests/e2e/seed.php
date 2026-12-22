@@ -132,11 +132,17 @@ foreach (['Closed Car' => '2026-07-02', 'Open Car' => '2026-05-02'] as $name => 
 $em->flush();
 $em->persist(new MonthLock($hans, 2026, 7, $hans));
 
-// places an earlier version of the plugin imported a second time (fake-dawarich), the trip of one in a closed month
-foreach ([[12, 'Zuhause', PlaceType::HOME, '2024-04-02'], [13, 'Büro', PlaceType::WORK, '2024-03-04']] as [$id, $name, $type, $date]) {
-    $place = (new Place())->setUser($hans)->setName($name)->setType($type)->setLatitude(52.5)->setLongitude(13.3)->setDawarichPlaceId($id);
-    $em->persist($place);
-    $em->persist((new Trip())->setUser($hans)->setDate(new DateTimeImmutable($date))->setDistanceKm(9)->setDestination($name)->setEndPlace($place));
+// places an earlier version of the plugin imported a second time (fake-dawarich): "Zuhause" has a trip in a closed
+// month, "Büro" one after the last arrival at home
+$duplicate = static fn (int $id, string $name, PlaceType $type): Place => (new Place())->setUser($hans)->setName($name)->setType($type)
+    ->setLatitude(52.5)->setLongitude(13.3)->setDawarichPlaceId($id);
+$home = $duplicate(12, 'Zuhause', PlaceType::HOME);
+$office = $duplicate(13, 'Büro', PlaceType::CUSTOMER);
+$em->persist($home);
+$em->persist($office);
+foreach ([['2024-04-02', $home], ['2027-03-03', $home], ['2027-03-04', $office]] as [$date, $place]) {
+    $em->persist((new Trip())->setUser($hans)->setDate(new DateTimeImmutable($date))->setDepartureAt(new DateTimeImmutable($date . ' 08:00'))
+        ->setArrivalAt(new DateTimeImmutable($date . ' 08:30'))->setDistanceKm(9)->setDestination($place->getName())->setEndPlace($place));
 }
 $em->persist(new MonthLock($hans, 2024, 4, $hans));
 $em->flush();
