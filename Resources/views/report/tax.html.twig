@@ -58,6 +58,22 @@
 
     {{ alert({type: 'warning', description: 'mileage.tax.disclaimer'|trans, icon: 'warning', dismissible: false, important: false}) }}
 
+    {% if summary.corrections|length > 0 %}
+        <div class="card mb-3" id="mileage-corrections">
+            {{ _self.section('mileage.tax.corrections.title'|trans, 'mileage.tax.corrections.hint'|trans) }}
+            <div class="table-responsive">
+                <table class="table card-table table-vcenter mb-0">
+                    <tbody>
+                        {% for key, amount in summary.corrections %}
+                            <tr><td>{{ ('mileage.tax.corrections.' ~ key)|trans }}</td><td class="text-end kpu-num">{{ (-amount)|money('EUR') }}</td></tr>
+                        {% endfor %}
+                        <tr class="fw-bold"><td>{{ 'mileage.tax.corrections.sum'|trans }}</td><td class="text-end kpu-num">{{ summary.corrections|reduce((sum, amount) => sum - amount, 0)|money('EUR') }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
     {% if findings|length > 0 %}
         <div class="card mb-3">
             {{ _self.section('mileage.plausibility.title'|trans, null) }}
@@ -107,7 +123,14 @@
                         </td>
                         <td class="text-end kpu-num">{{ c.amount_other_capped|money('EUR') }}</td>
                     </tr>
-                    <tr class="fw-bold"><td>{{ 'mileage.tax.commute_total'|trans }}</td><td class="text-end kpu-num">{{ c.amount|money('EUR') }}</td></tr>
+                    <tr class="fw-bold">
+                        <td>
+                            {{ 'mileage.tax.commute_total'|trans }}
+                            {% if c.other > 0 %}<div class="small fw-normal text-body-secondary">{{ 'mileage.tax.family.other'|trans }}: {{ c.other|amount }}</div>{% endif %}
+                            {% if c.one_percent > 0 %}<div class="small fw-normal text-body-secondary">{{ 'mileage.tax.se.commute_netted'|trans }}: {{ c.one_percent|money('EUR') }}</div>{% endif %}
+                        </td>
+                        <td class="text-end kpu-num">{{ c.amount|money('EUR') }}</td>
+                    </tr>
                 </tbody>
             </table>
         </div>

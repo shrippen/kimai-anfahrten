@@ -69,7 +69,9 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 **Steuer**
 - Steuerprofil pro Nutzer: **Selbstständig** (Betriebsausgaben/EÜR) oder **Arbeitnehmer** (Werbungskosten/Anlage N)
 - Entfernungspauschale mit den **Sätzen des jeweiligen Jahres** (bis 2025: 0,30 € bzw. 0,38 € ab km 21; ab 2026:
-  0,38 € ab km 1), einmal pro Tag, 4.500-€-Deckel ohne PKW, höhere ÖPNV-Kosten
+  0,38 € ab km 1), einmal pro Tag, 4.500-€-Deckel ohne PKW, höhere ÖPNV-Kosten.
+  Nicht für „Sonstiges“ ohne eingetragenes Fahrzeug (z. B. Flüge) und nicht noch einmal für Fahrzeuge mit 1-%-Regel
+- **Früher zu hoch**: Ergab ein Jahr bis Version 0.11.0 mehr, zeigt der Bericht oben, wie viel und warum
 - **Sammelpunkt** oder Zugang zu einem weiträumigen Einsatzgebiet (für Arbeitnehmer ohne erste Tätigkeitsstätte) als Art
   eines Orts: Erkannte Fahrten von zu Hause dorthin sind Arbeitswege, Fahrten von dort zum Einsatz Dienstreisen
   (§ 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG)
@@ -90,7 +92,7 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
   Dreimonatsfrist zählt pro Ort). **Mehrtägige Reisen werden erkannt**: endet die letzte Fahrt eines Tages nicht
   zu Hause/an der ersten Tätigkeitsstätte/am Sammelpunkt (Orte vom Typ „Zuhause", „Arbeit", „Sammelpunkt" oder
   Profiladressen) und beginnt eine spätere dort, gilt das als Übernachtung; Dawarich-*Visits* über Mitternacht bestätigen das. Unklare Fälle
-  (Zuhause unbekannt, Lücke über 14 Tage — einstellbar, Visit zu Hause) werden nicht gezählt, sondern als
+  (Zuhause unbekannt, Dawarich antwortet nicht, Lücke über 14 Tage — einstellbar, Visit zu Hause) werden nicht gezählt, sondern als
   „zu prüfen" gezeigt; „Übernachtung" an der Fahrt erzwingt die Reise. Das Zeitfenster für die Dawarich-Messung („Von/Bis") ist davon getrennt.
   **Vom Arbeitgeber gestellte Mahlzeiten** kreuzt man im Steuerprofil „Arbeitnehmer" im Bericht je Tag an; sie kürzen
   die Pauschale um 20 % (Frühstück) und je 40 % (Mittag-, Abendessen) von 28 €, höchstens auf 0 € (§ 9 Abs. 4a Satz 8
@@ -213,7 +215,7 @@ Entfernung eingetragen (oder 0), gibt es ohne `distanceKm` einen Fehler 400 stat
   "installed": true, "pluginVersion": "0.11.0", "apiVersions": ["v1"],
   "permissions": {"view": true, "editOwn": true, "deleteOwn": true, "editLocked": false,
                   "viewTeam": false, "viewOther": false, "editOther": false},
-  "features": ["tripTimesheet", "dateRange", "acceptFields", "commuteCheck", "places", "placesWrite", "mealCut", "familyTrips"],
+  "features": ["tripTimesheet", "dateRange", "acceptFields", "commuteCheck", "places", "placesWrite", "mealCut", "familyTrips", "taxCorrections"],
   "profile": {"commuteKm": 12.5, "defaultVehicle": "own_car", "defaultVehicleId": 6, "dawarichConfigured": true},
   "lockedMonths": ["2025-12", "2026-01"]
 }

@@ -1796,7 +1796,7 @@
       </trans-unit>
       <trans-unit id="m451" resname="mileage.meal.review.no_home">
         <source>mileage.meal.review.no_home</source>
-        <target>home/workplace unknown</target>
+        <target>Home unknown</target>
       </trans-unit>
       <trans-unit id="m452" resname="mileage.meal.review.gap">
         <source>mileage.meal.review.gap</source>
@@ -2101,6 +2101,38 @@
       <trans-unit id="m527" resname="mileage.tax.family.other">
         <source>mileage.tax.family.other</source>
         <target>With "Other" and no vehicle of yours, not counted: there is no allowance for flights, and the plugin does not count ticket costs</target>
+      </trans-unit>
+      <trans-unit id="m528" resname="mileage.tax.corrections.title">
+        <source>mileage.tax.corrections.title</source>
+        <target>Too high before</target>
+      </trans-unit>
+      <trans-unit id="m529" resname="mileage.tax.corrections.hint">
+        <source>mileage.tax.corrections.hint</source>
+        <target>Until version 0.11.0 this year came to more, closed months included. If you have an older printout or a tax return made with it, check these amounts.</target>
+      </trans-unit>
+      <trans-unit id="m530" resname="mileage.tax.corrections.flight">
+        <source>mileage.tax.corrections.flight</source>
+        <target>Allowance for commutes with "Other", e.g. flights</target>
+      </trans-unit>
+      <trans-unit id="m531" resname="mileage.tax.corrections.one_percent">
+        <source>mileage.tax.corrections.one_percent</source>
+        <target>Allowance for commutes with a car under the 1% rule, counted twice</target>
+      </trans-unit>
+      <trans-unit id="m532" resname="mileage.tax.corrections.meals">
+        <source>mileage.tax.corrections.meals</source>
+        <target>Meals for nights at home or without a known home</target>
+      </trans-unit>
+      <trans-unit id="m533" resname="mileage.tax.corrections.sum">
+        <source>mileage.tax.corrections.sum</source>
+        <target>Together</target>
+      </trans-unit>
+      <trans-unit id="m534" resname="mileage.tax.se.commute_netted">
+        <source>mileage.tax.se.commute_netted</source>
+        <target>Commutes with a car under the 1% rule: the allowance is already taken off the non-deductible part</target>
+      </trans-unit>
+      <trans-unit id="m535" resname="mileage.meal.review.unavailable">
+        <source>mileage.meal.review.unavailable</source>
+        <target>Dawarich did not answer, the night is unchecked. Load the report again later</target>
       </trans-unit>
     </body>
   </file>

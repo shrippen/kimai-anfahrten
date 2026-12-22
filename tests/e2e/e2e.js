@@ -212,6 +212,22 @@ async function familyTrips(browser) {
   for (const id of ids) { await api('hans', `/api/mileage/trips/${id}`, { method: 'DELETE' }); }
 }
 
+// A flight to work counted until 0.11.0: the report of that year says by how much it was too high
+async function taxCorrections(browser) {
+  section('Corrections of the tax report');
+  const { id } = await (await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date: '2024-03-04', purpose: 'commute', vehicle: 'other', distanceKm: 500, start: 'Wohnung', destination: 'Büro' }) })).json();
+  const { commute, corrections } = await (await api('hans', '/api/mileage/tax/2024')).json();
+  check(commute.amount === 0 && corrections.flight === 188.4, 'no allowance for it, the API names the difference');
+  const page = await login(browser, 'hans');
+  await page.goto(BASE + '/de/mileage/tax/2024');
+  check((await page.locator('#mileage-corrections').innerText()).includes('-188,40'), 'the report names it, too');
+  await page.screenshot({ path: SHOTS + '/tax-corrections.png', fullPage: true });
+  await page.goto(BASE + '/de/mileage/tax/2024?format=print');
+  check(await page.locator('#mileage-corrections').count() === 1, 'also in print');
+  await page.close();
+  await api('hans', `/api/mileage/trips/${id}`, { method: 'DELETE' });
+}
+
 async function providedMeals(browser) {
   section('Provided meals');
   const report = BASE + '/de/mileage/tax/2026';
@@ -315,6 +331,7 @@ async function separateSteps(browser) {
   await placesMap(browser, { BASE, SHOTS, api, check, login, section, texts });
   await familyTrips(browser);
   await yearComparison(browser);
+  await taxCorrections(browser);
   await updateHint(browser);
   await providedMeals(browser);
   await addressSearch(browser);

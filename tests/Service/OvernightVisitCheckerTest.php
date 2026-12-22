@@ -6,6 +6,7 @@ use App\Configuration\SystemConfiguration;
 use App\Entity\User;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Enum\OvernightCheck;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Service\DawarichClient;
@@ -25,7 +26,7 @@ class OvernightVisitCheckerTest extends TestCase
     /**
      * @param list<array<string, mixed>> $visits as Api::VisitSerializer renders them
      */
-    private function check(array $visits): ?bool
+    private function check(array $visits): OvernightCheck
     {
         $user = new User(1);
         $user->setPreferenceValue(MileageConfiguration::PREF_DAWARICH_URL, 'https://dawarich.test');
@@ -59,7 +60,7 @@ class OvernightVisitCheckerTest extends TestCase
 
         foreach (['2026-03-02', '2026-04-02', '2026-05-02', '2026-06-02', '2026-07-02'] as $day) {
             $leg = (new Trip())->setEndCoordinates(53.54, 9.98);
-            self::assertNull($checker->check($user, $leg, new \DateTimeImmutable($day), new \DateTimeImmutable($day . ' +1 day'), []));
+            self::assertSame(OvernightCheck::UNAVAILABLE, $checker->check($user, $leg, new \DateTimeImmutable($day), new \DateTimeImmutable($day . ' +1 day'), []));
         }
     }
 
@@ -84,9 +85,9 @@ class OvernightVisitCheckerTest extends TestCase
         $home = (new Place())->setType(PlaceType::HOME)->setLatitude(52.52)->setLongitude(13.405);
         $leg = (new Trip())->setEndCoordinates(53.54, 9.98);
 
-        self::assertNull($checker->check(new User(1), $leg, new \DateTimeImmutable('2026-03-02 12:00'), new \DateTimeImmutable('2026-03-03 14:00'), [$home]));
+        self::assertSame(OvernightCheck::UNAVAILABLE, $checker->check(new User(1), $leg, new \DateTimeImmutable('2026-03-02 12:00'), new \DateTimeImmutable('2026-03-03 14:00'), [$home]));
         // the next night was at home
-        self::assertFalse($checker->check(new User(1), $leg, new \DateTimeImmutable('2026-04-02 12:00'), new \DateTimeImmutable('2026-04-03 14:00'), [$home]));
+        self::assertSame(OvernightCheck::CONTRADICTED, $checker->check(new User(1), $leg, new \DateTimeImmutable('2026-04-02 12:00'), new \DateTimeImmutable('2026-04-03 14:00'), [$home]));
     }
 
     public function testAnHttpErrorIsAnAnswer(): void
@@ -107,12 +108,12 @@ class OvernightVisitCheckerTest extends TestCase
     public function testVisitOverMidnight(): void
     {
         // hotel next to the customer, over night
-        self::assertTrue($this->check([self::visit('2026-03-02T18:00:00.000+01:00', '2026-03-03T08:00:00.000+01:00', 53.5405, 9.98)]));
+        self::assertSame(OvernightCheck::CONFIRMED, $this->check([self::visit('2026-03-02T18:00:00.000+01:00', '2026-03-03T08:00:00.000+01:00', 53.5405, 9.98)]));
         // the night at home
-        self::assertFalse($this->check([self::visit('2026-03-02T20:00:00.000+01:00', '2026-03-03T07:00:00.000+01:00', 52.52, 13.405)]));
+        self::assertSame(OvernightCheck::CONTRADICTED, $this->check([self::visit('2026-03-02T20:00:00.000+01:00', '2026-03-03T07:00:00.000+01:00', 52.52, 13.405)]));
         // only day visits, a declined one, nothing
-        self::assertNull($this->check([self::visit('2026-03-02T13:00:00.000+01:00', '2026-03-02T17:00:00.000+01:00', 53.54, 9.98)]));
-        self::assertNull($this->check([self::visit('2026-03-02T20:00:00.000+01:00', '2026-03-03T07:00:00.000+01:00', 52.52, 13.405, 'declined')]));
-        self::assertNull($this->check([]));
+        self::assertSame(OvernightCheck::UNKNOWN, $this->check([self::visit('2026-03-02T13:00:00.000+01:00', '2026-03-02T17:00:00.000+01:00', 53.54, 9.98)]));
+        self::assertSame(OvernightCheck::UNKNOWN, $this->check([self::visit('2026-03-02T20:00:00.000+01:00', '2026-03-03T07:00:00.000+01:00', 52.52, 13.405, 'declined')]));
+        self::assertSame(OvernightCheck::UNKNOWN, $this->check([]));
     }
 }

@@ -4,6 +4,8 @@ namespace KimaiPlugin\MileageBundle\Service;
 
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
+use KimaiPlugin\MileageBundle\Enum\MealRules;
+use KimaiPlugin\MileageBundle\Enum\OvernightCheck;
 use KimaiPlugin\MileageBundle\Enum\PrivateUseMethod;
 use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TaxProfile;
@@ -22,6 +24,9 @@ use KimaiPlugin\MileageBundle\Enum\VehicleType;
  */
 class TaxCalculator
 {
+    /** The last year that reports of version 0.11.0 and older can be about, see corrections(). */
+    private const LAST_CORRECTED_YEAR = 2026;
+
     public function __construct(
         private readonly TaxRateSchedule $rateSchedule,
         private readonly RentalCostAllocator $rentalCostAllocator,
@@ -32,18 +37,16 @@ class TaxCalculator
 
     /**
      * @param Trip[] $trips trips of one user in one year
-     * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): ?bool)|null $confirmOvernight see MealAllowanceCalculator
+     * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirmOvernight see MealAllowanceCalculator
      * @param array<string, list<ProvidedMeal>> $providedMeals keyed by day ("YYYY-MM-DD")
      * @return array<string, mixed>
      */
     public function summarize(array $trips, int $year, TaxProfile $profile = TaxProfile::SELF_EMPLOYED, ?\DateTimeZone $timezone = null, ?callable $confirmOvernight = null, array $providedMeals = []): array
     {
         $rates = $this->rateSchedule->forYear($year);
-        $timezone ??= new \DateTimeZone(date_default_timezone_get());
         $allocation = $this->rentalCostAllocator->allocateAll($trips);
 
-        $commute = $this->summarizeCommute(array_filter($trips, static fn (Trip $t) => $t->getPurpose() === TripPurpose::COMMUTE), $rates, $profile);
-
+        $commute = $this->summarizeCommute($trips, $rates, $profile);
         $family = $this->familyCalculator->summarize($trips, $rates, $profile);
         $business = [];
         $private = ['trips' => 0, 'km' => 0.0];
@@ -98,8 +101,9 @@ class TaxCalculator
         }
         ksort($business);
 
-        $meals = $this->mealCalculator->calculate($trips, $rates, $timezone, $confirmOvernight, self::employerMeals($providedMeals, $profile));
-        $privateUse = $profile === TaxProfile::SELF_EMPLOYED ? $this->privateUse($trips, $year, $rates) : [];
+        $confirmOvernight = self::askOnce($confirmOvernight);
+        $calculateMeals = fn (MealRules $rules) => $this->mealCalculator->calculate($trips, $rates, $timezone ?? new \DateTimeZone(date_default_timezone_get()), $confirmOvernight, self::employerMeals($providedMeals, $profile), $rules);
+        $meals = $calculateMeals(MealRules::CURRENT);
 
         return [
             'profile' => $profile,
@@ -110,8 +114,9 @@ class TaxCalculator
             'business' => $business,
             'business_total' => round($businessTotal, 2),
             'meals' => $meals,
+            'corrections' => self::corrections($year, $commute, $calculateMeals(MealRules::UNTIL_0_11)['amount'] - $meals['amount']),
             'private' => $private,
-            'private_use' => $privateUse,
+            'private_use' => $profile === TaxProfile::SELF_EMPLOYED ? $this->privateUse($trips, $year, $rates) : [],
             'total_km' => round($totalKm, 1),
             'total' => round($commute['amount'] + $family['amount'] + $businessTotal + $meals['amount'], 2),
         ];
@@ -139,13 +144,91 @@ class TaxCalculator
     }
 
     /**
+     * By how much the report was higher until version 0.11.0, so that nobody has to compare old printouts: the
+     * allowance for flights and the second one with the 1 % rule, and nights at home taken for journeys.
+     *
+     * @param array<string, mixed> $commute see {@see summarizeCommute()}
+     * @return array<string, float> without what is the same
+     */
+    private static function corrections(int $year, array $commute, float $meals): array
+    {
+        if ($year > self::LAST_CORRECTED_YEAR) {
+            return [];
+        }
+
+        return array_filter(
+            ['flight' => $commute['flight'], 'one_percent' => $commute['one_percent'], 'meals' => round($meals, 2)],
+            static fn (float $amount) => $amount !== 0.0,
+        );
+    }
+
+    /**
+     * The meals are calculated twice, but each night is one request to Dawarich.
+     *
+     * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirm
+     * @return (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null
+     */
+    private static function askOnce(?callable $confirm): ?callable
+    {
+        if ($confirm === null) {
+            return null;
+        }
+        $answers = [];
+
+        return static function (Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure) use ($confirm, &$answers): OvernightCheck {
+            $key = spl_object_id($leg) . '-' . $arrival->getTimestamp() . '-' . $departure->getTimestamp();
+
+            return $answers[$key] ??= $confirm($leg, $arrival, $departure);
+        };
+    }
+
+    /**
+     * The commute with what must not count: flights (§ 9 Abs. 1 Satz 3 Nr. 4 Satz 3 EStG), and days with a car under
+     * the 1 % rule, whose allowance is taken off the non-deductible part already (§ 4 Abs. 5 Satz 1 Nr. 6 Satz 3
+     * EStG, see privateUse()).
+     *
+     * @param Trip[] $trips
+     * @return array<string, mixed> of {@see commuteAllowance()} and other = trips that may be flights, flight and
+     *     one_percent = allowance left out for these two reasons
+     */
+    private function summarizeCommute(array $trips, TaxRates $rates, TaxProfile $profile): array
+    {
+        $all = array_filter($trips, static fn (Trip $trip) => $trip->getPurpose() === TripPurpose::COMMUTE);
+        $ground = array_filter($all, static fn (Trip $trip) => !$trip->mayBeFlight());
+
+        $netted = [];
+        foreach ($profile === TaxProfile::SELF_EMPLOYED ? $ground : [] as $trip) {
+            if (self::usesOnePercent($trip->getAssignedVehicle())) {
+                $netted[$trip->getDate()?->format('Y-m-d') ?? ''] = true;
+            }
+        }
+        $counted = array_filter($ground, static fn (Trip $trip) => !isset($netted[$trip->getDate()?->format('Y-m-d') ?? '']));
+
+        $driven = $this->commuteAllowance($ground, $rates);
+        $result = $this->commuteAllowance($counted, $rates);
+
+        return [
+            'days' => $driven['days'],
+            'km' => $driven['km'],
+            'other' => \count($all) - \count($ground),
+            'flight' => round($this->commuteAllowance($all, $rates)['amount'] - $driven['amount'], 2),
+            'one_percent' => round($driven['amount'] - $result['amount'], 2),
+        ] + $result;
+    }
+
+    private static function usesOnePercent(?Vehicle $vehicle): bool
+    {
+        return $vehicle !== null && $vehicle->isBusinessAsset() && $vehicle->getPrivateUse() === PrivateUseMethod::ONE_PERCENT && $vehicle->getListPrice() !== null;
+    }
+
+    /**
      * Entfernungspauschale: once per workday on the one-way distance, regardless of the vehicle.
      * Several commute entries on the same day count once (the longest one).
      *
      * @param Trip[] $trips
      * @return array<string, mixed>
      */
-    private function summarizeCommute(array $trips, TaxRates $rates, TaxProfile $profile): array
+    private function commuteAllowance(array $trips, TaxRates $rates): array
     {
         /** @var array<string, Trip> $perDay */
         $perDay = [];
@@ -237,7 +320,7 @@ class TaxCalculator
                 'family_addition' => null,
             ];
 
-            if ($vehicle->getPrivateUse() === PrivateUseMethod::ONE_PERCENT && $vehicle->getListPrice() !== null) {
+            if (self::usesOnePercent($vehicle)) {
                 // list price rounded down to full hundred euros (R 8.1 Abs. 9 Nr. 1 LStR)
                 $base = floor($vehicle->getListPrice() * $vehicle->getListPriceFactor() / 100) * 100;
                 $row['one_percent'] = round($base * 0.01 * $months, 2);

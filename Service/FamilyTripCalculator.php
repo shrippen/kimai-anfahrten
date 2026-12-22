@@ -5,7 +5,6 @@ namespace KimaiPlugin\MileageBundle\Service;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Enum\TaxProfile;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
-use KimaiPlugin\MileageBundle\Enum\VehicleType;
 
 /**
  * Familienheimfahrten with a second household (doppelte Haushaltsführung): one a week, with the Entfernungspauschale
@@ -13,8 +12,8 @@ use KimaiPlugin\MileageBundle\Enum\VehicleType;
  * the self-employed by § 4 Abs. 5 Satz 1 Nr. 6 Satz 2 EStG). The allowance of the way home covers the way back, which
  * is part of the entry (there and back) or an entry of its own, {@see TripPurpose::FAMILY_BACK}, that counts nothing.
  *
- * No allowance for flights (Nr. 4 Satz 3, applied by Nr. 5 Satz 7). A flight is a trip with {@see VehicleType::OTHER}
- * and none of the user's vehicles. It can be something else too, so these are left out and the report says so.
+ * No allowance for flights (Nr. 4 Satz 3, applied by Nr. 5 Satz 7). {@see Trip::mayBeFlight()}
+ * can be something else too, so these are left out and the report says so.
  *
  * Higher costs of public transport (§ 9 Abs. 2 Satz 2 EStG) are not counted: the law compares them with all
  * Entfernungspauschalen of the year together.
@@ -34,8 +33,8 @@ class FamilyTripCalculator
     public function summarize(array $trips, TaxRates $rates, TaxProfile $profile): array
     {
         $family = array_filter($trips, static fn (Trip $trip) => $trip->getPurpose() === TripPurpose::FAMILY);
-        $other = array_filter($family, self::mayBeFlight(...));
-        $own = array_filter($family, static fn (Trip $trip) => !self::mayBeFlight($trip) && !self::isProvided($trip, $profile));
+        $other = array_filter($family, static fn (Trip $trip) => $trip->mayBeFlight());
+        $own = array_filter($family, static fn (Trip $trip) => !$trip->mayBeFlight() && !self::isProvided($trip, $profile));
         $counted = $this->counted($trips, $rates, $profile);
 
         $km = 0.0;
@@ -82,7 +81,7 @@ class FamilyTripCalculator
         $weeks = [];
         foreach ($trips as $trip) {
             $week = $trip->getDate()?->format('o-\WW');
-            if ($week === null || $trip->getPurpose() !== TripPurpose::FAMILY || self::mayBeFlight($trip) || self::isProvided($trip, $profile)) {
+            if ($week === null || $trip->getPurpose() !== TripPurpose::FAMILY || $trip->mayBeFlight() || self::isProvided($trip, $profile)) {
                 continue;
             }
             if (!isset($weeks[$week]) || $trip->getDistanceKm() > $weeks[$week]->getDistanceKm()) {
@@ -112,11 +111,6 @@ class FamilyTripCalculator
         }
 
         return $amount === null ? null : round(max(0.0, $amount), 2);
-    }
-
-    private static function mayBeFlight(Trip $trip): bool
-    {
-        return $trip->getVehicle() === VehicleType::OTHER && $trip->getAssignedVehicle() === null;
     }
 
     /**

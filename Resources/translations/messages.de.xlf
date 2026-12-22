@@ -1796,7 +1796,7 @@
       </trans-unit>
       <trans-unit id="m451" resname="mileage.meal.review.no_home">
         <source>mileage.meal.review.no_home</source>
-        <target>Zuhause/Arbeitsstätte unbekannt</target>
+        <target>Zuhause unbekannt</target>
       </trans-unit>
       <trans-unit id="m452" resname="mileage.meal.review.gap">
         <source>mileage.meal.review.gap</source>
@@ -2101,6 +2101,38 @@
       <trans-unit id="m527" resname="mileage.tax.family.other">
         <source>mileage.tax.family.other</source>
         <target>Mit „Sonstiges“ ohne eingetragenes Fahrzeug, nicht gerechnet: Für Flüge gilt die Pauschale nicht, Ticketkosten rechnet das Plugin nicht</target>
+      </trans-unit>
+      <trans-unit id="m528" resname="mileage.tax.corrections.title">
+        <source>mileage.tax.corrections.title</source>
+        <target>Früher zu hoch</target>
+      </trans-unit>
+      <trans-unit id="m529" resname="mileage.tax.corrections.hint">
+        <source>mileage.tax.corrections.hint</source>
+        <target>Bis Version 0.11.0 ergab dieses Jahr mehr, auch in abgeschlossenen Monaten. Hast du einen älteren Ausdruck oder eine Steuererklärung damit, prüfe diese Beträge.</target>
+      </trans-unit>
+      <trans-unit id="m530" resname="mileage.tax.corrections.flight">
+        <source>mileage.tax.corrections.flight</source>
+        <target>Pauschale für Wege mit „Sonstiges“, z. B. Flüge</target>
+      </trans-unit>
+      <trans-unit id="m531" resname="mileage.tax.corrections.one_percent">
+        <source>mileage.tax.corrections.one_percent</source>
+        <target>Pauschale für Arbeitswege mit 1-%-Fahrzeug, doppelt gezählt</target>
+      </trans-unit>
+      <trans-unit id="m532" resname="mileage.tax.corrections.meals">
+        <source>mileage.tax.corrections.meals</source>
+        <target>Verpflegung für Nächte zu Hause oder ohne bekanntes Zuhause</target>
+      </trans-unit>
+      <trans-unit id="m533" resname="mileage.tax.corrections.sum">
+        <source>mileage.tax.corrections.sum</source>
+        <target>Zusammen</target>
+      </trans-unit>
+      <trans-unit id="m534" resname="mileage.tax.se.commute_netted">
+        <source>mileage.tax.se.commute_netted</source>
+        <target>Wege mit 1-%-Fahrzeug: Die Pauschale ist schon bei „Nicht abziehbar für Wege“ abgezogen</target>
+      </trans-unit>
+      <trans-unit id="m535" resname="mileage.meal.review.unavailable">
+        <source>mileage.meal.review.unavailable</source>
+        <target>Dawarich hat nicht geantwortet, die Nacht ist ungeprüft. Den Bericht später neu laden</target>
       </trans-unit>
     </body>
   </file>

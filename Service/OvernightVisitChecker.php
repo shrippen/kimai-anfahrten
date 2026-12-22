@@ -5,13 +5,15 @@ namespace KimaiPlugin\MileageBundle\Service;
 use App\Entity\User;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Enum\OvernightCheck;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 /**
  * Checks an overnight stay the meal allowance inferred from the places against the visits Dawarich detected:
  * a visit over midnight at the place the leg arrived at confirms it, one at home or the workplace contradicts it.
- * Only a confirmation or a flag — the stay itself comes from the trips.
+ * Only a confirmation or a flag — the stay itself comes from the trips. Without an answer from Dawarich the night is
+ * flagged, too: it may have been at home.
  */
 class OvernightVisitChecker
 {
@@ -30,7 +32,7 @@ class OvernightVisitChecker
     }
 
     /**
-     * @return (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): ?bool)|null null without Dawarich
+     * @return (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null null without Dawarich
      */
     public function forUser(User $user): ?callable
     {
@@ -39,7 +41,7 @@ class OvernightVisitChecker
         }
         $home = null;
 
-        return function (Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure) use ($user, &$home): ?bool {
+        return function (Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure) use ($user, &$home): OvernightCheck {
             $home ??= array_values(array_filter(
                 $this->placeRepository->findByUser($user),
                 static fn (Place $place) => $place->getType()->isBase(),
@@ -52,11 +54,14 @@ class OvernightVisitChecker
     /**
      * @param Place[] $homeAndWork
      */
-    public function check(User $user, Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure, array $homeAndWork): ?bool
+    public function check(User $user, Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure, array $homeAndWork): OvernightCheck
     {
         $at = $leg->getEndCoordinates() ?? ($leg->getEndPlace() !== null ? [$leg->getEndPlace()->getLatitude(), $leg->getEndPlace()->getLongitude()] : null);
-        if ($at === null || ($this->unanswered[$user->getId()] ?? 0) >= self::MAX_UNANSWERED) {
-            return null;
+        if ($at === null) {
+            return OvernightCheck::UNKNOWN;
+        }
+        if (($this->unanswered[$user->getId()] ?? 0) >= self::MAX_UNANSWERED) {
+            return OvernightCheck::UNAVAILABLE;
         }
 
         try {
@@ -66,12 +71,12 @@ class OvernightVisitChecker
             $answered = !$e->getPrevious() instanceof TransportExceptionInterface;
             $this->unanswered[$user->getId()] = $answered ? 0 : ($this->unanswered[$user->getId()] ?? 0) + 1;
 
-            return null;
+            return OvernightCheck::UNAVAILABLE;
         }
 
         $this->unanswered[$user->getId()] = 0;
 
-        $confirmed = null;
+        $result = OvernightCheck::UNKNOWN;
         foreach ($visits as $visit) {
             $start = (new \DateTimeImmutable('@' . $visit['start']))->setTimezone($timezone);
             $end = (new \DateTimeImmutable('@' . $visit['end']))->setTimezone($timezone);
@@ -81,14 +86,14 @@ class OvernightVisitChecker
             $point = new GpsPoint($visit['latitude'], $visit['longitude']);
             foreach ($homeAndWork as $place) {
                 if (1000 * $this->distanceCalculator->haversine($point, new GpsPoint($place->getLatitude(), $place->getLongitude())) <= $place->getRadius()) {
-                    return false;
+                    return OvernightCheck::CONTRADICTED;
                 }
             }
             if (1000 * $this->distanceCalculator->haversine($point, new GpsPoint($at[0], $at[1])) <= $this->configuration->getPlaceRadius()) {
-                $confirmed = true;
+                $result = OvernightCheck::CONFIRMED;
             }
         }
 
-        return $confirmed;
+        return $result;
     }
 }

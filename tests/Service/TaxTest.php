@@ -57,6 +57,43 @@ class TaxTest extends TestCase
         self::assertSame(0.30, $schedule->forYear(2015)->commuteRateFrom21);
     }
 
+    public function testAFlightToWorkHasNoAllowance(): void
+    {
+        // 500 km on Monday; on Tuesday a flight and a drive of 20 km
+        $trips = [$this->commute('2025-03-03', 500, VehicleType::OTHER), $this->commute('2025-03-04', 500, VehicleType::OTHER), $this->commute('2025-03-04', 20)];
+
+        $summary = $this->calculator()->summarize($trips, 2025, TaxProfile::EMPLOYEE);
+
+        self::assertSame([6.0, 1, 2], [$summary['total'], $summary['commute']['days'], $summary['commute']['other']]);
+        // 2 × (20 × 0.30 + 480 × 0.38) = 376.80 € until version 0.11.0
+        self::assertSame(['flight' => 370.8], $summary['corrections']);
+
+        // no report of 2027 was made with that version
+        self::assertSame([], $this->calculator()->summarize([$this->commute('2027-03-03', 500, VehicleType::OTHER)], 2027)['corrections']);
+
+        // a vehicle of the user is no flight, e.g. a camper van
+        $van = $this->commute('2025-03-03', 20)->setAssignedVehicle((new Vehicle())->setType(VehicleType::OTHER));
+        self::assertSame([6.0, []], [$this->calculator()->summarize([$van], 2025)['total'], $this->calculator()->summarize([$van], 2025)['corrections']]);
+    }
+
+    public function testTheOnePercentRuleCountsTheAllowanceOnce(): void
+    {
+        $car = (new Vehicle())->setType(VehicleType::OWN_CAR)->setBusinessAsset(true)->setPrivateUse(PrivateUseMethod::ONE_PERCENT)->setListPrice(40000);
+        $trips = [];
+        for ($day = 0; $day < 220; $day++) {
+            $trips[] = $this->commute((new \DateTimeImmutable('2025-01-01'))->modify("+$day days")->format('Y-m-d'), 20)->setAssignedVehicle($car);
+        }
+
+        $summary = $this->calculator()->summarize($trips, 2025);
+        // 40000 € × 0.03 % × 20 km × 12 = 2880 €, minus 220 × 6 € = 1320 €: the allowance is in there
+        self::assertSame([1560.0, 0.0, 1320.0], [$summary['private_use'][0]['commute_addition'], $summary['total'], $summary['commute']['one_percent']]);
+        self::assertSame(['one_percent' => 1320.0], $summary['corrections']);
+
+        // with a logbook the report nets nothing, so the allowance stays
+        $car->setPrivateUse(PrivateUseMethod::LOGBOOK);
+        self::assertSame([1320.0, []], [$this->calculator()->summarize($trips, 2025)['total'], $this->calculator()->summarize($trips, 2025)['corrections']]);
+    }
+
     private function family(string $date, float $km, VehicleType $vehicle = VehicleType::OWN_CAR): Trip
     {
         return $this->commute($date, $km, $vehicle)->setPurpose(TripPurpose::FAMILY);
