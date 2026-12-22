@@ -537,7 +537,7 @@ async function separateSteps(browser) {
   r = await api('hans', '/api/mileage/places', { method: 'POST', body: JSON.stringify({ name: 'Ort API', type: 'assembly', latitude: 52.52, longitude: 13.405 }) });
   const place = await r.json();
   check([r.status, place.type].join() === '201,assembly', 'create place (Sammelpunkt) → 201');
-  check((await remove('hans', place)) === 403 && (await remove('admin', place)) === 204, 'delete place, which decides over nights of closed months: only with the permission');
+  check([await remove('hans', place), await remove('admin', place)].join() === '403,204', 'delete place, which decides over nights of closed months: only with the permission');
   r = await api('hans', '/api/mileage/places');
   check(r.ok && !(await r.json()).some((p) => p.id === place.id), 'deleted place gone');
   check((await api('hans', `/api/mileage/places/${place.id}`, { method: 'DELETE' })).status === 404, 'delete missing place → 404');
