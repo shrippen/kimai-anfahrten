@@ -24,7 +24,7 @@ and console commands all work on the same trips.
 | – trips | Use cases on trips and their rights: defaults of a new trip, commutes, receipts on disk, month locks, who sees and approves whose trips (`TripService`, `CommuteGenerator`, `AttachmentStorage`, `MonthLockService`, `TeamService`). |
 | – tax | The calculation, pure: rates per year, yearly statement, meal allowances, rental cost shares, logbook checks. Beside it the plausibility check before the tax return, which reads the database. |
 | – detection | From GPS history to suggestions and from suggestions to trips: tracks, places, timesheets, the daily automatic run. |
-| – outside servers | The only code that talks to another server: `DawarichClient`, `GeocoderClient`; the key in `DawarichKeyStore`. |
+| – outside servers | The only code that talks to another server: `DawarichClient`, `GeocoderClient`, and `AddressFinder`, which picks one of them for an address; the key in `DawarichKeyStore`. |
 | – import, export | Trips from and to CSV and plain arrays (`TripCsvImporter`, the three `…CsvExporter`, `TripMapper`); `CsvFile` holds the format of every CSV file. |
 | – settings | `MileageConfiguration`: system settings and user preferences with their defaults. |
 | `Controller/` | The pages: trips, logbook, overview, tax report, team, vehicles, places, rentals, suggestions, import, receipts. The two traits hold what pages share: the user whose trips are shown, answers for modals and undo. |

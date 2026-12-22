@@ -41,6 +41,18 @@ if ($path === '/api/v1/places') {
     return;
 }
 
+// address search (Api::V1::LocationsController#suggestions); empty without a geocoder
+if ($path === '/api/v1/locations/suggestions') {
+    $known = [
+        ['name' => 'ACME GmbH', 'address' => 'Kundenweg 1, 14467 Potsdam', 'coordinates' => CUSTOMER, 'type' => 'house'],
+        ['name' => 'Bürohaus', 'address' => 'Hardenbergstraße 32, 10623 Berlin', 'coordinates' => OFFICE, 'type' => 'house'],
+    ];
+    $found = array_filter($known, static fn (array $row) => stripos($row['name'] . ' ' . $row['address'], $_GET['q']) !== false);
+    echo json_encode(['suggestions' => array_values($found)]);
+
+    return;
+}
+
 // reverse geocoding (Places::NearbySearch → Places::PhotonResultFormatter); empty without a geocoder
 if ($path === '/api/v1/places/nearby') {
     $at = [(float) $_GET['latitude'], (float) $_GET['longitude']];

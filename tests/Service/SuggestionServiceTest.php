@@ -18,6 +18,7 @@ use KimaiPlugin\MileageBundle\Enum\VehicleType;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
+use KimaiPlugin\MileageBundle\Service\AddressFinder;
 use KimaiPlugin\MileageBundle\Service\DawarichClient;
 use KimaiPlugin\MileageBundle\Service\DetectedTrip;
 use KimaiPlugin\MileageBundle\Service\DistanceCalculator;
@@ -41,13 +42,14 @@ class SuggestionServiceTest extends TestCase
         $config = new MileageConfiguration(new SystemConfiguration());
         $distance = new DistanceCalculator();
         $http = new MockHttpClient();
+        $client = $dawarich ?? new DawarichClient($http, $config, new TrackAnalyzer($distance, new TransportModeFilter()));
 
         return new SuggestionService(
-            $dawarich ?? new DawarichClient($http, $config, new TrackAnalyzer($distance, new TransportModeFilter())),
+            $client,
             new TrackAnalyzer($distance, new TransportModeFilter()),
             new PlaceMatcher($distance),
             new TimesheetMatcher(),
-            new GeocoderClient($http, $config),
+            new AddressFinder($client, new GeocoderClient($http, $config), $config),
             $config,
             $places ?? $this->createMock(PlaceRepository::class),
             $this->createMock(TripSuggestionRepository::class),

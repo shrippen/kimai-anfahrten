@@ -1902,6 +1902,54 @@
         <source>mileage.meal.provided.saved</source>
         <target>Gestellte Mahlzeiten gespeichert.</target>
       </trans-unit>
+      <trans-unit id="m478" resname="mileage.geocoder">
+        <source>mileage.geocoder</source>
+        <target>Adressen suchen mit</target>
+      </trans-unit>
+      <trans-unit id="m479" resname="mileage.geocoder_help">
+        <source>mileage.geocoder_help</source>
+        <target>Für die Adresssuche bei Orten und die Namen erkannter Orte. Dawarich nutzt den Geocoder der Dawarich-Instanz; findet er nichts, folgt der eigene Server, falls einer eingetragen ist.</target>
+      </trans-unit>
+      <trans-unit id="m480" resname="mileage.geocoder.dawarich">
+        <source>mileage.geocoder.dawarich</source>
+        <target>Dawarich, dann eigener Server</target>
+      </trans-unit>
+      <trans-unit id="m481" resname="mileage.geocoder.server">
+        <source>mileage.geocoder.server</source>
+        <target>Nur eigener Server (Nominatim/Photon)</target>
+      </trans-unit>
+      <trans-unit id="m482" resname="mileage.geocoder.off">
+        <source>mileage.geocoder.off</source>
+        <target>Aus (Koordinaten statt Adressen)</target>
+      </trans-unit>
+      <trans-unit id="m483" resname="mileage.place.search">
+        <source>mileage.place.search</source>
+        <target>Adresse suchen</target>
+      </trans-unit>
+      <trans-unit id="m484" resname="mileage.place.search.placeholder">
+        <source>mileage.place.search.placeholder</source>
+        <target>Straße, Ort oder Name</target>
+      </trans-unit>
+      <trans-unit id="m485" resname="mileage.place.search.run">
+        <source>mileage.place.search.run</source>
+        <target>Suchen</target>
+      </trans-unit>
+      <trans-unit id="m486" resname="mileage.place.search.customer">
+        <source>mileage.place.search.customer</source>
+        <target>Adresse des gewählten Kunden suchen</target>
+      </trans-unit>
+      <trans-unit id="m487" resname="mileage.place.search.choose_customer">
+        <source>mileage.place.search.choose_customer</source>
+        <target>Wähle zuerst unten einen Kunden.</target>
+      </trans-unit>
+      <trans-unit id="m488" resname="mileage.place.search.empty">
+        <source>mileage.place.search.empty</source>
+        <target>Nichts gefunden.</target>
+      </trans-unit>
+      <trans-unit id="m489" resname="mileage.place.search.error">
+        <source>mileage.place.search.error</source>
+        <target>Die Suche ist fehlgeschlagen.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

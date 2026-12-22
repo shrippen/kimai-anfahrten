@@ -4,6 +4,7 @@ namespace KimaiPlugin\MileageBundle\Service;
 
 use App\Configuration\SystemConfiguration;
 use App\Entity\User;
+use KimaiPlugin\MileageBundle\Enum\GeocoderSource;
 use KimaiPlugin\MileageBundle\Enum\TaxProfile;
 use KimaiPlugin\MileageBundle\Enum\VehicleType;
 
@@ -42,6 +43,7 @@ class MileageConfiguration
         // a journey continues when the next leg starts at most this many days later
         'mileage.journey_max_gap_days' => 14,
         'mileage.dawarich_user_url' => false,
+        'mileage.geocoder' => GeocoderSource::DAWARICH->value,
         'mileage.map_tiles_url' => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         'mileage.map_attribution' => '© OpenStreetMap contributors',
         'mileage.auto_detect' => true,
@@ -111,6 +113,11 @@ class MileageConfiguration
     public function getCommuteCap(): float
     {
         return $this->float('mileage.commute_cap');
+    }
+
+    public function getGeocoder(): GeocoderSource
+    {
+        return GeocoderSource::tryFrom((string) $this->setting('mileage.geocoder')) ?? GeocoderSource::DAWARICH;
     }
 
     /** Nominatim or Photon server for addresses; null = none. */

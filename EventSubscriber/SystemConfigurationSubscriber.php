@@ -5,9 +5,11 @@ namespace KimaiPlugin\MileageBundle\EventSubscriber;
 use App\Event\SystemConfigurationEvent;
 use App\Form\Model\Configuration;
 use App\Form\Model\SystemConfiguration as SystemConfigurationModel;
+use KimaiPlugin\MileageBundle\Enum\GeocoderSource;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
@@ -44,6 +46,7 @@ class SystemConfigurationSubscriber implements EventSubscriberInterface
                     $this->field('mileage.dawarich_url', UrlType::class, ['help' => 'mileage.dawarich_url_help']),
                     $this->field('mileage.dawarich_user_url', CheckboxType::class, ['help' => 'mileage.dawarich_user_url_help']),
                     $this->field('mileage.approval_enabled', CheckboxType::class, ['help' => 'mileage.approval_enabled_help']),
+                    $this->field('mileage.geocoder', ChoiceType::class, ['choices' => self::geocoders(), 'choice_translation_domain' => 'messages', 'help' => 'mileage.geocoder_help']),
                     $this->field('mileage.geocoder_url', UrlType::class, ['help' => 'mileage.geocoder_url_help']),
                     $this->field('mileage.map_tiles_url', TextType::class, ['help' => 'mileage.map_tiles_url_help']),
                     $this->field('mileage.map_attribution', TextType::class),
@@ -62,6 +65,19 @@ class SystemConfigurationSubscriber implements EventSubscriberInterface
                     $this->field('mileage.place_radius', IntegerType::class, ['help' => 'mileage.place_radius_help']),
                 ])
         );
+    }
+
+    /**
+     * @return array<string, string> label => value
+     */
+    private static function geocoders(): array
+    {
+        $choices = [];
+        foreach (GeocoderSource::cases() as $source) {
+            $choices[$source->label()] = $source->value;
+        }
+
+        return $choices;
     }
 
     /**

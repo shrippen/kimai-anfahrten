@@ -3,6 +3,7 @@
 namespace KimaiPlugin\MileageBundle\Controller;
 
 use App\Controller\AbstractController;
+use App\Repository\CustomerRepository;
 use App\Repository\Query\BaseQuery;
 use App\Repository\UserRepository;
 use App\Utils\DataTable;
@@ -10,11 +11,13 @@ use App\Utils\Pagination;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Form\PlaceForm;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
+use KimaiPlugin\MileageBundle\Service\AddressFinder;
 use KimaiPlugin\MileageBundle\Service\DawarichException;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
 use KimaiPlugin\MileageBundle\Service\SuggestionService;
 use Pagerfanta\Adapter\ArrayAdapter;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -31,6 +34,10 @@ class PlaceController extends AbstractController
     use TargetUserTrait;
     use MileageUiTrait;
 
+    /** Length of a search text Dawarich accepts. */
+    private const MIN_QUERY = 2;
+    private const MAX_QUERY = 200;
+
     public function __construct(
         private readonly PlaceRepository $placeRepository,
         private readonly UserRepository $userRepository,
@@ -38,6 +45,7 @@ class PlaceController extends AbstractController
         private readonly TranslatorInterface $translator,
         private readonly MileagePages $pages,
         private readonly MileageConfiguration $configuration,
+        private readonly AddressFinder $addressFinder,
     ) {
     }
 
@@ -154,6 +162,30 @@ class PlaceController extends AbstractController
         }
     }
 
+    /**
+     * Address search of the place dialog: ?q= a text, or ?customer= the address stored at a Kimai customer.
+     */
+    #[Route(path: '/search', name: 'mileage_place_search', methods: ['GET'])]
+    public function search(Request $request, CustomerRepository $customerRepository): JsonResponse
+    {
+        $user = $this->getTargetUser($request, $this->userRepository);
+        // asks the user's Dawarich with their key, so only with the right to edit
+        if (!$this->canEditTripsOf($user)) {
+            throw $this->createAccessDeniedException();
+        }
+
+        $query = trim((string) $request->query->get('q'));
+        $customerId = $request->query->getInt('customer');
+        if ($customerId > 0) {
+            $customer = $customerRepository->find($customerId) ?? throw $this->createNotFoundException();
+            $this->denyAccessUnlessGranted('view', $customer);
+            $query = AddressFinder::customerQuery($customer);
+        }
+        $query = mb_substr($query, 0, self::MAX_QUERY);
+
+        return $this->json(['query' => $query, 'matches' => mb_strlen($query) < self::MIN_QUERY ? [] : $this->addressFinder->search($user, $query)]);
+    }
+
     private function handleForm(Request $request, Place $place, string $action): Response
     {
         $form = $this->createForm(PlaceForm::class, $place, [
@@ -172,6 +204,7 @@ class PlaceController extends AbstractController
             return $this->kpuFormSuccess($request, 'mileage_places', $this->listParameters($place), true);
         }
 
+        $user = $place->getUser();
         $title = $place->getId() === null ? 'mileage.place.create' : 'mileage.place.edit';
         $back = $this->generateUrl('mileage_places', $this->listParameters($place));
 
@@ -182,6 +215,8 @@ class PlaceController extends AbstractController
             'intro' => $this->translator->trans('mileage.place.map_help'),
             'back' => $back,
             'target_user' => $place->getUser(),
+            'top' => $user !== null && $this->addressFinder->isAvailable($user) ? '@Mileage/place/_search.html.twig' : null,
+            'search_url' => $this->generateUrl('mileage_place_search', $this->listParameters($place)),
         ]);
     }
 

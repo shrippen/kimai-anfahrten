@@ -8,6 +8,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 ### English
 
 #### New
+- Address search in the place dialog: type a street or name, or take the address of the chosen Kimai customer, and pick a hit. It asks your Dawarich, then the geocoding server of the settings. New setting "Search addresses with" (Dawarich, own server only, off); the default keeps what was asked before.
 - Provided meals: tick breakfast, lunch and dinner per day in the tax report. They cut the meal allowance by 20 % and 40 % each of the allowance for a full day (§ 9 (4a) sentence 8 EStG), at most down to €0. In closed months this needs `edit_locked_mileage`.
 
 #### Note
@@ -22,6 +23,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 ### Deutsch
 
 #### Neu
+- Adresssuche im Ort-Dialog: Straße oder Namen eintippen oder die Adresse des gewählten Kimai-Kunden nehmen und einen Treffer wählen. Gefragt wird dein Dawarich, dann der Geocoding-Server der Einstellungen. Neue Einstellung „Adressen suchen mit“ (Dawarich, nur eigener Server, aus); der Standard fragt dieselben wie bisher.
 - Gestellte Mahlzeiten: Frühstück, Mittag- und Abendessen im Steuerbericht je Tag ankreuzen. Sie kürzen die Verpflegungspauschale um 20 % und je 40 % der Pauschale für einen vollen Tag (§ 9 Abs. 4a Satz 8 EStG), höchstens auf 0 €. In abgeschlossenen Monaten braucht das `edit_locked_mileage`.
 
 #### Hinweis

@@ -48,7 +48,8 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
   übernommene *Areas* und *Places*, oder **vorläufige Orte**, die automatisch dort angelegt werden, wo eine Fahrt
   außerhalb aller Orte endet (Radius einstellbar, Standard 200 m); die nächste Fahrt, die darin beginnt, startet an
   diesem Ort. Die Adresse kommt vom Geocoder der Dawarich-Instanz (`/api/v1/places/nearby`), sonst vom optional
-  eingestellten Nominatim/Photon, und wird am Ort gespeichert. Nächtlicher Abgleich per Cronjob
+  eingestellten Nominatim/Photon, und wird am Ort gespeichert. Im Ort-Dialog lässt sich eine **Adresse suchen**
+  (oder die des gewählten Kimai-Kunden) statt Koordinaten einzutippen; der Text geht an dieselbe Quelle. Nächtlicher Abgleich per Cronjob
 
 ![Erkannte Fahrten](docs/erkannte-fahrten.png)
 
@@ -139,7 +140,7 @@ Danach unter **System → Rollen** (Abschnitt *Fahrten*) die Rechte prüfen.
    ```
 
 **System → Einstellungen** (Abschnitte *Fahrten & Fahrtkosten* und *Fahrten automatisch erkennen*): abweichende
-Sätze, Standard-Dawarich-URL, Geocoding-Server, Kartenkacheln (leer = keine Karten), Genehmigung durch Teamleitung,
+Sätze, Standard-Dawarich-URL, Adresssuche (Dawarich, eigener Server, aus), Geocoding-Server, Kartenkacheln (leer = keine Karten), Genehmigung durch Teamleitung,
 automatische Erkennung an/aus, Empfindlichkeit der Fahrterkennung.
 
 Eigene Dawarich-URLs pro Benutzer sind standardmäßig **aus** (*Eigene Dawarich-URL pro Benutzer erlauben*): Die URL

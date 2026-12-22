@@ -157,10 +157,51 @@ async function providedMeals(browser) {
   await page.close();
 }
 
+async function addressSearch(browser) {
+  section('Address search for places');
+  const page = await login(browser, 'admin');
+  await page.goto(BASE + '/de/mileage/places');
+  await page.click('.pa-desktop .action-create, .pa-desktop .modal-ajax-form');
+  const dialog = page.locator('#remote_form_modal.show');
+  const field = dialog.getByLabel('Adresse suchen', { exact: true });
+  await field.fill('Nirgendwo');
+  await field.press('Enter');
+  await dialog.getByText('Nichts gefunden.').waitFor();
+  check(await dialog.isVisible(), 'Enter searches and does not save');
+
+  await field.fill('hardenberg');
+  await dialog.getByRole('button', { name: 'Suchen', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Hardenbergstraße 32, 10623 Berlin' }).click();
+  check(await dialog.locator('[name$="[latitude]"]').inputValue() === '52.500000' && await dialog.locator('[name$="[name]"]').inputValue() === 'Hardenbergstraße 32, 10623 Berlin', 'a hit fills address and coordinates');
+
+  await dialog.getByRole('button', { name: 'Adresse des gewählten Kunden suchen' }).click();
+  await dialog.getByText('Wähle zuerst unten einen Kunden.').waitFor();
+  await dialog.locator('[name$="[customer]"]').evaluate((select) => {
+    const option = [...select.options].find((o) => o.text.includes('ACME'));
+    select.tomselect ? select.tomselect.setValue(option.value) : (select.value = option.value);
+  });
+  await dialog.getByRole('button', { name: 'Adresse des gewählten Kunden suchen' }).click();
+  await dialog.getByRole('button', { name: 'Kundenweg 1, 14467 Potsdam' }).waitFor();
+  await page.screenshot({ path: SHOTS + '/address-search.png' });
+  await dialog.getByRole('button', { name: 'Kundenweg 1, 14467 Potsdam' }).click();
+  await dialog.locator('[name$="[name]"]').fill('ACME');
+  await submit(page, '#remote_form_modal.show [type=submit]');
+  check((await texts(page, 'tbody tr')).some((t) => t.startsWith('ACME') && t.includes('Kundenweg 1, 14467 Potsdam')), 'place saved with the address of the customer');
+
+  // hans has no Dawarich: no search in the dialog; and customers are not his to see
+  const hans = await login(browser, 'hans');
+  await hans.goto(BASE + '/de/mileage/places/create');
+  check(await hans.locator('[data-mileage-search]').count() === 0, 'no search without a source');
+  check((await hans.request.get(BASE + '/de/mileage/places/search?customer=1')).status() === 403, 'customer address needs the right to see customers');
+  await hans.close();
+  await page.close();
+}
+
 async function closedMonths(browser) {
   await closedRentals(browser);
   await closedVehicles(browser);
   await providedMeals(browser);
+  await addressSearch(browser);
 }
 
 (async () => {

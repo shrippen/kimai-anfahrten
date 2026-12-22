@@ -74,9 +74,7 @@ Unit-Tests, PHPStan gegen den Kimai-Quellcode und Browser-Tests gegen ein echtes
 - [x] **Vorschlagsliste** mit Art und Fahrzeug pro Vorschlag, übernehmen / bearbeiten / verwerfen, „alle
       geschäftlichen übernehmen"; zweiter Arbeitsweg am selben Tag wird zusammengeführt
 - [x] **Orte**: eigene Orte und Import der Dawarich-*Areas*; Zuordnung über den Mittelpunkt des Stopps
-- [ ] Kundenadresse aus Kimai automatisch als Ort vorschlagen — *teilweise*: Orte können einem Kunden zugeordnet
-      werden, beim Erfassen aus einem Zeiteintrag wird der Kunde als Ziel übernommen; Kimai-Kundenadressen werden
-      nicht geokodiert
+- [x] Kundenadresse aus Kimai als Ort vorschlagen: im Ort-Dialog „Adresse des gewählten Kunden suchen“
 - [x] **Abgleich mit Zeiteinträgen**: Fahrt vor/nach einem Zeiteintrag bekommt Projekt und Kunde
 - [x] Rückwärts-Geokodierung (Nominatim/Photon, abschaltbar)
 - [x] Kartenvorschau (Leaflet wird mit dem Plugin ausgeliefert, Kachelserver einstellbar/abschaltbar)
@@ -175,16 +173,16 @@ unabhängig davon. GUI-Regel beachten: alles Fehlende zuerst in Kante (`kimai/kn
 
 ### C — Dawarich als Geocoding-Server
 
-- [ ] **Ist-Stand:** Rückwärts-Geokodierung läuft schon über Dawarich (`/api/v1/places/nearby`), erst danach über das
+- [x] **Ist-Stand:** Rückwärts-Geokodierung läuft schon über Dawarich (`/api/v1/places/nearby`), erst danach über das
       optionale Nominatim/Photon (`GeocoderClient`)
-- [ ] **Zuerst klären:** welche Dawarich-API (Version der eigenen Instanz) die Vorwärts-Suche (Adresse → Koordinaten)
-      anbietet oder ob nur der dort konfigurierte Photon/Nominatim erreichbar ist; nichts annehmen, was die API nicht
-      hergibt
-- [ ] Einstellung **Geocoding-Server**: Dawarich (Standard, wenn verbunden), eigene Nominatim/Photon-URL oder aus;
+- [x] Vorwärts-Suche in Dawarich: `/api/v1/locations/suggestions` (Quellcode 1.15.2 und 1.26.1; an der echten Instanz
+      noch nicht geprüft)
+- [x] Einstellung **Geocoding-Server**: Dawarich (Standard, wenn verbunden), eigene Nominatim/Photon-URL oder aus;
       Fehler und Zeitüberschreitung fallen auf die nächste Quelle zurück
-- [ ] **Vorwärts-Geokodierung** im Ort-Popup (Adresse suchen, Koordinaten und Radius übernehmen, Fläche in der Vorschau)
-      und für **Kundenadressen aus Kimai als Ortsvorschlag** (schließt den offenen Punkt aus 0.3)
-- [ ] Zugriff mit dem Dawarich-Schlüssel des jeweiligen Nutzers, Ratenbegrenzung beachten, nur Adresse speichern;
+- [x] **Vorwärts-Geokodierung** im Ort-Popup (Adresse suchen, Koordinaten übernehmen) und für **Kundenadressen aus
+      Kimai**; einen Radius liefern die Server nicht
+- [ ] Fläche des Orts als Vorschau im Ort-Popup
+- [x] Zugriff mit dem Dawarich-Schlüssel des jeweiligen Nutzers, Ratenbegrenzung beachten, nur Adresse speichern;
       Tests mit gemocktem `DawarichClient`
 
 ### Reihenfolge

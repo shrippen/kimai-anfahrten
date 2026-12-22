@@ -27,7 +27,7 @@ class SuggestionService
         private readonly TrackAnalyzer $trackAnalyzer,
         private readonly PlaceMatcher $placeMatcher,
         private readonly TimesheetMatcher $timesheetMatcher,
-        private readonly GeocoderClient $geocoder,
+        private readonly AddressFinder $addressFinder,
         private readonly MileageConfiguration $configuration,
         private readonly PlaceRepository $placeRepository,
         private readonly TripSuggestionRepository $suggestionRepository,
@@ -320,13 +320,11 @@ class SuggestionService
     }
 
     /**
-     * Address of a position: Dawarich's reverse geocoder first, then the geocoding server of the plugin settings,
-     * otherwise the coordinates. Only called when a place is created, the result is kept as the place name.
+     * Address of a position, otherwise the coordinates. Only called when a place is created, the result is kept as the place name.
      */
     private function label(User $user, GpsPoint $point): string
     {
-        return $this->dawarichClient->reverseGeocode($user, $point->latitude, $point->longitude)
-            ?? $this->geocoder->reverse($point->latitude, $point->longitude)
+        return $this->addressFinder->reverse($user, $point->latitude, $point->longitude)
             ?? \sprintf('%.5f, %.5f', $point->latitude, $point->longitude);
     }
 

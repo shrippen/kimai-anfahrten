@@ -128,6 +128,40 @@ namespace App\Entity {
             {
                 return $this->address;
             }
+
+            private ?string $addressLine1 = null;
+            private ?string $postCode = null;
+            private ?string $city = null;
+
+            public function getAddressLine1(): ?string
+            {
+                return $this->addressLine1;
+            }
+
+            public function setAddressLine1(?string $line): void
+            {
+                $this->addressLine1 = $line;
+            }
+
+            public function getPostCode(): ?string
+            {
+                return $this->postCode;
+            }
+
+            public function setPostCode(?string $postCode): void
+            {
+                $this->postCode = $postCode;
+            }
+
+            public function getCity(): ?string
+            {
+                return $this->city;
+            }
+
+            public function setCity(?string $city): void
+            {
+                $this->city = $city;
+            }
         }
     }
 
