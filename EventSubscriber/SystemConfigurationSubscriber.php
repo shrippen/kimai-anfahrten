@@ -46,7 +46,7 @@ class SystemConfigurationSubscriber implements EventSubscriberInterface
                     $this->field('mileage.dawarich_url', UrlType::class, ['help' => 'mileage.dawarich_url_help']),
                     $this->field('mileage.dawarich_user_url', CheckboxType::class, ['help' => 'mileage.dawarich_user_url_help']),
                     $this->field('mileage.approval_enabled', CheckboxType::class, ['help' => 'mileage.approval_enabled_help']),
-                    $this->field('mileage.geocoder', ChoiceType::class, ['choices' => self::geocoders(), 'choice_translation_domain' => 'messages', 'help' => 'mileage.geocoder_help']),
+                    $this->field('mileage.geocoder', ChoiceType::class, ['choices' => self::geocoders(), 'placeholder' => false, 'choice_translation_domain' => 'messages', 'help' => 'mileage.geocoder_help']),
                     $this->field('mileage.geocoder_url', UrlType::class, ['help' => 'mileage.geocoder_url_help']),
                     $this->field('mileage.map_tiles_url', TextType::class, ['help' => 'mileage.map_tiles_url_help']),
                     $this->field('mileage.map_attribution', TextType::class),

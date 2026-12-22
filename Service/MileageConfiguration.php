@@ -43,7 +43,7 @@ class MileageConfiguration
         // a journey continues when the next leg starts at most this many days later
         'mileage.journey_max_gap_days' => 14,
         'mileage.dawarich_user_url' => false,
-        'mileage.geocoder' => GeocoderSource::DAWARICH->value,
+        'mileage.geocoder' => 'dawarich', // GeocoderSource::DAWARICH; its value is no constant before PHP 8.2
         'mileage.map_tiles_url' => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         'mileage.map_attribution' => '© OpenStreetMap contributors',
         'mileage.auto_detect' => true,

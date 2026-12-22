@@ -120,13 +120,26 @@ class GeocoderClient
             $isFeature = isset($row['geometry']);
             $latitude = $isFeature ? ($row['geometry']['coordinates'][1] ?? null) : ($row['lat'] ?? null);
             $longitude = $isFeature ? ($row['geometry']['coordinates'][0] ?? null) : ($row['lon'] ?? null);
-            $label = self::parse($isFeature ? ['features' => [$row]] : $row);
+            $label = self::hitLabel($isFeature ? ($row['properties']['name'] ?? null) : ($row['name'] ?? null), self::parse($isFeature ? ['features' => [$row]] : $row));
             if (is_numeric($latitude) && is_numeric($longitude) && $label !== null) {
                 $matches[] = new AddressMatch(mb_substr($label, 0, 255), (float) $latitude, (float) $longitude);
             }
         }
 
         return $matches;
+    }
+
+    /**
+     * The name of a hit before its address, unless it is part of it: "Bookshop, Station Road 16, 14473 Potsdam".
+     */
+    private static function hitLabel(mixed $name, ?string $address): ?string
+    {
+        $name = \is_string($name) ? trim($name) : '';
+        if ($name === '' || ($address !== null && mb_stripos($address, $name) !== false)) {
+            return $address;
+        }
+
+        return $address !== null ? $name . ', ' . $address : $name;
     }
 
     /**

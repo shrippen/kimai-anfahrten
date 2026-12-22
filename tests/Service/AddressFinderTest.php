@@ -82,6 +82,23 @@ class AddressFinderTest extends TestCase
         self::assertSame(['https://geo.test/search', 'https://geo.test/api'], $this->asked);
     }
 
+    public function testHitsKeepTheirName(): void
+    {
+        // shops in one house, a district, a street that Photon calls "name"
+        $house = ['road' => 'Bahnhofstraße', 'house_number' => '16', 'postcode' => '14473', 'city' => 'Potsdam'];
+        $row = static fn (string $name, array $address) => ['lat' => '52.4', 'lon' => '13.06', 'name' => $name, 'display_name' => 'x', 'address' => $address];
+        $nominatim = $this->finder('server', ['https://geo.test/search' => [$row('Buchladen', $house), $row('', $house), $row('Bahnhofstraße', ['road' => 'Bahnhofstraße', 'city' => 'Potsdam']), $row('Kreuzberg', ['city' => 'Berlin'])]]);
+        self::assertSame(
+            ['Buchladen, Bahnhofstraße 16, 14473 Potsdam', 'Bahnhofstraße 16, 14473 Potsdam', 'Bahnhofstraße, Potsdam', 'Kreuzberg, Berlin'],
+            array_column($nominatim->search(new User(1), 'x'), 'label')
+        );
+
+        $photon = $this->finder('server', ['https://geo.test/api' => ['features' => [
+            ['geometry' => ['coordinates' => [13.3, 52.5]], 'properties' => ['name' => 'Hardenbergstraße', 'postcode' => '10623', 'city' => 'Berlin']],
+        ]]]);
+        self::assertSame(['Hardenbergstraße, 10623 Berlin'], array_column($photon->search(new User(1), 'x'), 'label'));
+    }
+
     public function testOffAsksNobody(): void
     {
         $finder = $this->finder('off', []);

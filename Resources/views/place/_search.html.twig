@@ -13,3 +13,5 @@
     {% endif %}
     <div class="list-group mt-2" role="status" data-mileage-search-results></div>
 </div>
+{# the page around a dialog has the script already; opened as a page of its own, the form brings it #}
+{% if not kimai_context.modalRequest %}{% include '@Mileage/place/_search_script.html.twig' %}{% endif %}

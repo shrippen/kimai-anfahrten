@@ -191,6 +191,12 @@ async function addressSearch(browser) {
   await submit(page, '#remote_form_modal.show [type=submit]');
   check((await texts(page, 'tbody tr')).some((t) => t.startsWith('ACME') && t.includes('Kundenweg 1, 14467 Potsdam')), 'place saved with the address of the customer');
 
+  await page.goto(BASE + '/de/mileage/places/create');
+  await page.getByLabel('Adresse suchen', { exact: true }).fill('hardenberg');
+  await page.getByRole('button', { name: 'Suchen', exact: true }).click();
+  await page.getByRole('button', { name: 'Hardenbergstraße 32, 10623 Berlin' }).waitFor();
+  check(true, 'search works in the form as a page of its own, too');
+
   // hans has no Dawarich: no search in the dialog; and customers are not his to see
   const hans = await login(browser, 'hans');
   await hans.goto(BASE + '/de/mileage/places/create');
