@@ -1633,7 +1633,11 @@ window.KimaiPluginUi.MapList = window.KimaiPluginUi.MapList || class {
             this.activate(row ? row.getAttribute('data-kpu-map-id') : null);
         };
         this.list.addEventListener('mouseover', enter);
-        this.list.addEventListener('focusin', enter);
+        this.list.addEventListener('focusin', (event) => {
+            enter(event);
+            // nicht jeder Browser holt den Fokus hinter der klebenden Karte hervor, siehe show()
+            if (event.target.matches(':focus-visible')) { this.show(event.target); }
+        });
         this.list.addEventListener('mouseleave', () => this.activate(null));
         this.list.addEventListener('focusout', (event) => {
             if (!this.list.contains(event.relatedTarget)) { this.activate(null); }
@@ -1708,9 +1712,15 @@ window.KimaiPluginUi.MapList = window.KimaiPluginUi.MapList || class {
 
     reveal(id) {
         const row = this.row(id);
+        if (row) { this.show(row); }
+    }
+
+    show(element) {
         const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        // nearest: eine sichtbare Zeile bleibt, wo sie ist
-        if (row) { row.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); }
+        // nearest: was sichtbar ist, bleibt, wo es ist. Was hinter der klebenden Karte liegt, gilt älteren
+        // Chromium-Versionen (z. B. 141) als sichtbar; start beachtet scroll-margin auch dort.
+        const covered = element.getBoundingClientRect().top < parseFloat(window.getComputedStyle(element).scrollMarginTop);
+        element.scrollIntoView({ block: covered ? 'start' : 'nearest', behavior: calm ? 'auto' : 'smooth' });
     }
 
     activate(id) {

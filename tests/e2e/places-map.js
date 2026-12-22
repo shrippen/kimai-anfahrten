@@ -10,7 +10,7 @@ const inView = (locator) => locator.evaluate((el) => {
   return el.contains(top);
 });
 const sticks = async (page, selector) => {
-  await page.evaluate(() => window.scrollTo(0, 400));
+  await page.evaluate(() => window.scrollTo({ top: 400, behavior: "instant" }));
   return page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().top < innerHeight / 2);
 };
 const row = (page, name) => page.locator('tbody tr', { hasText: name });
@@ -29,6 +29,7 @@ async function wide(page, { check, texts }) {
 
   await row(page, 'Karte 01').hover();
   check(await page.locator('.kpu-map-area' + ACTIVE).count() === 1, 'hover on a row highlights its area');
+  await page.waitForTimeout(300); // the label fades in
   check((await texts(page, '.leaflet-tooltip')).join() === 'Karte 01 · 300 m', 'and shows its name and radius');
   await page.mouse.move(5, 5);
   check(await page.locator('.kpu-split ' + ACTIVE).count() === 0, 'leaving the row ends it');
@@ -48,7 +49,7 @@ async function wide(page, { check, texts }) {
 
   // from the top of the page the map moves away under the mouse while the list scrolls
   await page.mouse.move(5, 5);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.waitForTimeout(300);
   const last = await page.locator('tbody tr').last().locator('td').first().innerText();
   await (await pinOf(page, last)).hover();
@@ -57,7 +58,7 @@ async function wide(page, { check, texts }) {
   await page.mouse.move(5, 5);
   check(await page.locator('.kpu-split ' + ACTIVE).count() === 0, 'until the mouse leaves');
 
-  await page.evaluate(() => window.scrollTo(0, 400));
+  await page.evaluate(() => window.scrollTo({ top: 400, behavior: "instant" }));
   await (await pinOf(page, first)).click();
   await page.waitForSelector('.modal.show input[name*="[radius]"]');
   check(true, 'click on an area opens the place, its radius is in there');
@@ -65,7 +66,7 @@ async function wide(page, { check, texts }) {
 
 // Between phone and desktop: the map lies above the list and may not cover what the keyboard reaches.
 async function middle(page, { check }) {
-  await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' }); // no waiting for each step
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // no waiting for each step
   await page.locator('tbody tr').nth(25).locator('td.actions a, td.actions button').first().focus();
   const covered = [];
   for (let i = 0; i < 20; i++) {
@@ -120,6 +121,7 @@ module.exports = async (browser, tools) => {
     const page = await tools.login(browser, 'hans', options);
     await page.goto(tools.BASE + '/de/mileage/places');
     await page.waitForSelector('.kpu-map-pin');
+    await page.mouse.move(5, 5); // it still lies where the login button was, over the list
     await check(page, tools);
     await page.screenshot({ path: `${tools.SHOTS}/places-${check.name}.png` });
     await page.close();
