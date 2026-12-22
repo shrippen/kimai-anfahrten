@@ -10,6 +10,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 #### Fixed
 - A rental that touches a closed month can no longer be changed or deleted without the permission `edit_locked_mileage`. Before, deleting it removed its receipts and unlinked the trips of the closed month, and its costs could be changed. Receipts can still be handed in.
 - A vehicle that trips of closed months have can no longer be deleted: those trips lost it without a trace in the history. The dialog offers to retire it instead, which sets it to inactive.
+- Import from Dawarich: newer Dawarich versions list every area as a place as well, so each area was imported twice. It is imported once now. Duplicates from earlier imports stay; delete them on the Places page.
 - Detected trips and team approval: after reloading, Firefox could tick other rows than the ones you had chosen. The selection now starts as the page says (UI kit 0.9.1).
 
 ### Deutsch
@@ -17,6 +18,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 #### Behoben
 - Ein Mietvorgang, der einen abgeschlossenen Monat berührt, lässt sich ohne das Recht `edit_locked_mileage` nicht mehr ändern oder löschen. Bisher entfernte das Löschen die Belege und löste die Fahrten des abgeschlossenen Monats, und die Kosten ließen sich ändern. Belege können weiter nachgereicht werden.
 - Ein Fahrzeug, das Fahrten abgeschlossener Monate haben, lässt sich nicht mehr löschen: Die Fahrten verloren es ohne Eintrag im Protokoll. Der Dialog bietet stattdessen „Stilllegen“ an, das setzt es auf inaktiv.
+- Übernehmen aus Dawarich: Neuere Dawarich-Versionen führen jeden Bereich auch als Ort, deshalb wurde jeder Bereich doppelt übernommen. Er kommt jetzt nur einmal. Doppelte aus früheren Übernahmen bleiben; lösche sie auf der Orte-Seite.
 - Erkannte Fahrten und Team-Freigabe: Nach dem Neuladen konnte Firefox andere Zeilen anhaken als gewählt. Die Auswahl beginnt jetzt so, wie die Seite sie vorgibt (UI-Kit 0.9.1).
 
 ## [0.11.0] — 2026-10-29

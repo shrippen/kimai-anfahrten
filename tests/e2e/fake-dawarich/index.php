@@ -2,7 +2,7 @@
 
 /*
  * Minimal fake of the Dawarich API for end-to-end tests: areas, places, reverse geocoding (places/nearby), visits and
- * tracks with transportation-mode segments, in the shape of Dawarich's API controllers and serializers (Dawarich 1.15.2).
+ * tracks with transportation-mode segments, in the shape of Dawarich's API controllers and serializers (Dawarich 1.26.1).
  * Every weekday is one track (the phone records all day, Dawarich only starts a new track after a 30-minute gap):
  * home → office (car), a walk to lunch and back, office → customer → home (car), and an evening bike ride, with
  * standstills in between.
@@ -31,12 +31,12 @@ if ($path === '/api/v1/areas') {
     return;
 }
 
-// places (Api::V1::PlacesController#serialize_place)
+// places (Api::V1::PlacesController#serialize_place); every area is listed here as well (Places::LegacyAreaAdapter)
 if ($path === '/api/v1/places') {
-    echo json_encode([
-        ['id' => 11, 'name' => 'Kunde Potsdam', 'latitude' => CUSTOMER[0], 'longitude' => CUSTOMER[1], 'source' => 'manual', 'note' => null,
-            'icon' => null, 'color' => null, 'visits_count' => 3, 'name_locked' => true, 'created_at' => '2026-01-01T00:00:00Z', 'tags' => []],
-    ]);
+    $place = static fn (int $id, string $name, array $at, int $radius) => ['id' => $id, 'name' => $name, 'latitude' => $at[0], 'longitude' => $at[1],
+        'source' => 'manual', 'note' => null, 'visit_radius' => $radius, 'geofence' => true, 'icon' => null, 'color' => null, 'visits_count' => 3,
+        'name_locked' => true, 'archived' => false, 'created_at' => '2026-01-01T00:00:00Z', 'tags' => []];
+    echo json_encode([$place(11, 'Kunde Potsdam', CUSTOMER, 100), $place(12, 'Zuhause', HOME, 150), $place(13, 'Büro', OFFICE, 150)]);
 
     return;
 }

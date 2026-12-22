@@ -36,25 +36,44 @@ use Symfony\Component\HttpClient\MockHttpClient;
 
 class SuggestionServiceTest extends TestCase
 {
-    private function service(?TripService $tripService = null, ?TripRepository $tripRepository = null, ?EntityManagerInterface $entityManager = null): SuggestionService
+    private function service(?TripService $tripService = null, ?TripRepository $tripRepository = null, ?EntityManagerInterface $entityManager = null, ?DawarichClient $dawarich = null, ?PlaceRepository $places = null): SuggestionService
     {
         $config = new MileageConfiguration(new SystemConfiguration());
         $distance = new DistanceCalculator();
         $http = new MockHttpClient();
 
         return new SuggestionService(
-            new DawarichClient($http, $config, new TrackAnalyzer($distance, new TransportModeFilter())),
+            $dawarich ?? new DawarichClient($http, $config, new TrackAnalyzer($distance, new TransportModeFilter())),
             new TrackAnalyzer($distance, new TransportModeFilter()),
             new PlaceMatcher($distance),
             new TimesheetMatcher(),
             new GeocoderClient($http, $config),
             $config,
-            $this->createMock(PlaceRepository::class),
+            $places ?? $this->createMock(PlaceRepository::class),
             $this->createMock(TripSuggestionRepository::class),
             $tripRepository ?? $this->createMock(TripRepository::class),
             $entityManager ?? $this->createMock(EntityManagerInterface::class),
             $tripService ?? $this->createMock(TripService::class),
         );
+    }
+
+    public function testAreaKeptAsPlaceIsImportedOnce(): void
+    {
+        // Dawarich keeps every area as a place as well and lists it under both addresses
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([['id' => 1, 'name' => 'Büro', 'latitude' => 52.5, 'longitude' => 13.4, 'radius' => 150]]);
+        $dawarich->method('fetchPlaces')->willReturn([
+            ['id' => 21, 'name' => 'Büro', 'latitude' => 52.5000001, 'longitude' => 13.4],
+            ['id' => 22, 'name' => 'Büro', 'latitude' => 52.6, 'longitude' => 13.4],
+        ]);
+        $saved = [];
+        $places = $this->createMock(PlaceRepository::class);
+        $places->method('save')->willReturnCallback(static function (Place $place) use (&$saved): void {
+            $saved[] = [$place->getDawarichAreaId(), $place->getDawarichPlaceId()];
+        });
+
+        self::assertSame(2, $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
+        self::assertSame([[1, null], [null, 22]], $saved);
     }
 
     /**

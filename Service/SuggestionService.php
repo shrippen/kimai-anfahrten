@@ -258,7 +258,9 @@ class SuggestionService
     public function importAreas(User $user): int
     {
         $count = 0;
+        $areas = [];
         foreach ($this->dawarichClient->fetchAreas($user) as $area) {
+            $areas[self::positionKey($area)] = true;
             $place = $this->placeRepository->findOneByDawarichArea($user, $area['id']) ?? (new Place())
                 ->setUser($user)
                 ->setDawarichAreaId($area['id'])
@@ -274,6 +276,10 @@ class SuggestionService
             $count++;
         }
         foreach ($this->dawarichClient->fetchPlaces($user) as $row) {
+            // newer Dawarich versions keep every area as a place too, with the same name and position
+            if (isset($areas[self::positionKey($row)])) {
+                continue;
+            }
             $place = $this->placeRepository->findOneByDawarichPlace($user, $row['id']) ?? (new Place())
                 ->setUser($user)
                 ->setDawarichPlaceId($row['id'])
@@ -291,6 +297,15 @@ class SuggestionService
         $this->entityManager->flush();
 
         return $count;
+    }
+
+    /**
+     * @param array{name: string, latitude: float, longitude: float} $row
+     */
+    private static function positionKey(array $row): string
+    {
+        // 5 decimals: about a metre
+        return \sprintf('%.5f,%.5f,%s', $row['latitude'], $row['longitude'], trim($row['name']));
     }
 
     public static function guessPlaceType(string $name): PlaceType
