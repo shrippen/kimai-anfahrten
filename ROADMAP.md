@@ -49,7 +49,7 @@ Unit-Tests, PHPStan gegen den Kimai-Quellcode und Browser-Tests gegen ein echtes
       Profil-Einstellungen, Projektauswahl — ohne Docker mit MariaDB, als Browser-Tests auch in der CI
 - [ ] **Dawarich-API gegen eine echte Instanz prüfen** (Feldnamen, Seitenaufteilung, Zeitzonen, Rate-Limits).
       Getestet ist nur gegen einen nachgebauten Server. Am 22.12.2026 mit dem Quellcode von Dawarich 1.26.1
-      verglichen: Felder, Seiten und Zeiten wie erwartet; eigene Instanzen haben kein Rate-Limit; Bereiche stehen
+      verglichen: alle genutzten Felder, Seiten und Zeiten wie erwartet; eigene Instanzen haben kein Rate-Limit; Bereiche stehen
       seit 1.18 auch unter den Orten (behoben), `/api/v1/areas` gilt dort als veraltet. An der echten Instanz bleibt:
       1. „Dawarich-Verbindung testen“ auf der Fahrten-Seite: meldet eine Zahl, die zu den letzten 30 Tagen passt?
       2. „Aus Dawarich übernehmen“ auf der Orte-Seite: jeder Bereich und Ort genau einmal, an der richtigen Stelle?
@@ -58,6 +58,8 @@ Unit-Tests, PHPStan gegen den Kimai-Quellcode und Browser-Tests gegen ein echtes
       4. Eine Fahrt öffnen: Liegt die Linie auf der Karte auf der gefahrenen Strecke?
       5. Einen Monat auf einmal erkennen lassen: Läuft es ohne Fehler durch (viele Seiten, viele Anfragen)?
       6. Eine Reise mit Übernachtung im Steuerbericht: Steht dort „bestätigt“ (Aufenthalte aus Dawarich)?
+- [ ] Radius der Orte aus Dawarich übernehmen: Neuere Versionen liefern ihn (`visit_radius`), das Plugin nimmt den
+      Radius aus den Einstellungen
 - [x] Button „Dawarich-Verbindung testen" (auf der Fahrten-Seite)
 - [x] API-Key als Passwortfeld im Profilformular
 - [x] Unit-Tests (72 Tests), GitHub Actions: `php -l`, PHPStan Level 6, PHP-CS-Fixer, PHPUnit auf PHP 8.1–8.4, E2E
