@@ -249,8 +249,8 @@ class SuggestionService
     }
 
     /**
-     * Imports Dawarich areas and places as places (existing imports are updated). Places have no radius in
-     * Dawarich, they get the radius from the settings.
+     * Imports Dawarich areas and places as places (existing imports are updated). Places get the radius
+     * from the settings: older Dawarich versions send none.
      *
      * @return int number of imported or updated places
      * @throws DawarichException
