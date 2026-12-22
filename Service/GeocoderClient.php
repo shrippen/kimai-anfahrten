@@ -135,7 +135,7 @@ class GeocoderClient
     private static function hitLabel(mixed $name, ?string $address): ?string
     {
         $name = \is_string($name) ? trim($name) : '';
-        if ($name === '' || ($address !== null && mb_stripos($address, $name) !== false)) {
+        if ($name === '' || ($address !== null && preg_match('/(?<![\pL\pN])' . preg_quote($name, '/') . '(?![\pL\pN])/iu', $address) === 1)) {
             return $address;
         }
 
