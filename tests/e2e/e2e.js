@@ -136,7 +136,7 @@ async function familyTrips(browser) {
   section('Trips home to the family');
   const ids = [];
   for (const date of ['2026-10-09', '2026-10-11']) {
-    ids.push((await (await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date, purpose: 'family', vehicle: 'own_car', distanceKm: 300, start: 'Zweitwohnung', destination: 'Familie' }) })).json()).id);
+    ids.push((await (await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date, purpose: 'family', vehicle: 'own_car', distanceKm: 300, roundTrip: true, start: 'Zweitwohnung', destination: 'Familie' }) })).json()).id);
   }
   const { family } = await (await api('hans', '/api/mileage/tax/2026')).json();
   check([family.trips, family.weeks, family.amount].join() === '2,1,114', 'one trip a week counts');

@@ -21,14 +21,6 @@ enum TripPurpose: string
         return 'mileage.trip.purpose.' . $this->value;
     }
 
-    /**
-     * Whether one entry always stands for the way there and back, with the one-way distance.
-     */
-    public function isThereAndBack(): bool
-    {
-        return $this === self::COMMUTE || $this === self::FAMILY;
-    }
-
     public function icon(): string
     {
         return match ($this) {

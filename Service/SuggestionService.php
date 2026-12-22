@@ -22,9 +22,6 @@ use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
  */
 class SuggestionService
 {
-    /** The other way of a Familienheimfahrt is looked for within this many days, e.g. for a long holiday. */
-    private const MAX_DAYS_AT_HOME = 60;
-
     public function __construct(
         private readonly DawarichClient $dawarichClient,
         private readonly TrackAnalyzer $trackAnalyzer,
@@ -165,8 +162,7 @@ class SuggestionService
 
     /**
      * Creates the trip. A second commute on the same day (the way back) is merged into
-     * the existing one, because the Entfernungspauschale is granted once per day; so is the other
-     * way of a Familienheimfahrt, days before or after.
+     * the existing one, because the Entfernungspauschale is granted once per day.
      */
     public function accept(TripSuggestion $suggestion, TripPurpose $purpose, VehicleType $vehicle): Trip
     {
@@ -174,7 +170,7 @@ class SuggestionService
     }
 
     /**
-     * Same as accept(), also tells whether a new trip was created (false: merged into the commute of the day or the Familienheimfahrt).
+     * Same as accept(), also tells whether a new trip was created (false: merged into the commute of the day).
      * $configure can change the new trip before it is saved (not called when merged); an exception thrown there
      * leaves the suggestion open and saves nothing.
      *
@@ -186,16 +182,15 @@ class SuggestionService
         /** @var User $user */
         $user = $suggestion->getUser();
 
-        $existing = match ($purpose) {
-            TripPurpose::COMMUTE => $this->commuteOf($user, $suggestion->getDate()),
-            TripPurpose::FAMILY => $this->otherWay($user, $suggestion),
-            default => null,
-        };
-        if ($existing !== null) {
-            $suggestion->setStatus(SuggestionStatus::ACCEPTED)->setTrip($existing);
-            $this->entityManager->flush();
+        if ($purpose === TripPurpose::COMMUTE) {
+            foreach ($this->tripRepository->findByUserBetween($user, $suggestion->getDate(), $suggestion->getDate()) as $existing) {
+                if ($existing->getPurpose() === TripPurpose::COMMUTE) {
+                    $suggestion->setStatus(SuggestionStatus::ACCEPTED)->setTrip($existing);
+                    $this->entityManager->flush();
 
-            return ['trip' => $existing, 'created' => false];
+                    return ['trip' => $existing, 'created' => false];
+                }
+            }
         }
 
         $distance = $suggestion->getDistanceKm();
@@ -236,64 +231,6 @@ class SuggestionService
         $this->entityManager->flush();
 
         return ['trip' => $trip, 'created' => true];
-    }
-
-    private function commuteOf(User $user, \DateTimeImmutable $day): ?Trip
-    {
-        foreach ($this->tripRepository->findByUserBetween($user, $day, $day) as $trip) {
-            if ($trip->getPurpose() === TripPurpose::COMMUTE) {
-                return $trip;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The Familienheimfahrt whose other way the suggestion is, e.g. Friday flat → family, Monday family → flat, in
-     * whatever order they are accepted: the nearest trip before, else after it, that goes the opposite way and has no
-     * accepted suggestion for this way yet.
-     */
-    private function otherWay(User $user, TripSuggestion $suggestion): ?Trip
-    {
-        $day = $suggestion->getDate();
-        $trips = $this->tripRepository->findByUserBetween($user, $day->modify('-' . self::MAX_DAYS_AT_HOME . ' days'), $day->modify('+' . self::MAX_DAYS_AT_HOME . ' days'));
-
-        $before = [];
-        $after = [];
-        foreach ($trips as $trip) {
-            $start = $trip->getDepartureAt();
-            if ($start === null || $trip->getPurpose() !== TripPurpose::FAMILY || !$this->isOpenFor($trip, $suggestion)) {
-                continue;
-            }
-            $distance = $suggestion->getStartAt()->getTimestamp() - $start->getTimestamp();
-            $distance > 0 ? $before[$distance] = $trip : $after[-$distance] = $trip;
-        }
-        ksort($before);
-        ksort($after);
-
-        return array_values($before)[0] ?? array_values($after)[0] ?? null;
-    }
-
-    private function isOpenFor(Trip $trip, TripSuggestion $suggestion): bool
-    {
-        $isOpposite = self::isSamePlace($trip->getStartPlace(), $trip->getStartLocation(), $suggestion->getEndPlace(), $suggestion->getEndLabel())
-            && self::isSamePlace($trip->getEndPlace(), $trip->getDestination(), $suggestion->getStartPlace(), $suggestion->getStartLabel());
-        if (!$isOpposite) {
-            return false;
-        }
-        foreach ($this->suggestionRepository->findAcceptedAs($trip) as $accepted) {
-            if (self::isSamePlace($accepted->getStartPlace(), $accepted->getStartLabel(), $suggestion->getStartPlace(), $suggestion->getStartLabel())) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static function isSamePlace(?Place $place, ?string $name, ?Place $other, ?string $otherName): bool
-    {
-        return ($place !== null && $place === $other) || ($name !== null && $name === $otherName);
     }
 
     public function dismiss(TripSuggestion $suggestion): void
