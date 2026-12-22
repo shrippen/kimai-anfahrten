@@ -1084,11 +1084,11 @@
       </trans-unit>
       <trans-unit id="m273" resname="mileage.tax.se.commute_addition">
         <source>mileage.tax.se.commute_addition</source>
-        <target>Non-deductible home–business</target>
+        <target>Non-deductible for commuting</target>
       </trans-unit>
       <trans-unit id="m274" resname="mileage.tax.se.private_use_footer">
         <source>mileage.tax.se.private_use_footer</source>
-        <target>1 % rule: 1 % of the list price (rounded down to 100 €) per month. Home–business: 0.03 % × list price × km × months minus commuting allowance. Logbook method: apply the private share to the total vehicle costs.</target>
+        <target>1 % rule: 1 % of the list price (rounded down to 100 €) per month. Home–business: 0.03 % × list price × km × months minus commuting allowance. Trips home to the family: 0.002 % × list price × km per trip minus the allowance of the counted trips. Logbook method: apply the private share to the total vehicle costs.</target>
       </trans-unit>
       <trans-unit id="m275" resname="mileage.tax.months">
         <source>mileage.tax.months</source>
@@ -2001,6 +2001,14 @@
       <trans-unit id="m502" resname="mileage.tax.family.footer">
         <source>mileage.tax.family.footer</source>
         <target>Distance allowance per kilometre between your own household and the place of work, without the €4,500 cap (§ 9 (1) sentence 3 no. 5 EStG). Higher costs of trains and buses, accommodation and moving are not part of it. The week in which the trip starts counts.</target>
+      </trans-unit>
+      <trans-unit id="m519" resname="mileage.logbook.km.family">
+        <source>mileage.logbook.km.family</source>
+        <target>Trip home to the family</target>
+      </trans-unit>
+      <trans-unit id="m520" resname="mileage.tax.family.business_asset">
+        <source>mileage.tax.family.business_asset</source>
+        <target>Of these with a car of the business, without an allowance of their own: the costs are in the bookkeeping</target>
       </trans-unit>
     </body>
   </file>

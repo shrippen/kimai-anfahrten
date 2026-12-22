@@ -46,12 +46,14 @@
 {% block main %}
     {% set c = summary.commute %}
     {% set meals = summary.meals %}
+    {% set family_tile = summary.family.trips > 0 ? [{label: 'mileage.tax.family.title'|trans, value: summary.family.amount|money('EUR')}] : [] %}
     {{ kit.kpi_bar([
         {label: (p ~ 'commute')|trans, value: c.amount|money('EUR'), hint: 'mileage.tax.commute_days_count'|trans({'%count%': c.days})},
+    ]|merge(family_tile)|merge([
         {label: (p ~ 'business')|trans, value: summary.business_total|money('EUR')},
         {label: 'mileage.meal.title'|trans, value: meals.amount|money('EUR')},
         {label: (p ~ 'total')|trans, value: summary.total|money('EUR'), highlight: true},
-    ]) }}
+    ])) }}
 
     {{ alert({type: 'warning', description: 'mileage.tax.disclaimer'|trans, icon: 'warning', dismissible: false, important: false}) }}
 
@@ -120,6 +122,7 @@
                                 {{ 'mileage.tax.family.weeks'|trans }}
                                 {% if not family.proven %}<div class="small text-body-secondary">{{ 'mileage.tax.family.not_proven'|trans }}</div>{% endif %}
                                 {% if family.extra|length > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.extra'|trans }}: {{ family.extra|map(d => _self.day(d))|join(', ') }}</div>{% endif %}
+                                {% if family.business_asset > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.business_asset'|trans }}: {{ family.business_asset|amount }}</div>{% endif %}
                                 {% if family.provided > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.provided'|trans }}: {{ family.provided|amount }}</div>{% endif %}
                             </td>
                             <td class="text-end kpu-num">{{ family.weeks|amount }}</td>

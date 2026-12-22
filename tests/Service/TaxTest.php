@@ -73,7 +73,7 @@ class TaxTest extends TestCase
 
         $employee = $this->calculator()->summarize($trips, 2026, TaxProfile::EMPLOYEE);
         // (310 + 300) km × 0.38; nothing with the employer's car
-        self::assertSame(['trips' => 4, 'weeks' => 2, 'km' => 610.0, 'amount' => 231.8, 'extra' => ['2026-03-06'], 'provided' => 1, 'proven' => true], $employee['family']);
+        self::assertSame(['trips' => 4, 'weeks' => 2, 'km' => 610.0, 'amount' => 231.8, 'extra' => ['2026-03-06'], 'provided' => 1, 'business_asset' => 0, 'proven' => true], $employee['family']);
         self::assertSame(231.8, $employee['total']);
         self::assertSame(0, $employee['commute']['days']);
         self::assertSame(2421.8, $employee['total_km']); // there and back
@@ -103,10 +103,23 @@ class TaxTest extends TestCase
         $car = (new Vehicle())->setType(VehicleType::OWN_CAR)->setBusinessAsset(true)->setPrivateUse(PrivateUseMethod::ONE_PERCENT)->setListPrice(60000);
         $trips = [$this->family('2026-03-06', 300)->setAssignedVehicle($car), $this->family('2026-03-07', 300)->setAssignedVehicle($car)];
 
-        $use = $this->calculator()->summarize($trips, 2026)['private_use'][0];
+        $summary = $this->calculator()->summarize($trips, 2026);
         // 60000 € × 0.002 % × 600 km = 720 €, minus one trip of 300 × 0.38 = 114 €
-        self::assertSame(606.0, $use['family_addition']);
-        self::assertNull($use['commute_addition']);
+        self::assertSame(606.0, $summary['private_use'][0]['family_addition']);
+        self::assertNull($summary['private_use'][0]['commute_addition']);
+        // that already contains the allowance, so it must not be deducted a second time
+        self::assertSame([1, 1, 0.0], [$summary['family']['weeks'], $summary['family']['business_asset'], $summary['family']['amount']]);
+        self::assertSame(0.0, $summary['total']);
+    }
+
+    public function testOneFamilyTripAWeekWithTwoCarsOfTheBusiness(): void
+    {
+        $car = static fn () => (new Vehicle())->setType(VehicleType::OWN_CAR)->setBusinessAsset(true)->setPrivateUse(PrivateUseMethod::ONE_PERCENT)->setListPrice(60000);
+        $trips = [$this->family('2026-03-06', 300)->setAssignedVehicle($car()), $this->family('2026-03-08', 300)->setAssignedVehicle($car())];
+
+        $additions = array_column($this->calculator()->summarize($trips, 2026)['private_use'], 'family_addition');
+        // 360 € each, the allowance of the week only once
+        self::assertSame([246.0, 360.0], $additions);
     }
 
     public function testCommuteOverrideFromSettings(): void

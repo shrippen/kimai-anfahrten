@@ -1084,11 +1084,11 @@
       </trans-unit>
       <trans-unit id="m273" resname="mileage.tax.se.commute_addition">
         <source>mileage.tax.se.commute_addition</source>
-        <target>Nicht abziehbar Wohnung–Betrieb</target>
+        <target>Nicht abziehbar für Wege</target>
       </trans-unit>
       <trans-unit id="m274" resname="mileage.tax.se.private_use_footer">
         <source>mileage.tax.se.private_use_footer</source>
-        <target>1-%-Regelung: 1 % des auf volle 100 € abgerundeten Bruttolistenpreises je Monat (E-Auto 0,25 %, Plug-in-Hybrid 0,5 %). Wege Wohnung–Betriebsstätte: 0,03 % × Listenpreis × km × Monate abzüglich Entfernungspauschale. Fahrtenbuchmethode: der Privatanteil in % wird auf die Gesamtkosten des Fahrzeugs angewendet.</target>
+        <target>1-%-Regelung: 1 % des auf volle 100 € abgerundeten Bruttolistenpreises je Monat (E-Auto 0,25 %, Plug-in-Hybrid 0,5 %). Wege Wohnung–Betriebsstätte: 0,03 % × Listenpreis × km × Monate abzüglich Entfernungspauschale. Familienheimfahrten: 0,002 % × Listenpreis × km je Fahrt abzüglich Entfernungspauschale der gezählten Fahrten. Fahrtenbuchmethode: der Privatanteil in % wird auf die Gesamtkosten des Fahrzeugs angewendet.</target>
       </trans-unit>
       <trans-unit id="m275" resname="mileage.tax.months">
         <source>mileage.tax.months</source>
@@ -2001,6 +2001,14 @@
       <trans-unit id="m502" resname="mileage.tax.family.footer">
         <source>mileage.tax.family.footer</source>
         <target>Entfernungspauschale je Entfernungskilometer zwischen eigenem Hausstand und Arbeitsort, ohne 4.500-€-Grenze (§ 9 Abs. 1 Satz 3 Nr. 5 EStG). Höhere Kosten für Bahn und Bus sowie Unterkunft und Umzug rechnet das Plugin nicht. Gezählt wird die Woche, in der die Fahrt beginnt.</target>
+      </trans-unit>
+      <trans-unit id="m519" resname="mileage.logbook.km.family">
+        <source>mileage.logbook.km.family</source>
+        <target>Familienheimfahrt</target>
+      </trans-unit>
+      <trans-unit id="m520" resname="mileage.tax.family.business_asset">
+        <source>mileage.tax.family.business_asset</source>
+        <target>Davon mit betrieblichem Fahrzeug, ohne eigene Pauschale: Die Kosten stehen in der Buchhaltung</target>
       </trans-unit>
     </body>
   </file>

@@ -21,9 +21,10 @@ class FamilyTripCalculator
 
     /**
      * @param Trip[] $trips all trips of one user in one year
-     * @return array{trips: int, weeks: int, km: float, amount: float, extra: list<string>, provided: int, proven: bool}
+     * @return array{trips: int, weeks: int, km: float, amount: float, extra: list<string>, provided: int, business_asset: int, proven: bool}
      *     weeks = trips that count, km = their distance, extra = days of further trips in the same week,
-     *     provided = trips with the employer's car
+     *     provided = trips with the employer's car, business_asset = counted trips with a car of the business: their
+     *     allowance is not in amount
      */
     public function summarize(array $trips, TaxRates $rates, TaxProfile $profile): array
     {
@@ -33,8 +34,13 @@ class FamilyTripCalculator
 
         $km = 0.0;
         $amount = 0.0;
+        $assets = 0;
         foreach ($counted as $trip) {
             $km += floor($trip->getDistanceKm());
+            if ($profile === TaxProfile::SELF_EMPLOYED && $trip->getAssignedVehicle()?->isBusinessAsset() === true) {
+                $assets++; // all costs of the car are in the bookkeeping, see nonDeductible()
+                continue;
+            }
             $amount += $rates->commuteAmount($trip->getDistanceKm());
         }
 
@@ -48,6 +54,7 @@ class FamilyTripCalculator
             'amount' => round($amount, 2),
             'extra' => array_values(array_map(static fn (Trip $trip) => (string) $trip->getDate()?->format('Y-m-d'), $extra)),
             'provided' => \count($family) - \count($own),
+            'business_asset' => $assets,
             'proven' => $proven,
         ];
     }
@@ -77,6 +84,27 @@ class FamilyTripCalculator
         }
 
         return array_values($weeks);
+    }
+
+    /**
+     * § 4 Abs. 5 Satz 1 Nr. 6 Satz 3 EStG, car of the business with the 1-% rule: 0.002 % × list price × distance of
+     * every Familienheimfahrt is not deductible, as far as it exceeds the Entfernungspauschale of those that count.
+     *
+     * @param Trip[] $trips trips of the vehicle
+     * @param Trip[] $counted see {@see counted()}, of all vehicles
+     */
+    public function nonDeductible(array $trips, array $counted, float $listPrice, TaxRates $rates): ?float
+    {
+        $amount = null;
+        foreach ($trips as $trip) {
+            if ($trip->getPurpose() !== TripPurpose::FAMILY || $rates->year < self::FIRST_YEAR) {
+                continue;
+            }
+            $amount += $listPrice * 0.00002 * floor($trip->getDistanceKm());
+            $amount -= \in_array($trip, $counted, true) ? $rates->commuteAmount($trip->getDistanceKm()) : 0.0;
+        }
+
+        return $amount === null ? null : round(max(0.0, $amount), 2);
     }
 
     /**
