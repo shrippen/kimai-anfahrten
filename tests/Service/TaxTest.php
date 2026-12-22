@@ -73,7 +73,7 @@ class TaxTest extends TestCase
 
         $employee = $this->calculator()->summarize($trips, 2026, TaxProfile::EMPLOYEE);
         // (310 + 300) km × 0.38; nothing with the employer's car
-        self::assertSame(['trips' => 4, 'weeks' => 2, 'km' => 610.0, 'amount' => 231.8, 'extra' => ['2026-03-06'], 'provided' => 1, 'business_asset' => 0, 'proven' => true], $employee['family']);
+        self::assertSame(['trips' => 4, 'weeks' => 2, 'km' => 610.0, 'amount' => 231.8, 'extra' => ['2026-03-06'], 'provided' => 1, 'other' => 0, 'business_asset' => 0, 'proven' => true], $employee['family']);
         self::assertSame(231.8, $employee['total']);
         self::assertSame(0, $employee['commute']['days']);
         self::assertSame(1210.9, $employee['total_km']);
@@ -91,6 +91,16 @@ class TaxTest extends TestCase
 
         self::assertSame([1, 1, 114.0], [$summary['family']['trips'], $summary['family']['weeks'], $summary['total']]);
         self::assertSame(900.0, $summary['total_km']);
+    }
+
+    public function testAFlightHomeHasNoAllowance(): void
+    {
+        // a detected flight becomes "other"; the drive two days later is the trip of the week
+        $trips = [$this->family('2026-03-06', 600, VehicleType::OTHER)->setCosts(89), $this->family('2026-03-08', 300), $this->family('2026-03-13', 600, VehicleType::OTHER)];
+
+        $summary = $this->calculator()->summarize($trips, 2026, TaxProfile::EMPLOYEE);
+
+        self::assertSame([3, 1, 2, [], 114.0], [$summary['family']['trips'], $summary['family']['weeks'], $summary['family']['other'], $summary['family']['extra'], $summary['total']]);
     }
 
     public function testFamilyTripsHaveNoAnnualCap(): void

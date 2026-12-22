@@ -21,7 +21,7 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 ## Funktionen
 
 **Erfassen**
-- Fahrten mit Art (Arbeitsweg, Dienstreise, Privat), Fahrzeug, Kennzeichen, Start/Ziel, km, Hin- und Rückfahrt,
+- Fahrten mit Art (Arbeitsweg, Dienstreise, Familienheimfahrt und Rückfahrt, Privat), Fahrzeug, Kennzeichen, Start/Ziel, km, Hin- und Rückfahrt,
   Übernachtung, Kosten, Projekt, Anlass
 - „Fahrt erfassen" direkt am Zeiteintrag, Arbeitswege aus Tagen mit Arbeitszeit erzeugen, Fahrten duplizieren
 - CSV-Import (erkennt Trennzeichen, Zeichensatz, deutsche/englische Spalten — auch den eigenen Export), REST-API
@@ -80,7 +80,8 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
   Fahrzeugen steht keine Pauschale in der Summe (die Kosten sind in der Buchhaltung), mit 1-%-Regel zeigt der Bericht
   den nicht abziehbaren Teil (0,002 %). Die Pauschale der
   Heimfahrt gilt auch für den Rückweg; eine einzeln erkannte Rückfahrt übernimmt man als *Rückfahrt von der Familie*,
-  sie zählt nur als Kilometer. Höhere Kosten für Bahn und Bus rechnet der Bericht nicht
+  sie zählt nur als Kilometer. Fahrten
+  mit „Sonstiges“, z. B. Flüge, rechnet der Bericht nicht. Höhere Kosten für Bahn und Bus rechnet der Bericht nicht
 - Dienstreisen: eigener PKW 0,30 €/km, Motorrad 0,20 €/km, sonst tatsächliche Kosten; Firmenwagen bzw.
   Betriebsvermögen ohne km-Pauschale
 - **Verpflegungsmehraufwand** (14 €/28 €) inkl. mehrtägiger Reisen und Dreimonatsfrist — nur aus Abfahrt und
@@ -212,7 +213,7 @@ Entfernung eingetragen (oder 0), gibt es ohne `distanceKm` einen Fehler 400 stat
   "installed": true, "pluginVersion": "0.11.0", "apiVersions": ["v1"],
   "permissions": {"view": true, "editOwn": true, "deleteOwn": true, "editLocked": false,
                   "viewTeam": false, "viewOther": false, "editOther": false},
-  "features": ["tripTimesheet", "dateRange", "acceptFields", "commuteCheck", "places", "placesWrite", "mealCut"],
+  "features": ["tripTimesheet", "dateRange", "acceptFields", "commuteCheck", "places", "placesWrite", "mealCut", "familyTrips"],
   "profile": {"commuteKm": 12.5, "defaultVehicle": "own_car", "defaultVehicleId": 6, "dawarichConfigured": true},
   "lockedMonths": ["2025-12", "2026-01"]
 }

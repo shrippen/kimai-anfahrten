@@ -2098,6 +2098,10 @@
         <source>mileage.trip.end_place</source>
         <target>Ort am Ziel</target>
       </trans-unit>
+      <trans-unit id="m527" resname="mileage.tax.family.other">
+        <source>mileage.tax.family.other</source>
+        <target>Mit „Sonstiges“, nicht gerechnet: Für Flüge gilt die Pauschale nicht, Ticketkosten rechnet das Plugin nicht</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

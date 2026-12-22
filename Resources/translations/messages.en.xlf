@@ -2098,6 +2098,10 @@
         <source>mileage.trip.end_place</source>
         <target>Place at the destination</target>
       </trans-unit>
+      <trans-unit id="m527" resname="mileage.tax.family.other">
+        <source>mileage.tax.family.other</source>
+        <target>With "Other", not counted: there is no allowance for flights, and the plugin does not count ticket costs</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

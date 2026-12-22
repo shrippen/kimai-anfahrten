@@ -16,6 +16,8 @@ const sticks = async (page, selector) => {
   return page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().top < innerHeight / 2);
 };
 const row = (page, name) => page.locator('tbody tr', { hasText: name });
+// without "from Dawarich" below the name
+const nameIn = async (cell) => (await cell.innerText()).split('\n')[0].trim();
 const pinOf = async (page, name) => {
   const index = await page.evaluate((n) => JSON.parse(document.getElementById('places-map').dataset.areas).sort((a, b) => b.radius - a.radius).findIndex((a) => a.label.startsWith(n + ' · ')), name);
   return page.locator('.kpu-map-pin').nth(index);
@@ -41,7 +43,7 @@ async function wide(page, { check, texts }) {
 
   check(await sticks(page, '.kpu-split-map') && await sticks(page, '.kpu-split-list thead th'), 'map and table head stay while scrolling');
 
-  const first = await page.locator('tbody tr').first().locator('td').first().innerText();
+  const first = await nameIn(page.locator('tbody tr').first().locator('td').first());
   const target = row(page, first);
   check(!(await inView(target)), 'first row scrolled away');
   await (await pinOf(page, first)).hover();
@@ -53,7 +55,7 @@ async function wide(page, { check, texts }) {
   await page.mouse.move(5, 5);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.waitForTimeout(300);
-  const last = await page.locator('tbody tr').last().locator('td').first().innerText();
+  const last = await nameIn(page.locator('tbody tr').last().locator('td').first());
   await (await pinOf(page, last)).hover();
   await page.waitForTimeout(900);
   check(await inView(row(page, last)) && await row(page, last).getAttribute('data-kpu-active') !== null, 'the row stays highlighted when the map moves away under the mouse');
@@ -95,7 +97,7 @@ async function narrow(page, { check }) {
   check(await page.evaluate(() => document.documentElement.scrollWidth) === 390, 'no sideways scrolling at 390 px');
   check(await sticks(page, '.kpu-split-map'), 'map stays while the list scrolls');
 
-  const name = await page.locator('tbody tr').first().locator('td').first().innerText();
+  const name = await nameIn(page.locator('tbody tr').first().locator('td').first());
   const pin = await pinOf(page, name);
   await pin.tap();
   await page.waitForTimeout(800);

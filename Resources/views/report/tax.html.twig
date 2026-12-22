@@ -126,6 +126,7 @@
                                 {% if not family.proven %}<div class="small text-body-secondary">{{ 'mileage.tax.family.not_proven'|trans }}</div>{% endif %}
                                 {% if family.extra|length > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.extra'|trans }}: {{ family.extra|map(d => _self.day(d))|join(', ') }}</div>{% endif %}
                                 {% if family.business_asset > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.business_asset'|trans }}: {{ family.business_asset|amount }}</div>{% endif %}
+                                {% if family.other > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.other'|trans }}: {{ family.other|amount }}</div>{% endif %}
                                 {% if family.provided > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.provided'|trans }}: {{ family.provided|amount }}</div>{% endif %}
                             </td>
                             <td class="text-end kpu-num">{{ family.weeks|amount }}</td>
