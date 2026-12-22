@@ -274,9 +274,23 @@ class SuggestionServiceTest extends TestCase
         $tripService->method('createTrip')->willReturnCallback(static fn (User $user, \DateTimeImmutable $date) => (new Trip())->setUser($user)->setDate($date)->setLicensePlate('M-AB 1'));
         $service = $this->service($tripService);
         $user = new User(1);
+        $user->setPreferenceValue(MileageConfiguration::PREF_LICENSE_PLATE, 'M-AB 1');
 
         self::assertSame('M-AB 1', $service->accept($this->commuteSuggestion($user), TripPurpose::BUSINESS, VehicleType::OWN_CAR)->getLicensePlate());
         self::assertNull($service->accept($this->commuteSuggestion($user), TripPurpose::BUSINESS, VehicleType::PUBLIC_TRANSPORT)->getLicensePlate());
+    }
+
+    public function testThePlateFollowsTheChosenVehicle(): void
+    {
+        // the only vehicle is a company car, the settings say own car (the default) with a plate
+        $van = (new Vehicle())->setType(VehicleType::COMPANY_CAR)->setLicensePlate('F-IR 9');
+        $tripService = $this->createMock(TripService::class);
+        $tripService->method('createTrip')->willReturnCallback(static fn (User $user, \DateTimeImmutable $date) => (new Trip())->setUser($user)->setDate($date)->setLicensePlate('M-AB 1')->setAssignedVehicle($van));
+        $user = new User(1);
+        $user->setPreferenceValue(MileageConfiguration::PREF_LICENSE_PLATE, 'M-AB 1');
+        $plate = fn (VehicleType $vehicle) => $this->service($tripService)->accept($this->commuteSuggestion($user), TripPurpose::BUSINESS, $vehicle)->getLicensePlate();
+
+        self::assertSame(['M-AB 1', 'F-IR 9', null], [$plate(VehicleType::OWN_CAR), $plate(VehicleType::COMPANY_CAR), $plate(VehicleType::BICYCLE)]);
     }
 
     public function testSuggestionDateUsesUserTimezone(): void

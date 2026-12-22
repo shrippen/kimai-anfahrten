@@ -206,10 +206,9 @@ class SuggestionService
         if ($detectedOther || $trip->getAssignedVehicle()?->getType() !== $vehicle) {
             // The user picked another kind of vehicle than the default one, or it was a plane or a boat.
             $trip->setAssignedVehicle(null);
-            // without a default vehicle the plate is the one of the settings: it stays with the same kind of vehicle
-            if ($detectedOther || $trip->getVehicle() !== $vehicle) {
-                $trip->setLicensePlate(null);
-            }
+            // the plate of the settings belongs to the kind of vehicle there
+            $isDefault = !$detectedOther && $vehicle === $this->configuration->getDefaultVehicle($user);
+            $trip->setLicensePlate($isDefault ? $this->configuration->getLicensePlate($user) : null);
             $trip->setVehicle($vehicle);
         }
 
