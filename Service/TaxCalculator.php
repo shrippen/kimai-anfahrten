@@ -114,7 +114,7 @@ class TaxCalculator
             'business' => $business,
             'business_total' => round($businessTotal, 2),
             'meals' => $meals,
-            'corrections' => self::corrections($year, $commute, static fn (MealRules $rules) => $calculateMeals($rules, self::silenceIsUnknown($confirmOvernight))),
+            'corrections' => self::corrections($year, $commute, $meals, static fn (MealRules $rules) => $calculateMeals($rules, self::silenceIsUnknown($confirmOvernight))),
             'private' => $private,
             'private_use' => $privateUse,
             'total_km' => round(array_sum(array_map(static fn (Trip $trip) => $trip->getTotalDistanceKm(), $trips)), 1),
@@ -149,10 +149,11 @@ class TaxCalculator
      * journeys it did not count because it did not know the home.
      *
      * @param array<string, mixed> $commute see {@see summarizeCommute()}
+     * @param array<string, mixed> $shown the meals of the report
      * @param callable(MealRules): array<string, mixed> $calculateMeals
      * @return array<string, float> how much higher it was, without what is the same
      */
-    private static function corrections(int $year, array $commute, callable $calculateMeals): array
+    private static function corrections(int $year, array $commute, array $shown, callable $calculateMeals): array
     {
         if ($year > self::LAST_CORRECTED_YEAR) {
             return [];
@@ -161,10 +162,13 @@ class TaxCalculator
         // by day: one that was too high must not hide one that was too low
         $before = array_column($calculateMeals(MealRules::UNTIL_0_11)['days'], 'amount', 'date');
         $now = array_column($calculateMeals(MealRules::CURRENT)['days'], 'amount', 'date');
+        $counted = array_column($shown['days'], 'amount', 'date');
         $meals = ['meals' => 0.0, 'meals_low' => 0.0];
         foreach (array_keys($before + $now) as $day) {
-            $difference = ($before[$day] ?? 0.0) - ($now[$day] ?? 0.0);
-            $meals[$difference > 0 ? 'meals' : 'meals_low'] += $difference;
+            $old = $before[$day] ?? 0.0;
+            $meals['meals'] += max(0.0, $old - ($now[$day] ?? 0.0));
+            // only what the report counts itself, not a night that is still to be reviewed
+            $meals['meals_low'] += min(0.0, $old - ($counted[$day] ?? 0.0));
         }
 
         return array_filter(

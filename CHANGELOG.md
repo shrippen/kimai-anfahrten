@@ -28,6 +28,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
   - Commutes with "Other" and none of your vehicles, e.g. flights: they get no distance allowance any more (§ 9 (1) sentence 3 no. 4 sentence 3 EStG).
   - Commutes of the self-employed with a business car under the 1% rule: the allowance counted in the total and once more in the non-deductible part (§ 4 (5) sentence 1 no. 6 sentence 3 EStG).
   - Meals when the home was not entered or no trip of the year had the place "Home": nights at home counted as a journey. If it is unknown, the night is now listed under "To review". Enter your home as a place or in the profile.
+  - The other way round, too low: a journey was missing under "To review" when your home was saved as a place but no trip had it. It counts now.
 - Tax report: when Dawarich does not answer, nights it should check are listed under "To review" and do not count; before, they counted without a note. Load the report again later. API: `corrections` in the tax summary (feature `taxCorrections`).
 - A rental that touches a closed month can no longer be changed or deleted without the permission `edit_locked_mileage`. Before, deleting it removed its receipts and unlinked the trips of the closed month, and its costs could be changed. Receipts can still be handed in.
 - A vehicle that trips of closed months have can no longer be deleted: those trips lost it without a trace in the history. The dialog offers to retire it instead, which sets it to inactive.
@@ -57,6 +58,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
   - Arbeitswege mit „Sonstiges“ ohne eingetragenes Fahrzeug, z. B. Flüge: Sie bekommen keine Entfernungspauschale mehr (§ 9 Abs. 1 Satz 3 Nr. 4 Satz 3 EStG).
   - Arbeitswege Selbstständiger mit einem Firmenfahrzeug nach 1-%-Regel: Die Pauschale zählte in der Summe und noch einmal beim nicht abziehbaren Teil (§ 4 Abs. 5 Satz 1 Nr. 6 Satz 3 EStG).
   - Verpflegung, wenn das Zuhause nicht hinterlegt war oder keine Fahrt des Jahres den Ort „Zuhause“ hatte: Nächte daheim zählten als Reise. Ist es unbekannt, steht die Nacht jetzt unter „Zu prüfen“. Hinterlege dein Zuhause als Ort oder im Profil.
+  - Umgekehrt zu niedrig: Eine Reise fehlte und stand unter „Zu prüfen“, wenn dein Zuhause als Ort angelegt war, aber keine Fahrt ihn hatte. Sie zählt jetzt.
 - Steuerbericht: Antwortet Dawarich nicht, stehen Nächte, die es prüfen sollte, unter „Zu prüfen“ und zählen nicht; bisher zählten sie ohne Hinweis. Lade den Bericht dann später neu. API: `corrections` in der Steuerübersicht (Feature `taxCorrections`).
 - Ein Mietvorgang, der einen abgeschlossenen Monat berührt, lässt sich ohne das Recht `edit_locked_mileage` nicht mehr ändern oder löschen. Bisher entfernte das Löschen die Belege und löste die Fahrten des abgeschlossenen Monats, und die Kosten ließen sich ändern. Belege können weiter nachgereicht werden.
 - Ein Fahrzeug, das Fahrten abgeschlossener Monate haben, lässt sich nicht mehr löschen: Die Fahrten verloren es ohne Eintrag im Protokoll. Der Dialog bietet stattdessen „Stilllegen“ an, das setzt es auf inaktiv.

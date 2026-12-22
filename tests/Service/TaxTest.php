@@ -147,6 +147,10 @@ class TaxTest extends TestCase
         $summary = $this->calculator()->summarize($away, 2025, timezone: $utc, places: [$home]);
         self::assertSame([56.0, ['meals_low' => -56.0]], [$summary['meals']['amount'], $summary['corrections']]);
 
+        // nor is a journey that the report does not count itself
+        $summary = $this->calculator()->summarize($away, 2025, timezone: $utc, confirmOvernight: $down, places: [$home]);
+        self::assertSame([0.0, []], [$summary['meals']['amount'], $summary['corrections']]);
+
         // the silence of the server alone is no correction
         $away[0]->setStartPlace($home);
         $summary = $this->calculator()->summarize($away, 2025, timezone: $utc, confirmOvernight: $down, places: [$home]);
