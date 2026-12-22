@@ -3,10 +3,12 @@
 namespace KimaiPlugin\MileageBundle\Tests\Service;
 
 use App\Entity\Customer;
+use App\Entity\User;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\TripSuggestion;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
+use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
@@ -39,6 +41,7 @@ class PlaceMergerTest extends TestCase
             $trips,
             static fn (Trip $trip) => \in_array($trip->getStartPlace(), $of, true) || \in_array($trip->getEndPlace(), $of, true)
         )));
+        $tripRepository->method('findByUserBetween')->willReturn($trips);
         $suggestionRepository = $this->createMock(TripSuggestionRepository::class);
         $suggestionRepository->method('findByPlace')->willReturn($suggestions);
         $locks = $this->createMock(MonthLockService::class);
@@ -49,7 +52,9 @@ class PlaceMergerTest extends TestCase
 
     private function trip(string $date, ?Place $from, ?Place $to): Trip
     {
-        return (new Trip())->setDate(new \DateTimeImmutable($date))->setStartPlace($from)->setEndPlace($to);
+        $day = new \DateTimeImmutable($date . ' 08:00');
+
+        return (new Trip())->setUser(new User(1))->setDate($day)->setDepartureAt($day)->setArrivalAt($day->modify('+1 hour'))->setStartPlace($from)->setEndPlace($to);
     }
 
     public function testTripsAndSuggestionsMove(): void
@@ -69,7 +74,7 @@ class PlaceMergerTest extends TestCase
     }
 
     /**
-     * The duplicate has one trip in May, the area one in each of the other months.
+     * The duplicate has one trip in May, the area one in each of the other months, in March with the way home.
      *
      * @return array<string, array{list<string>, bool}>
      */
@@ -90,10 +95,27 @@ class PlaceMergerTest extends TestCase
      */
     public function testClosedMonthsStayAsTheyAre(array $locked, bool $merged): void
     {
-        $trips = [$this->trip('2026-03-02', null, $this->area), $this->trip('2026-04-02', null, $this->area), $this->trip('2026-05-02', null, $this->duplicate), $this->trip('2026-06-02', null, $this->area)];
+        $home = (new Place())->setType(PlaceType::HOME);
+        $trips = [$this->trip('2026-03-02', null, $this->area), $this->trip('2026-03-03', $this->area, $home), $this->trip('2026-04-02', null, $this->area), $this->trip('2026-05-02', null, $this->duplicate), $this->trip('2026-06-02', null, $this->area)];
 
         self::assertSame($merged, $this->merge($trips, $locked, removed: $merged ? 1 : 0));
-        self::assertSame($merged ? $this->area : $this->duplicate, $trips[2]->getEndPlace());
+        self::assertSame($merged ? $this->area : $this->duplicate, $trips[3]->getEndPlace());
+    }
+
+    /**
+     * The meal allowance joins business trips over private ones between them, back to the last arrival at home.
+     */
+    public function testAJourneyFromAClosedMonthStays(): void
+    {
+        $home = (new Place())->setType(PlaceType::HOME);
+        $there = $this->trip('2026-04-30', $home, $this->area);
+        $coffee = $this->trip('2026-05-01', $this->area, null)->setPurpose(TripPurpose::PRIVATE);
+        $back = $this->trip('2026-05-02', $this->duplicate, $home);
+        self::assertFalse($this->merge([$there, $coffee, $back], ['2026-04'], removed: 0));
+
+        // at home in between: the closed month is over
+        $return = $this->trip('2026-05-01', $this->area, $home);
+        self::assertTrue($this->merge([$there, $return, $this->trip('2026-05-03', $home, $this->duplicate)], ['2026-04']));
     }
 
     public function testWhatTheUserEnteredIsNotLost(): void

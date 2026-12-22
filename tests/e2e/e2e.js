@@ -257,7 +257,7 @@ async function duplicatePlaces(browser) {
   const names = (await texts(page, 'tbody tr td:first-child')).map((name) => name.split(' ')[0]);
   check(names.filter((name) => name === 'Büro').length === 1 && names.filter((name) => name === 'Zuhause').length === 2, `one pair merged, one left (${names})`);
   await page.goto(BASE + '/de/mileage/history');
-  check((await texts(page, '.mileage-changes')).some((change) => /Ort am Ziel: \d+ → \d+/.test(change)), 'the trip has an entry in its history');
+  check((await texts(page, '.mileage-changes')).some((change) => /Ort am Ziel: Büro \(#\d+\) → Büro \(#\d+\)/.test(change)), 'the trip has an entry in its history');
   await page.screenshot({ path: SHOTS + '/duplicate-places.png' });
   await page.close();
 }

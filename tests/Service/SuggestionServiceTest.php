@@ -100,6 +100,33 @@ class SuggestionServiceTest extends TestCase
         self::assertSame(['imported' => 2, 'merged' => 1, 'kept' => 1], $this->service(dawarich: $dawarich, places: $places, merger: $merger)->importAreas(new User(1)));
     }
 
+    public function testPlaceWithBothIdsIsNoDuplicate(): void
+    {
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([['id' => 1, 'name' => 'Büro', 'latitude' => 52.5, 'longitude' => 13.4, 'radius' => 150]]);
+        $dawarich->method('fetchPlaces')->willReturn([['id' => 21, 'name' => 'Büro', 'latitude' => 52.5, 'longitude' => 13.4]]);
+        // both ids can be set by the API
+        $place = (new Place())->setDawarichAreaId(1)->setDawarichPlaceId(21);
+        $places = $this->createMock(PlaceRepository::class);
+        $places->method('findOneByDawarichArea')->willReturn($place);
+        $places->method('findOneByDawarichPlace')->willReturn($place);
+
+        self::assertSame(['imported' => 1, 'merged' => 0, 'kept' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
+    }
+
+    public function testNewPlaceTakesTheTypeOfItsDuplicate(): void
+    {
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([['id' => 1, 'name' => 'Messe', 'latitude' => 52.5, 'longitude' => 13.4, 'radius' => 150]]);
+        $dawarich->method('fetchPlaces')->willReturn([['id' => 21, 'name' => 'Messe', 'latitude' => 52.5, 'longitude' => 13.4]]);
+        $places = $this->createMock(PlaceRepository::class);
+        $places->method('findOneByDawarichPlace')->willReturn((new Place())->setDawarichPlaceId(21)->setType(PlaceType::CUSTOMER));
+        $merger = $this->createMock(PlaceMerger::class);
+        $merger->expects(self::once())->method('merge')->with(self::anything(), self::callback(static fn (Place $into) => $into->getType() === PlaceType::CUSTOMER))->willReturn(true);
+
+        $this->service(dawarich: $dawarich, places: $places, merger: $merger)->importAreas(new User(1));
+    }
+
     /**
      * @return array<string, array{?PlaceType, ?PlaceType, bool, TripPurpose}>
      */
