@@ -136,7 +136,7 @@
       </trans-unit>
       <trans-unit id="m035" resname="mileage.trip.purpose_help">
         <source>mileage.trip.purpose_help</source>
-        <target>Arbeitsweg = Wohnung ↔ erste Tätigkeitsstätte (Entfernungspauschale). Dienstreise = Auswärtstätigkeit, z. B. zum Kunden.</target>
+        <target>Arbeitsweg = Wohnung ↔ erste Tätigkeitsstätte oder Sammelpunkt (Entfernungspauschale). Dienstreise = Auswärtstätigkeit, z. B. zum Kunden.</target>
       </trans-unit>
       <trans-unit id="m036" resname="mileage.trip.purpose.commute">
         <source>mileage.trip.purpose.commute</source>
@@ -1949,6 +1949,14 @@
       <trans-unit id="m489" resname="mileage.place.search.error">
         <source>mileage.place.search.error</source>
         <target>Die Suche ist fehlgeschlagen.</target>
+      </trans-unit>
+      <trans-unit id="m490" resname="mileage.place.type.assembly">
+        <source>mileage.place.type.assembly</source>
+        <target>Sammelpunkt / Zugang zum Einsatzgebiet</target>
+      </trans-unit>
+      <trans-unit id="m491" resname="mileage.place.type_help">
+        <source>mileage.place.type_help</source>
+        <target>Sammelpunkt: Ort, an dem du auf Anweisung des Arbeitgebers dauerhaft fast jeden Arbeitstag beginnst, oder der nächste Zugang zu einem weiträumigen Einsatzgebiet. Nur ohne erste Tätigkeitsstätte. Fahrten von zu Hause dorthin sind Arbeitswege.</target>
       </trans-unit>
     </body>
   </file>

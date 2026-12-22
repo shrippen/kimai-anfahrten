@@ -86,6 +86,9 @@ class SuggestionServiceTest extends TestCase
         return [
             'home to work' => [PlaceType::HOME, PlaceType::WORK, false, TripPurpose::COMMUTE],
             'work to home with timesheet' => [PlaceType::WORK, PlaceType::HOME, true, TripPurpose::COMMUTE],
+            'home to Sammelpunkt' => [PlaceType::HOME, PlaceType::ASSEMBLY, false, TripPurpose::COMMUTE],
+            'Sammelpunkt to customer' => [PlaceType::ASSEMBLY, PlaceType::CUSTOMER, false, TripPurpose::BUSINESS],
+            'Sammelpunkt to unknown' => [PlaceType::ASSEMBLY, null, false, TripPurpose::BUSINESS],
             'home to customer' => [PlaceType::HOME, PlaceType::CUSTOMER, false, TripPurpose::BUSINESS],
             'work to unknown' => [PlaceType::WORK, null, false, TripPurpose::BUSINESS],
             'unknown with timesheet' => [null, null, true, TripPurpose::BUSINESS],

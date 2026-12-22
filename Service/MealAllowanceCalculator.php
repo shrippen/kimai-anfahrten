@@ -4,7 +4,6 @@ namespace KimaiPlugin\MileageBundle\Service;
 
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
-use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 
@@ -274,14 +273,14 @@ class MealAllowanceCalculator
     }
 
     /**
-     * Whether the leg ended at home or the regular workplace; null when neither is known.
+     * Whether the leg ended at home, the regular workplace or the Sammelpunkt; null when neither is known.
      *
      * @param array{known: bool, places: list<Place>, names: list<string>} $anchors
      */
     private function arrivedHome(Trip $leg, array $anchors): ?bool
     {
         $type = $leg->getEndPlace()?->getType();
-        if ($type === PlaceType::HOME || $type === PlaceType::WORK) {
+        if ($type?->isBase() === true) {
             return true;
         }
         if (!$anchors['known']) {
@@ -306,7 +305,7 @@ class MealAllowanceCalculator
     }
 
     /**
-     * Home and regular workplace: places of type home/work used by the trips, and the addresses of the profile.
+     * Home, regular workplace and Sammelpunkt: places of these types used by the trips, and the addresses of the profile.
      *
      * @param Trip[] $trips
      * @return array{known: bool, places: list<Place>, names: list<string>}
@@ -317,7 +316,7 @@ class MealAllowanceCalculator
         $names = [];
         foreach ($trips as $trip) {
             foreach ([$trip->getStartPlace(), $trip->getEndPlace()] as $place) {
-                if ($place !== null && \in_array($place->getType(), [PlaceType::HOME, PlaceType::WORK], true)) {
+                if ($place !== null && $place->getType()->isBase()) {
                     $places[spl_object_id($place)] = $place;
                     $names[] = self::normalize($place->getName());
                     $names[] = self::normalize($place->getLabel());

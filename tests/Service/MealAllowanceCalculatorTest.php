@@ -262,6 +262,24 @@ class MealAllowanceCalculatorTest extends TestCase
             ->setStartCoordinates($start->getLatitude(), $start->getLongitude())->setEndCoordinates($end->getLatitude(), $end->getLongitude());
     }
 
+    public function testNightAfterTheAssemblyPointIsNoJourney(): void
+    {
+        [$home, $site] = $this->homeAndHamburg();
+        $depot = (new Place())->setName('Depot')->setType(PlaceType::ASSEMBLY)->setLatitude(52.4)->setLongitude(13.2);
+        $trips = [
+            $this->leg('2026-03-02 07:00', '2026-03-02 07:30', $home, $depot)->setPurpose(TripPurpose::COMMUTE),
+            $this->leg('2026-03-02 08:00', '2026-03-02 09:00', $depot, $site),
+            $this->leg('2026-03-02 16:00', '2026-03-02 17:30', $site, $depot),
+            $this->leg('2026-03-03 08:00', '2026-03-03 09:00', $depot, $site),
+            $this->leg('2026-03-03 16:00', '2026-03-03 17:30', $site, $depot),
+        ];
+
+        $result = (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz);
+
+        self::assertSame(['2026-03-02' => 'absence', '2026-03-03' => 'absence'], array_column($result['days'], 'kind', 'date'));
+        self::assertSame([], $result['review']);
+    }
+
     public function testReturnOnALaterDayIsAMultiDayJourney(): void
     {
         [$home, $hamburg] = $this->homeAndHamburg();

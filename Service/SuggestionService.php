@@ -147,12 +147,13 @@ class SuggestionService
     public static function guessPurpose(?Place $start, ?Place $end, bool $hasTimesheet): TripPurpose
     {
         $types = [$start?->getType(), $end?->getType()];
+        $toWork = $start?->getType()->isCommuteGoal() === true || $end?->getType()->isCommuteGoal() === true;
 
-        if (\in_array(PlaceType::HOME, $types, true) && \in_array(PlaceType::WORK, $types, true)) {
+        if ($toWork && \in_array(PlaceType::HOME, $types, true)) {
             return TripPurpose::COMMUTE;
         }
 
-        if ($hasTimesheet || \in_array(PlaceType::CUSTOMER, $types, true) || \in_array(PlaceType::WORK, $types, true)) {
+        if ($hasTimesheet || \in_array(PlaceType::CUSTOMER, $types, true) || $toWork) {
             return TripPurpose::BUSINESS;
         }
 

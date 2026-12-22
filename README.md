@@ -70,6 +70,9 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 - Steuerprofil pro Nutzer: **Selbstständig** (Betriebsausgaben/EÜR) oder **Arbeitnehmer** (Werbungskosten/Anlage N)
 - Entfernungspauschale mit den **Sätzen des jeweiligen Jahres** (bis 2025: 0,30 € bzw. 0,38 € ab km 21; ab 2026:
   0,38 € ab km 1), einmal pro Tag, 4.500-€-Deckel ohne PKW, höhere ÖPNV-Kosten
+- **Sammelpunkt** oder Zugang zu einem weiträumigen Einsatzgebiet (für Arbeitnehmer ohne erste Tätigkeitsstätte) als Art
+  eines Orts: Erkannte Fahrten von zu Hause dorthin sind Arbeitswege, Fahrten von dort zum Einsatz Dienstreisen
+  (§ 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG)
 - Dienstreisen: eigener PKW 0,30 €/km, Motorrad 0,20 €/km, sonst tatsächliche Kosten; Firmenwagen bzw.
   Betriebsvermögen ohne km-Pauschale
 - **Verpflegungsmehraufwand** (14 €/28 €) inkl. mehrtägiger Reisen und Dreimonatsfrist — nur aus Abfahrt und

@@ -102,7 +102,10 @@ Unit-Tests, PHPStan gegen den Kimai-Quellcode und Browser-Tests gegen ein echtes
 - [x] **Sätze nach Jahr** (2020–2026 hinterlegt, Einstellung überschreibt nur bei Bedarf)
 - [x] Verpflegungsmehraufwand (14 €/28 €), mehrtägige Reisen, Dreimonatsfrist mit 4-Wochen-Unterbrechung.
       *Vereinfacht*: Zuzahlungen zu gestellten Mahlzeiten mindern die Kürzung nicht, Reiseziele werden über den Namen verglichen
-- [ ] Sonderfälle: Sammelpunkt / weiträumiges Tätigkeitsgebiet, Familienheimfahrten (doppelte Haushaltsführung),
+- [x] Sammelpunkt und Zugang zu einem weiträumigen Tätigkeitsgebiet als Art eines Orts; Fahrten von zu Hause dorthin sind
+      Arbeitswege (§ 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG).
+      *Vereinfacht*: Die Abwesenheit für die Verpflegung zählt ab dem Sammelpunkt, nicht ab der Wohnung
+- [ ] Sonderfälle: Familienheimfahrten (doppelte Haushaltsführung),
       mehrere Tätigkeitsstätten — *offen*, bei Bedarf als Dienstreise/Arbeitsweg manuell zuordnen
 - [x] Plausibilitätsprüfung inkl. Urlaub/Krankheit aus dem HolidayBundle (optional, ohne feste Abhängigkeit)
 - [x] PDF-Bericht — mit Bezeichnungen der Formularabschnitte statt Zeilennummern (die ändern sich jedes Jahr)

@@ -7,6 +7,8 @@ enum PlaceType: string
     case HOME = 'home';
     /** Erste Tätigkeitsstätte / Betriebsstätte. */
     case WORK = 'work';
+    /** Sammelpunkt or access to a wide area of work, for employees without an erste Tätigkeitsstätte (§ 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG). */
+    case ASSEMBLY = 'assembly';
     case CUSTOMER = 'customer';
     case OTHER = 'other';
 
@@ -15,11 +17,29 @@ enum PlaceType: string
         return 'mileage.place.type.' . $this->value;
     }
 
+    /**
+     * Whether the way from home to this place is a commute: § 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG applies the
+     * Entfernungspauschale to a Sammelpunkt like to the erste Tätigkeitsstätte.
+     */
+    public function isCommuteGoal(): bool
+    {
+        return $this === self::WORK || $this === self::ASSEMBLY;
+    }
+
+    /**
+     * Whether nobody is on a journey over night here.
+     */
+    public function isBase(): bool
+    {
+        return $this === self::HOME || $this->isCommuteGoal();
+    }
+
     public function icon(): string
     {
         return match ($this) {
             self::HOME => 'fas fa-house',
             self::WORK => 'fas fa-building',
+            self::ASSEMBLY => 'fas fa-people-group',
             self::CUSTOMER => 'fas fa-handshake',
             self::OTHER => 'fas fa-location-dot',
         };

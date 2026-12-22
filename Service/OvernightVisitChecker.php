@@ -5,7 +5,6 @@ namespace KimaiPlugin\MileageBundle\Service;
 use App\Entity\User;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
-use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 
 /**
@@ -36,7 +35,7 @@ class OvernightVisitChecker
         return function (Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure) use ($user, &$home): ?bool {
             $home ??= array_values(array_filter(
                 $this->placeRepository->findByUser($user),
-                static fn (Place $place) => \in_array($place->getType(), [PlaceType::HOME, PlaceType::WORK], true),
+                static fn (Place $place) => $place->getType()->isBase(),
             ));
 
             return $this->check($user, $leg, $arrival, $departure, $home);

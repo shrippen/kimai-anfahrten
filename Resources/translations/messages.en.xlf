@@ -136,7 +136,7 @@
       </trans-unit>
       <trans-unit id="m035" resname="mileage.trip.purpose_help">
         <source>mileage.trip.purpose_help</source>
-        <target>Commute = home ↔ regular place of work. Business = travel away from the regular place of work, e.g. to a customer.</target>
+        <target>Commute = home ↔ regular place of work or assembly point. Business = travel away from the regular place of work, e.g. to a customer.</target>
       </trans-unit>
       <trans-unit id="m036" resname="mileage.trip.purpose.commute">
         <source>mileage.trip.purpose.commute</source>
@@ -1949,6 +1949,14 @@
       <trans-unit id="m489" resname="mileage.place.search.error">
         <source>mileage.place.search.error</source>
         <target>The search failed.</target>
+      </trans-unit>
+      <trans-unit id="m490" resname="mileage.place.type.assembly">
+        <source>mileage.place.type.assembly</source>
+        <target>Assembly point / access to the area of work</target>
+      </trans-unit>
+      <trans-unit id="m491" resname="mileage.place.type_help">
+        <source>mileage.place.type_help</source>
+        <target>Assembly point: where your employer has you start almost every working day for good, or the nearest access to a wide area of work. Only without a regular place of work. Trips from home to it are commutes.</target>
       </trans-unit>
     </body>
   </file>
