@@ -22,9 +22,6 @@ use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
  */
 class SuggestionService
 {
-    /** A way back is looked for this many days after the way home, e.g. after a long holiday. */
-    private const MAX_DAYS_AT_HOME = 60;
-
     public function __construct(
         private readonly DawarichClient $dawarichClient,
         private readonly TrackAnalyzer $trackAnalyzer,
@@ -165,8 +162,7 @@ class SuggestionService
 
     /**
      * Creates the trip. A second commute on the same day (the way back) is merged into
-     * the existing one, because the Entfernungspauschale is granted once per day; so is the way back of a
-     * Familienheimfahrt, whenever it was.
+     * the existing one, because the Entfernungspauschale is granted once per day.
      */
     public function accept(TripSuggestion $suggestion, TripPurpose $purpose, VehicleType $vehicle): Trip
     {
@@ -174,7 +170,7 @@ class SuggestionService
     }
 
     /**
-     * Same as accept(), also tells whether a new trip was created (false: merged into the commute of the day or the Familienheimfahrt).
+     * Same as accept(), also tells whether a new trip was created (false: merged into the commute of the day).
      * $configure can change the new trip before it is saved (not called when merged); an exception thrown there
      * leaves the suggestion open and saves nothing.
      *
@@ -186,16 +182,15 @@ class SuggestionService
         /** @var User $user */
         $user = $suggestion->getUser();
 
-        $existing = match ($purpose) {
-            TripPurpose::COMMUTE => $this->commuteOf($user, $suggestion->getDate()),
-            TripPurpose::FAMILY => $this->wayHome($user, $suggestion),
-            default => null,
-        };
-        if ($existing !== null) {
-            $suggestion->setStatus(SuggestionStatus::ACCEPTED)->setTrip($existing);
-            $this->entityManager->flush();
+        if ($purpose === TripPurpose::COMMUTE) {
+            foreach ($this->tripRepository->findByUserBetween($user, $suggestion->getDate(), $suggestion->getDate()) as $existing) {
+                if ($existing->getPurpose() === TripPurpose::COMMUTE) {
+                    $suggestion->setStatus(SuggestionStatus::ACCEPTED)->setTrip($existing);
+                    $this->entityManager->flush();
 
-            return ['trip' => $existing, 'created' => false];
+                    return ['trip' => $existing, 'created' => false];
+                }
+            }
         }
 
         $distance = $suggestion->getDistanceKm();
@@ -236,40 +231,6 @@ class SuggestionService
         $this->entityManager->flush();
 
         return ['trip' => $trip, 'created' => true];
-    }
-
-    private function commuteOf(User $user, \DateTimeImmutable $day): ?Trip
-    {
-        foreach ($this->tripRepository->findByUserBetween($user, $day, $day) as $trip) {
-            if ($trip->getPurpose() === TripPurpose::COMMUTE) {
-                return $trip;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The Familienheimfahrt whose way back the suggestion is: the last one before it, if the suggestion ends where
-     * that one started, e.g. Friday flat → family, Sunday family → flat. Days in between do not matter.
-     */
-    private function wayHome(User $user, TripSuggestion $suggestion): ?Trip
-    {
-        $last = null;
-        $from = $suggestion->getDate()->modify('-' . self::MAX_DAYS_AT_HOME . ' days');
-        foreach ($this->tripRepository->findByUserBetween($user, $from, $suggestion->getDate()) as $trip) {
-            $isLater = $last === null || [$trip->getDate(), $trip->getDepartureAt()] > [$last->getDate(), $last->getDepartureAt()];
-            if ($trip->getPurpose() === TripPurpose::FAMILY && $isLater) {
-                $last = $trip;
-            }
-        }
-
-        if ($last === null || $last->getDepartureAt() >= $suggestion->getStartAt()) {
-            return null;
-        }
-        $samePlace = $last->getStartPlace() !== null && $last->getStartPlace() === $suggestion->getEndPlace();
-
-        return $samePlace || ($last->getStartLocation() !== null && $last->getStartLocation() === $suggestion->getEndLabel()) ? $last : null;
     }
 
     public function dismiss(TripSuggestion $suggestion): void

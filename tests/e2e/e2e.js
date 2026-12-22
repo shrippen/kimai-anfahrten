@@ -175,6 +175,11 @@ async function yearComparison(browser) {
   await page.waitForFunction(() => window.Chart && Chart.getChart('mileage-year-chart'), null, { timeout: 5000 });
   const chart = await page.evaluate(() => { const { data, options, legend } = Chart.getChart('mileage-year-chart'); return [legend.legendItems.map((item) => item.text), data.datasets[0].data[2], options.scales.y.title.text]; });
   check(JSON.stringify(chart) === '[["2025","2026"],200,"km"]', 'chart with legend and axis title');
+  await page.goto(BASE + '/de_CH/mileage/tax/2026');
+  check(await page.waitForFunction(() => window.Chart && Chart.getChart('mileage-year-chart'), null, { timeout: 5000 }).then(() => true, () => false), 'chart in a regional language (de_CH)');
+  await page.goto(BASE + '/de/mileage/tax/2027');
+  check(await page.locator('#mileage-comparison').count() === 0, 'no comparison for a year to come');
+  await report(2026);
   await page.locator('#mileage-comparison canvas').hover({ position: { x: 300, y: 120 } });
   await page.screenshot({ path: SHOTS + '/year-comparison.png', fullPage: true });
   await page.goto(`${BASE}/de/mileage/tax/2026?format=print`);
@@ -188,7 +193,7 @@ async function familyTrips(browser) {
   section('Trips home to the family');
   const ids = [];
   for (const date of ['2026-10-09', '2026-10-11']) {
-    ids.push((await (await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date, purpose: 'family', vehicle: 'own_car', distanceKm: 300, start: 'Zweitwohnung', destination: 'Familie' }) })).json()).id);
+    ids.push((await (await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date, purpose: 'family', vehicle: 'own_car', distanceKm: 300, roundTrip: true, start: 'Zweitwohnung', destination: 'Familie' }) })).json()).id);
   }
   const { family } = await (await api('hans', '/api/mileage/tax/2026')).json();
   check([family.trips, family.weeks, family.amount].join() === '2,1,114', 'one trip a week counts');

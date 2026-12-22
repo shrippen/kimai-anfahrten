@@ -136,7 +136,7 @@
       </trans-unit>
       <trans-unit id="m035" resname="mileage.trip.purpose_help">
         <source>mileage.trip.purpose_help</source>
-        <target>Arbeitsweg = Wohnung ↔ erste Tätigkeitsstätte oder Sammelpunkt (Entfernungspauschale). Familienheimfahrt = bei doppelter Haushaltsführung vom Arbeitsort zur Familie und zurück. Dienstreise = Auswärtstätigkeit, z. B. zum Kunden.</target>
+        <target>Arbeitsweg = Wohnung ↔ erste Tätigkeitsstätte oder Sammelpunkt (Entfernungspauschale). Familienheimfahrt = bei doppelter Haushaltsführung vom Arbeitsort zur Familie und zurück, als ein Eintrag oder als zwei. Dienstreise = Auswärtstätigkeit, z. B. zum Kunden.</target>
       </trans-unit>
       <trans-unit id="m036" resname="mileage.trip.purpose.commute">
         <source>mileage.trip.purpose.commute</source>
@@ -208,7 +208,7 @@
       </trans-unit>
       <trans-unit id="m053" resname="mileage.trip.distance_help">
         <source>mileage.trip.distance_help</source>
-        <target>Arbeitsweg, Familienheimfahrt: einfache Entfernung. Dienstreise: gefahrene Kilometer (bei Hin- und Rückfahrt eine Richtung).</target>
+        <target>Arbeitsweg: einfache Entfernung. Sonst: gefahrene Kilometer (bei Hin- und Rückfahrt eine Richtung).</target>
       </trans-unit>
       <trans-unit id="m054" resname="mileage.trip.round_trip">
         <source>mileage.trip.round_trip</source>
@@ -1084,11 +1084,11 @@
       </trans-unit>
       <trans-unit id="m273" resname="mileage.tax.se.commute_addition">
         <source>mileage.tax.se.commute_addition</source>
-        <target>Nicht abziehbar Wohnung–Betrieb</target>
+        <target>Nicht abziehbar für Wege</target>
       </trans-unit>
       <trans-unit id="m274" resname="mileage.tax.se.private_use_footer">
         <source>mileage.tax.se.private_use_footer</source>
-        <target>1-%-Regelung: 1 % des auf volle 100 € abgerundeten Bruttolistenpreises je Monat (E-Auto 0,25 %, Plug-in-Hybrid 0,5 %). Wege Wohnung–Betriebsstätte: 0,03 % × Listenpreis × km × Monate abzüglich Entfernungspauschale. Fahrtenbuchmethode: der Privatanteil in % wird auf die Gesamtkosten des Fahrzeugs angewendet.</target>
+        <target>1-%-Regelung: 1 % des auf volle 100 € abgerundeten Bruttolistenpreises je Monat (E-Auto 0,25 %, Plug-in-Hybrid 0,5 %). Wege Wohnung–Betriebsstätte: 0,03 % × Listenpreis × km × Monate abzüglich Entfernungspauschale. Familienheimfahrten: 0,002 % × Listenpreis × km je Fahrt abzüglich Entfernungspauschale der gezählten Fahrten. Fahrtenbuchmethode: der Privatanteil in % wird auf die Gesamtkosten des Fahrzeugs angewendet.</target>
       </trans-unit>
       <trans-unit id="m275" resname="mileage.tax.months">
         <source>mileage.tax.months</source>
@@ -2065,6 +2065,18 @@
       <trans-unit id="m518" resname="mileage.update_check_help">
         <source>mileage.update_check_help</source>
         <target>Zeigt Admins bei „Alle Fahrten“ einen Hinweis, wenn es eine neue Version gibt. Dafür fragt deren Browser höchstens einmal am Tag shrippen.github.io, ohne Angaben zu dieser Installation. Installiert wird nichts.</target>
+      </trans-unit>
+      <trans-unit id="m519" resname="mileage.logbook.km.family">
+        <source>mileage.logbook.km.family</source>
+        <target>Familienheimfahrt</target>
+      </trans-unit>
+      <trans-unit id="m520" resname="mileage.tax.family.business_asset">
+        <source>mileage.tax.family.business_asset</source>
+        <target>Davon mit betrieblichem Fahrzeug, ohne eigene Pauschale: Die Kosten stehen in der Buchhaltung</target>
+      </trans-unit>
+      <trans-unit id="m521" resname="mileage.tax.family.back">
+        <source>mileage.tax.family.back</source>
+        <target>Rückfahrten, in der Heimfahrt enthalten</target>
       </trans-unit>
     </body>
   </file>

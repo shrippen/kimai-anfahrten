@@ -9,6 +9,7 @@ use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Service\DawarichClient;
+use KimaiPlugin\MileageBundle\Service\DawarichException;
 use KimaiPlugin\MileageBundle\Service\DistanceCalculator;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\OvernightVisitChecker;
@@ -45,6 +46,20 @@ class OvernightVisitCheckerTest extends TestCase
     {
         return ['id' => 1, 'area_id' => null, 'user_id' => 1, 'started_at' => $from, 'ended_at' => $to, 'duration' => 60, 'name' => 'x',
             'status' => $status, 'confidence' => 80, 'confidence_band' => 'high', 'place' => ['latitude' => $lat, 'longitude' => $lon, 'id' => 5]];
+    }
+
+    public function testDownServerIsAskedOnce(): void
+    {
+        $user = new User(1);
+        $dawarich = $this->createMock(DawarichClient::class);
+        // each request may wait 20 s, once per night of two years
+        $dawarich->expects(self::once())->method('fetchVisits')->willThrowException(new DawarichException('mileage.dawarich.error.connection'));
+        $checker = new OvernightVisitChecker($dawarich, new MileageConfiguration(new SystemConfiguration()), $this->createMock(PlaceRepository::class), new DistanceCalculator());
+
+        foreach (['2026-03-02', '2026-04-02', '2026-05-02'] as $day) {
+            $leg = (new Trip())->setEndCoordinates(53.54, 9.98);
+            self::assertNull($checker->check($user, $leg, new \DateTimeImmutable($day), new \DateTimeImmutable($day . ' +1 day'), []));
+        }
     }
 
     public function testVisitOverMidnight(): void

@@ -136,7 +136,7 @@
       </trans-unit>
       <trans-unit id="m035" resname="mileage.trip.purpose_help">
         <source>mileage.trip.purpose_help</source>
-        <target>Commute = home ↔ regular place of work or assembly point. Trip home to the family = with a second household for work, from the place of work to your family and back. Business = travel away from the regular place of work, e.g. to a customer.</target>
+        <target>Commute = home ↔ regular place of work or assembly point. Trip home to the family = with a second household for work, from the place of work to your family and back, as one entry or two. Business = travel away from the regular place of work, e.g. to a customer.</target>
       </trans-unit>
       <trans-unit id="m036" resname="mileage.trip.purpose.commute">
         <source>mileage.trip.purpose.commute</source>
@@ -208,7 +208,7 @@
       </trans-unit>
       <trans-unit id="m053" resname="mileage.trip.distance_help">
         <source>mileage.trip.distance_help</source>
-        <target>Commute, trip home to the family: one-way distance. Business trip: driven kilometres (one direction if round trip is ticked).</target>
+        <target>Commute: one-way distance. Otherwise: driven kilometres (one direction if round trip is ticked).</target>
       </trans-unit>
       <trans-unit id="m054" resname="mileage.trip.round_trip">
         <source>mileage.trip.round_trip</source>
@@ -1084,11 +1084,11 @@
       </trans-unit>
       <trans-unit id="m273" resname="mileage.tax.se.commute_addition">
         <source>mileage.tax.se.commute_addition</source>
-        <target>Non-deductible home–business</target>
+        <target>Non-deductible for commuting</target>
       </trans-unit>
       <trans-unit id="m274" resname="mileage.tax.se.private_use_footer">
         <source>mileage.tax.se.private_use_footer</source>
-        <target>1 % rule: 1 % of the list price (rounded down to 100 €) per month. Home–business: 0.03 % × list price × km × months minus commuting allowance. Logbook method: apply the private share to the total vehicle costs.</target>
+        <target>1 % rule: 1 % of the list price (rounded down to 100 €) per month. Home–business: 0.03 % × list price × km × months minus commuting allowance. Trips home to the family: 0.002 % × list price × km per trip minus the allowance of the counted trips. Logbook method: apply the private share to the total vehicle costs.</target>
       </trans-unit>
       <trans-unit id="m275" resname="mileage.tax.months">
         <source>mileage.tax.months</source>
@@ -2065,6 +2065,18 @@
       <trans-unit id="m518" resname="mileage.update_check_help">
         <source>mileage.update_check_help</source>
         <target>Shows admins a note on "All trips" when there is a new version. Their browser asks shrippen.github.io at most once a day, without any details of this installation. Nothing is installed.</target>
+      </trans-unit>
+      <trans-unit id="m519" resname="mileage.logbook.km.family">
+        <source>mileage.logbook.km.family</source>
+        <target>Trip home to the family</target>
+      </trans-unit>
+      <trans-unit id="m520" resname="mileage.tax.family.business_asset">
+        <source>mileage.tax.family.business_asset</source>
+        <target>Of these with a car of the business, without an allowance of their own: the costs are in the bookkeeping</target>
+      </trans-unit>
+      <trans-unit id="m521" resname="mileage.tax.family.back">
+        <source>mileage.tax.family.back</source>
+        <target>Ways back, part of the way home</target>
       </trans-unit>
     </body>
   </file>

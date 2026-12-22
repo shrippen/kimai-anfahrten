@@ -73,12 +73,48 @@ class TaxTest extends TestCase
 
         $employee = $this->calculator()->summarize($trips, 2026, TaxProfile::EMPLOYEE);
         // (310 + 300) km × 0.38; nothing with the employer's car
-        self::assertSame(['trips' => 4, 'weeks' => 2, 'km' => 610.0, 'amount' => 231.8, 'extra' => ['2026-03-06'], 'provided' => 1, 'proven' => true], $employee['family']);
+        self::assertSame(['trips' => 4, 'weeks' => 2, 'km' => 610.0, 'amount' => 231.8, 'extra' => ['2026-03-06'], 'back' => 0, 'provided' => 1, 'business_asset' => 0, 'proven' => true], $employee['family']);
         self::assertSame(231.8, $employee['total']);
         self::assertSame(0, $employee['commute']['days']);
-        self::assertSame(2421.8, $employee['total_km']); // there and back
+        self::assertSame(1210.9, $employee['total_km']);
 
         self::assertSame(3, $this->calculator()->summarize($trips, 2026)['family']['weeks']);
+    }
+
+    /**
+     * Detected trips are entries of one way each.
+     *
+     * @return iterable<string, array{list<array{string, string, string}>, int, int}>
+     */
+    public static function familyWays(): iterable
+    {
+        $home = static fn (string $day) => [$day, 'flat', 'family'];
+        $back = static fn (string $day) => [$day, 'family', 'flat'];
+
+        // [day, from, to] => weeks that count, ways back
+        yield 'back on Monday of the next week' => [[$home('2026-03-06'), $back('2026-03-09')], 1, 1];
+        yield 'two weekends' => [[$home('2026-03-06'), $back('2026-03-09'), $home('2026-03-13'), $back('2026-03-16')], 2, 2];
+        yield 'entered in another order' => [[$back('2026-03-16'), $home('2026-03-13'), $back('2026-03-09'), $home('2026-03-06')], 2, 2];
+        yield 'a way home was not detected' => [[$home('2026-03-06'), $back('2026-03-08'), $back('2026-03-15'), $home('2026-03-20')], 3, 1];
+        yield 'the first way home was not detected' => [[$back('2026-03-08'), $home('2026-03-13'), $back('2026-03-15'), $home('2026-03-20')], 3, 1];
+        yield 'mostly ways back were detected' => [[$home('2026-03-06'), $back('2026-03-08'), $back('2026-03-15'), $back('2026-03-22')], 3, 1];
+        yield 'the year starts with a way back' => [[$back('2026-01-04'), $home('2026-01-09'), $back('2026-01-11'), $home('2026-01-16'), $back('2026-01-18')], 3, 2];
+        yield 'back from elsewhere' => [[$home('2026-03-06'), ['2026-03-09', 'grandparents', 'flat']], 1, 1];
+        yield 'without places' => [[['2026-03-06', '', ''], ['2026-03-13', '', '']], 2, 0];
+    }
+
+    /**
+     * @dataProvider familyWays
+     *
+     * @param list<array{string, string, string}> $ways
+     */
+    public function testWaysBackDoNotCountAgain(array $ways, int $weeks, int $back): void
+    {
+        $trips = array_map(fn (array $way) => $this->family($way[0], 300)->setStartLocation($way[1])->setDestination($way[2]), $ways);
+
+        $family = $this->calculator()->summarize($trips, 2026, TaxProfile::EMPLOYEE)['family'];
+
+        self::assertSame([$weeks, $back, $weeks * 114.0], [$family['weeks'], $family['back'], $family['amount']]);
     }
 
     public function testFamilyTripsHaveNoAnnualCap(): void
@@ -103,10 +139,23 @@ class TaxTest extends TestCase
         $car = (new Vehicle())->setType(VehicleType::OWN_CAR)->setBusinessAsset(true)->setPrivateUse(PrivateUseMethod::ONE_PERCENT)->setListPrice(60000);
         $trips = [$this->family('2026-03-06', 300)->setAssignedVehicle($car), $this->family('2026-03-07', 300)->setAssignedVehicle($car)];
 
-        $use = $this->calculator()->summarize($trips, 2026)['private_use'][0];
+        $summary = $this->calculator()->summarize($trips, 2026);
         // 60000 € × 0.002 % × 600 km = 720 €, minus one trip of 300 × 0.38 = 114 €
-        self::assertSame(606.0, $use['family_addition']);
-        self::assertNull($use['commute_addition']);
+        self::assertSame(606.0, $summary['private_use'][0]['family_addition']);
+        self::assertNull($summary['private_use'][0]['commute_addition']);
+        // that already contains the allowance, so it must not be deducted a second time
+        self::assertSame([1, 1, 0.0], [$summary['family']['weeks'], $summary['family']['business_asset'], $summary['family']['amount']]);
+        self::assertSame(0.0, $summary['total']);
+    }
+
+    public function testOneFamilyTripAWeekWithTwoCarsOfTheBusiness(): void
+    {
+        $car = static fn () => (new Vehicle())->setType(VehicleType::OWN_CAR)->setBusinessAsset(true)->setPrivateUse(PrivateUseMethod::ONE_PERCENT)->setListPrice(60000);
+        $trips = [$this->family('2026-03-06', 300)->setAssignedVehicle($car()), $this->family('2026-03-08', 300)->setAssignedVehicle($car())];
+
+        $additions = array_column($this->calculator()->summarize($trips, 2026)['private_use'], 'family_addition');
+        // 360 € each, the allowance of the week only once
+        self::assertSame([246.0, 360.0], $additions);
     }
 
     public function testCommuteOverrideFromSettings(): void

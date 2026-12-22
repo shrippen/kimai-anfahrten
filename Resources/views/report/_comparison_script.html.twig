@@ -1,13 +1,18 @@
-{# Bars of _comparison.html.twig, with Kimai's Chart.js (encore entry "chart"). The year before is grey: it is the yardstick. #}
+{#
+    Bars of _comparison.html.twig, with Kimai's Chart.js (encore entry "chart"). Colours: the theme's data series in
+    their order (Knust: --knust-d1, -d2, see its PLUGINS.md), else Tabler.
+#}
 {% set names = [] %}
 {% for month in 1..12 %}{% set names = names|merge([date(comparison.year ~ '-' ~ month ~ '-01')|month_name]) %}{% endfor %}
 <script>
     document.addEventListener('kimai.initialized', function () {
         const theme = getComputedStyle(document.body);
-        const color = (name) => theme.getPropertyValue(name).trim();
+        const color = (...names) => names.map((name) => theme.getPropertyValue(name).trim()).find((value) => value !== '');
         const months = {{ names|json_encode|raw }};
-        const km = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 });
-        const bars = (label, data, fill) => ({ label: label, data: data, backgroundColor: fill, borderRadius: 4, maxBarThickness: 18 });
+        // Kimai writes the language as de_CH, Intl wants de-CH
+        const language = document.documentElement.lang.replace(/_/g, '-') || undefined;
+        const km = new Intl.NumberFormat(language, { maximumFractionDigits: 0 });
+        const bars = (label, data, fill) => ({ label: label, data: data, backgroundColor: fill, maxBarThickness: 18 });
         const axis = (title, grid) => ({
             title: { display: true, text: title, color: color('--tblr-secondary-color') },
             ticks: { color: color('--tblr-secondary-color') },
@@ -24,8 +29,8 @@
             data: {
                 labels: months,
                 datasets: [
-                    bars('{{ comparison.previous_year }}', {{ comparison.months.previous|json_encode|raw }}, color('--tblr-secondary')),
-                    bars('{{ comparison.year }}', {{ comparison.months.current|json_encode|raw }}, color('--tblr-primary')),
+                    bars('{{ comparison.previous_year }}', {{ comparison.months.previous|json_encode|raw }}, color('--knust-d2', '--tblr-secondary')),
+                    bars('{{ comparison.year }}', {{ comparison.months.current|json_encode|raw }}, color('--knust-d1', '--tblr-primary')),
                 ],
             },
             options: {

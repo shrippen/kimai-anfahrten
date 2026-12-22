@@ -15,16 +15,20 @@ class YearComparison
      *
      * @param array<string, mixed> $current see {@see TaxCalculator::summarize()}
      * @param array<string, mixed> $previous
-     * @return list<array{key: string, unit: 'km'|'money', current: float, previous: float, change: float}>
+     * @return list<array{key: string, unit: 'km'|'money', current: float, previous: float, change: float, uncounted: bool}>
+     *     uncounted = one of the years has such trips but does not count them (Familienheimfahrten before 2026)
      */
     public function rows(array $current, array $previous): array
     {
         $values = self::values($current);
         $before = self::values($previous);
 
+        $uncounted = !$current['family']['proven'] && $current['family']['trips'] > 0 || !$previous['family']['proven'] && $previous['family']['trips'] > 0;
+
         $rows = [];
         foreach ($values as $key => $value) {
-            if ($value === 0.0 && $before[$key] === 0.0) {
+            $isUncounted = $uncounted && str_starts_with($key, 'family');
+            if ($value === 0.0 && $before[$key] === 0.0 && !$isUncounted) {
                 continue;
             }
             $rows[] = [
@@ -33,6 +37,7 @@ class YearComparison
                 'current' => $value,
                 'previous' => $before[$key],
                 'change' => round($value - $before[$key], 2),
+                'uncounted' => $isUncounted,
             ];
         }
 

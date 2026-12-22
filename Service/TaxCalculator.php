@@ -240,7 +240,7 @@ class TaxCalculator
                 // list price rounded down to full hundred euros (R 8.1 Abs. 9 Nr. 1 LStR)
                 $base = floor($vehicle->getListPrice() * $vehicle->getListPriceFactor() / 100) * 100;
                 $row['one_percent'] = round($base * 0.01 * $months, 2);
-                $row['family_addition'] = $this->familyAddition($vehicleTrips, $base, $rates);
+                $row['family_addition'] = $this->familyCalculator->nonDeductible($trips, $vehicle, $base, $rates);
 
                 if ($commuteDays !== []) {
                     // § 4 Abs. 5 Satz 1 Nr. 6 Satz 3 EStG: 0.03 % × list price × distance × months,
@@ -255,23 +255,6 @@ class TaxCalculator
         }
 
         return $result;
-    }
-
-    /**
-     * § 4 Abs. 5 Satz 1 Nr. 6 Satz 3 EStG: 0.002 % × list price × distance of every Familienheimfahrt, minus the
-     * Entfernungspauschale, is not deductible.
-     *
-     * @param Trip[] $trips trips of one vehicle
-     */
-    private function familyAddition(array $trips, float $listPrice, TaxRates $rates): ?float
-    {
-        $km = array_map(static fn (Trip $trip) => floor($trip->getDistanceKm()), array_filter($trips, static fn (Trip $trip) => $trip->getPurpose() === TripPurpose::FAMILY));
-        $family = $this->familyCalculator->summarize($trips, $rates, TaxProfile::SELF_EMPLOYED);
-        if ($km === [] || !$family['proven']) {
-            return null;
-        }
-
-        return round(max(0.0, $listPrice * 0.00002 * array_sum($km) - $family['amount']), 2);
     }
 
     public static function monthsInUse(Vehicle $vehicle, int $year): int

@@ -14,6 +14,9 @@ use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
  */
 class OvernightVisitChecker
 {
+    /** @var array<int, true> users whose Dawarich did not answer: not asked again for every night of the year */
+    private array $unreachable = [];
+
     public function __construct(
         private readonly DawarichClient $dawarichClient,
         private readonly MileageConfiguration $configuration,
@@ -48,7 +51,7 @@ class OvernightVisitChecker
     public function check(User $user, Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure, array $homeAndWork): ?bool
     {
         $at = $leg->getEndCoordinates() ?? ($leg->getEndPlace() !== null ? [$leg->getEndPlace()->getLatitude(), $leg->getEndPlace()->getLongitude()] : null);
-        if ($at === null) {
+        if ($at === null || isset($this->unreachable[$user->getId()])) {
             return null;
         }
 
@@ -56,6 +59,8 @@ class OvernightVisitChecker
             $visits = $this->dawarichClient->fetchVisits($user, $arrival->modify('-1 hour'), $departure);
             $timezone = $user->getDateTimezone();
         } catch (\Exception) {
+            $this->unreachable[$user->getId()] = true;
+
             return null;
         }
 
