@@ -22,7 +22,7 @@ use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
  */
 class SuggestionService
 {
-    /** A way back is looked for this many days after the way home, e.g. after a long holiday. */
+    /** The other way of a Familienheimfahrt is looked for within this many days, e.g. for a long holiday. */
     private const MAX_DAYS_AT_HOME = 60;
 
     public function __construct(
@@ -165,8 +165,8 @@ class SuggestionService
 
     /**
      * Creates the trip. A second commute on the same day (the way back) is merged into
-     * the existing one, because the Entfernungspauschale is granted once per day; so is the way back of a
-     * Familienheimfahrt, whenever it was.
+     * the existing one, because the Entfernungspauschale is granted once per day; so is the other
+     * way of a Familienheimfahrt, days before or after.
      */
     public function accept(TripSuggestion $suggestion, TripPurpose $purpose, VehicleType $vehicle): Trip
     {
@@ -188,7 +188,7 @@ class SuggestionService
 
         $existing = match ($purpose) {
             TripPurpose::COMMUTE => $this->commuteOf($user, $suggestion->getDate()),
-            TripPurpose::FAMILY => $this->wayHome($user, $suggestion),
+            TripPurpose::FAMILY => $this->otherWay($user, $suggestion),
             default => null,
         };
         if ($existing !== null) {
@@ -250,26 +250,50 @@ class SuggestionService
     }
 
     /**
-     * The Familienheimfahrt whose way back the suggestion is: the last one before it, if the suggestion ends where
-     * that one started, e.g. Friday flat → family, Sunday family → flat. Days in between do not matter.
+     * The Familienheimfahrt whose other way the suggestion is, e.g. Friday flat → family, Monday family → flat, in
+     * whatever order they are accepted: the nearest trip before, else after it, that goes the opposite way and has no
+     * accepted suggestion for this way yet.
      */
-    private function wayHome(User $user, TripSuggestion $suggestion): ?Trip
+    private function otherWay(User $user, TripSuggestion $suggestion): ?Trip
     {
-        $last = null;
-        $from = $suggestion->getDate()->modify('-' . self::MAX_DAYS_AT_HOME . ' days');
-        foreach ($this->tripRepository->findByUserBetween($user, $from, $suggestion->getDate()) as $trip) {
-            $isLater = $last === null || [$trip->getDate(), $trip->getDepartureAt()] > [$last->getDate(), $last->getDepartureAt()];
-            if ($trip->getPurpose() === TripPurpose::FAMILY && $isLater) {
-                $last = $trip;
+        $day = $suggestion->getDate();
+        $trips = $this->tripRepository->findByUserBetween($user, $day->modify('-' . self::MAX_DAYS_AT_HOME . ' days'), $day->modify('+' . self::MAX_DAYS_AT_HOME . ' days'));
+
+        $before = [];
+        $after = [];
+        foreach ($trips as $trip) {
+            $start = $trip->getDepartureAt();
+            if ($start === null || $trip->getPurpose() !== TripPurpose::FAMILY || !$this->isOpenFor($trip, $suggestion)) {
+                continue;
+            }
+            $distance = $suggestion->getStartAt()->getTimestamp() - $start->getTimestamp();
+            $distance > 0 ? $before[$distance] = $trip : $after[-$distance] = $trip;
+        }
+        ksort($before);
+        ksort($after);
+
+        return array_values($before)[0] ?? array_values($after)[0] ?? null;
+    }
+
+    private function isOpenFor(Trip $trip, TripSuggestion $suggestion): bool
+    {
+        $isOpposite = self::isSamePlace($trip->getStartPlace(), $trip->getStartLocation(), $suggestion->getEndPlace(), $suggestion->getEndLabel())
+            && self::isSamePlace($trip->getEndPlace(), $trip->getDestination(), $suggestion->getStartPlace(), $suggestion->getStartLabel());
+        if (!$isOpposite) {
+            return false;
+        }
+        foreach ($this->suggestionRepository->findAcceptedAs($trip) as $accepted) {
+            if (self::isSamePlace($accepted->getStartPlace(), $accepted->getStartLabel(), $suggestion->getStartPlace(), $suggestion->getStartLabel())) {
+                return false;
             }
         }
 
-        if ($last === null || $last->getDepartureAt() >= $suggestion->getStartAt()) {
-            return null;
-        }
-        $samePlace = $last->getStartPlace() !== null && $last->getStartPlace() === $suggestion->getEndPlace();
+        return true;
+    }
 
-        return $samePlace || ($last->getStartLocation() !== null && $last->getStartLocation() === $suggestion->getEndLabel()) ? $last : null;
+    private static function isSamePlace(?Place $place, ?string $name, ?Place $other, ?string $otherName): bool
+    {
+        return ($place !== null && $place === $other) || ($name !== null && $name === $otherName);
     }
 
     public function dismiss(TripSuggestion $suggestion): void

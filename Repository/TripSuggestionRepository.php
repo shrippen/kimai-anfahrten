@@ -5,6 +5,7 @@ namespace KimaiPlugin\MileageBundle\Repository;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\TripSuggestion;
 use KimaiPlugin\MileageBundle\Enum\SuggestionStatus;
 
@@ -76,6 +77,16 @@ class TripSuggestionRepository extends ServiceEntityRepository
         }
 
         return $known;
+    }
+
+    /**
+     * The suggestions accepted as this trip, e.g. the way there and the way back.
+     *
+     * @return TripSuggestion[]
+     */
+    public function findAcceptedAs(Trip $trip): array
+    {
+        return $this->findBy(['trip' => $trip, 'status' => SuggestionStatus::ACCEPTED]);
     }
 
     public function save(TripSuggestion $suggestion, bool $flush = true): void
