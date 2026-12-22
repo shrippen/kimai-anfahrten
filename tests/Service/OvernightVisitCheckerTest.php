@@ -89,6 +89,21 @@ class OvernightVisitCheckerTest extends TestCase
         self::assertFalse($checker->check(new User(1), $leg, new \DateTimeImmutable('2026-04-02 12:00'), new \DateTimeImmutable('2026-04-03 14:00'), [$home]));
     }
 
+    public function testAnHttpErrorIsAnAnswer(): void
+    {
+        $timeout = new DawarichException('mileage.dawarich.error.connection', [], new TransportException('timeout'));
+        $failures = [$timeout, new DawarichException('mileage.dawarich.error.http', ['%status%' => 500]), $timeout, $timeout];
+        $dawarich = $this->createMock(DawarichClient::class);
+        // the fifth night is still asked for: never three requests in a row without an answer
+        $dawarich->expects(self::exactly(5))->method('fetchVisits')->willReturnOnConsecutiveCalls(...[...array_map(self::throwException(...), $failures), []]);
+        $checker = new OvernightVisitChecker($dawarich, new MileageConfiguration(new SystemConfiguration()), $this->createMock(PlaceRepository::class), new DistanceCalculator());
+        $home = (new Place())->setType(PlaceType::HOME)->setLatitude(52.52)->setLongitude(13.405);
+
+        foreach (['2026-03-02', '2026-04-02', '2026-05-02', '2026-06-02', '2026-07-02'] as $day) {
+            $checker->check(new User(1), (new Trip())->setEndCoordinates(53.54, 9.98), new \DateTimeImmutable($day . ' 12:00'), new \DateTimeImmutable($day . ' 14:00 +1 day'), [$home]);
+        }
+    }
+
     public function testVisitOverMidnight(): void
     {
         // hotel next to the customer, over night

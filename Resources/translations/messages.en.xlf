@@ -2064,7 +2064,7 @@
       </trans-unit>
       <trans-unit id="m518" resname="mileage.update_check_help">
         <source>mileage.update_check_help</source>
-        <target>Shows admins a note on "All trips" when there is a new version. Their browser asks shrippen.github.io at most once a day, without any details of this installation. Nothing is installed.</target>
+        <target>Shows system admins a note on "All trips" when there is a new version. Their browser asks shrippen.github.io at most once a day, without any details of this installation. Nothing is installed.</target>
       </trans-unit>
       <trans-unit id="m519" resname="mileage.logbook.km.family">
         <source>mileage.logbook.km.family</source>
