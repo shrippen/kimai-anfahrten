@@ -2108,7 +2108,7 @@
       </trans-unit>
       <trans-unit id="m529" resname="mileage.tax.corrections.hint">
         <source>mileage.tax.corrections.hint</source>
-        <target>Until version 0.11.0 this year came to another amount, closed months included: too much where there is a minus, too little where there is a plus. If you have an older printout or a tax return made with it, check these amounts.</target>
+        <target>Until version 0.11.0 this year came to another amount, closed months included: too much where there is a minus, too little where there is a plus. If you have an older printout or a tax return made with it, check these amounts. As long as nights are listed under "To review", they are provisional.</target>
       </trans-unit>
       <trans-unit id="m530" resname="mileage.tax.corrections.flight">
         <source>mileage.tax.corrections.flight</source>

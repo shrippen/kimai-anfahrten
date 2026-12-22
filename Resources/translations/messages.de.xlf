@@ -2108,7 +2108,7 @@
       </trans-unit>
       <trans-unit id="m529" resname="mileage.tax.corrections.hint">
         <source>mileage.tax.corrections.hint</source>
-        <target>Bis Version 0.11.0 ergab dieses Jahr einen anderen Betrag, auch in abgeschlossenen Monaten: bei Minus zu viel, bei Plus zu wenig. Hast du einen älteren Ausdruck oder eine Steuererklärung damit, prüfe diese Beträge.</target>
+        <target>Bis Version 0.11.0 ergab dieses Jahr einen anderen Betrag, auch in abgeschlossenen Monaten: bei Minus zu viel, bei Plus zu wenig. Hast du einen älteren Ausdruck oder eine Steuererklärung damit, prüfe diese Beträge. Solange unter „Zu prüfen“ Nächte stehen, sind sie vorläufig.</target>
       </trans-unit>
       <trans-unit id="m530" resname="mileage.tax.corrections.flight">
         <source>mileage.tax.corrections.flight</source>
