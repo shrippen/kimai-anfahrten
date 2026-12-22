@@ -48,6 +48,8 @@ class TaxTest extends TestCase
         self::assertEqualsWithDelta(11.25, $schedule->forYear(2021)->commuteAmount(35), 0.001);
         // 2026: 35 × 0.38 from the first km
         self::assertEqualsWithDelta(13.30, $schedule->forYear(2026)->commuteAmount(35), 0.001);
+        // 2027: unchanged
+        self::assertEqualsWithDelta(13.30, $schedule->forYear(2027)->commuteAmount(35), 0.001);
         // years outside the table use the nearest known year
         self::assertSame(0.38, $schedule->forYear(2031)->commuteRate);
         self::assertSame(0.30, $schedule->forYear(2015)->commuteRateFrom21);
