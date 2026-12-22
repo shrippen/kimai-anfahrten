@@ -239,8 +239,9 @@ class MealAllowanceCalculator
     /**
      * Days of a journey that nobody could confirm (Dawarich is silent, the home is unknown). They get no allowance, but
      * count for the three months: without them these would start later and the other days get too much.
+     * With an unknown home only nights at the destination do: after the way back they may have been at home.
      *
-     * @param array{start: \DateTimeImmutable, end: \DateTimeImmutable, key: ?string} $journey
+     * @param array{start: \DateTimeImmutable, end: \DateTimeImmutable, key: ?string, last: Trip} $journey
      * @return array<string, string> destination by day
      */
     private function uncheckedDays(array $journey, \DateTimeImmutable $departure, string $link, \DateTimeZone $timezone, MealRules $rules): array
@@ -251,7 +252,8 @@ class MealAllowanceCalculator
 
         $last = $departure->setTimezone($timezone)->setTime(0, 0);
         $away = (int) $journey['end']->setTimezone($timezone)->setTime(0, 0)->diff($last)->days;
-        if ($journey['key'] === null || !\in_array($link, ['review:unavailable', 'review:no_home'], true) || $away > $this->maxGapDays()) {
+        $isAway = $link === 'review:unavailable' || ($link === 'review:no_home' && self::destinationKey($journey['last']) === $journey['key']);
+        if ($journey['key'] === null || !$isAway || $away > $this->maxGapDays()) {
             return [];
         }
 

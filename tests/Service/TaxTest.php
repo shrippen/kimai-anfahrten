@@ -155,6 +155,20 @@ class TaxTest extends TestCase
         self::assertSame(0.0, $amount(OvernightCheck::CONFIRMED));
     }
 
+    public function testDaysAtAnUnknownHomeAreNoneAtTheCustomer(): void
+    {
+        // a day trip every Monday, each customer every fifth week: that break starts the three months again
+        $trips = [];
+        for ($week = 0, $monday = new \DateTimeImmutable('2025-01-06'); $week < 52; ++$week, $monday = $monday->modify('+7 days')) {
+            $customer = 'Kunde ' . $week % 5;
+            $trips[] = $this->journey($monday->format('Y-m-d'), 8, 10, 'Daheim', $customer);
+            $trips[] = $this->journey($monday->format('Y-m-d'), 18, 20, $customer, 'Daheim');
+        }
+        $summary = $this->calculator()->summarize($trips, 2025, timezone: new \DateTimeZone('UTC'));
+
+        self::assertSame([728.0, []], [$summary['meals']['amount'], $summary['corrections']]);
+    }
+
     public function testTheReportSaysWhatChangedInTheMeals(): void
     {
         $utc = new \DateTimeZone('UTC');
