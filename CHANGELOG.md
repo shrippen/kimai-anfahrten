@@ -14,6 +14,11 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 - Place type "Assembly point / access to the area of work" for employees without a regular place of work: detected trips from home to it are commutes, trips from there business trips (§ 9 (1) sentence 3 no. 4a sentence 3 EStG). Trips you already have stay as they are. API: new place type `assembly`.
 - Address search in the place dialog: type a street or name, or take the address of the chosen Kimai customer, and pick a hit. It asks your Dawarich, then the geocoding server of the settings. New setting "Search addresses with" (Dawarich, own server only, off); the default keeps what was asked before.
 - Provided meals (tax profile "employee"): tick breakfast, lunch and dinner per day in the tax report. They cut the meal allowance by 20 % and 40 % each of the allowance for a full day (§ 9 (4a) sentence 8 EStG), at most down to €0. In closed months this needs `edit_locked_mileage`. API: `meals.cut` in the tax summary (feature `mealCut`).
+- Places: the map stands beside the list and stays in view while you scroll; on small screens it stays above the list. Every place is shown as an area with its radius, a provisional one dashed, in the colour of its type.
+- Places: pointing at a row highlights its area, pointing at an area highlights its row and scrolls it into view. A click on an area opens the place if you may edit it. On touch screens the first tap highlights, the second opens.
+
+#### Improved
+- Places: the type is an icon now, and the radius has no column of its own; the map shows it with the name.
 
 #### Note
 - The meals are kept in a new table. After updating, run `bin/console kimai:reload -n` and then `bin/console kimai:bundle:mileage:install` (in Docker as `www-data`: `docker exec -u www-data …`). Without the table the trips, team and tax pages fail with an error.
@@ -33,6 +38,11 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 - Ortsart „Sammelpunkt / Zugang zum Einsatzgebiet“ für Arbeitnehmer ohne erste Tätigkeitsstätte: Erkannte Fahrten von zu Hause dorthin sind Arbeitswege, Fahrten von dort Dienstreisen (§ 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG). Vorhandene Fahrten bleiben, wie sie sind. API: neue Ortsart `assembly`.
 - Adresssuche im Ort-Dialog: Straße oder Namen eintippen oder die Adresse des gewählten Kimai-Kunden nehmen und einen Treffer wählen. Gefragt wird dein Dawarich, dann der Geocoding-Server der Einstellungen. Neue Einstellung „Adressen suchen mit“ (Dawarich, nur eigener Server, aus); der Standard fragt dieselben wie bisher.
 - Gestellte Mahlzeiten (Steuerprofil „Arbeitnehmer“): Frühstück, Mittag- und Abendessen im Steuerbericht je Tag ankreuzen. Sie kürzen die Verpflegungspauschale um 20 % und je 40 % der Pauschale für einen vollen Tag (§ 9 Abs. 4a Satz 8 EStG), höchstens auf 0 €. In abgeschlossenen Monaten braucht das `edit_locked_mileage`. API: `meals.cut` in der Steuerübersicht (Feature `mealCut`).
+- Orte: Die Karte steht neben der Liste und bleibt beim Scrollen im Blick, auf kleinen Bildschirmen über der Liste. Jeder Ort ist eine Fläche mit seinem Radius, ein vorläufiger gestrichelt, in der Farbe seiner Art.
+- Orte: Die Maus auf einer Zeile hebt die Fläche hervor, die Maus auf einer Fläche die Zeile und holt sie in Sicht. Ein Klick auf die Fläche öffnet den Ort, wenn du ihn bearbeiten darfst. Beim Tippen hebt der erste Tipp hervor, der zweite öffnet.
+
+#### Verbessert
+- Orte: Die Art ist jetzt ein Symbol, und der Radius hat keine eigene Spalte mehr; die Karte zeigt ihn beim Namen.
 
 #### Hinweis
 - Die Mahlzeiten liegen in einer neuen Tabelle. Nach dem Update `bin/console kimai:reload -n` und danach `bin/console kimai:bundle:mileage:install` ausführen (in Docker als `www-data`: `docker exec -u www-data …`). Ohne die Tabelle brechen Fahrten-, Team- und Steuerseite mit einem Fehler ab.

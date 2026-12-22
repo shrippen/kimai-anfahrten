@@ -548,6 +548,24 @@
 {%- endmacro %}
 
 {#
+    split(list, map)
+    Liste neben Karte (seit 0.10): ab xl nebeneinander, darunter die Karte über der Liste; Karte und Tabellenkopf bleiben
+    beim Scrollen stehen. Die Karte füllt ihre Spalte (eigene Höhen am Karten-Element weglassen).
+    Verknüpfung: Zeilen mit data-kpu-map-id="<id>", dazu im Skript der Seite, nach Leaflet und dem Kit:
+        map.fitBounds(KimaiPluginUi.MapList.bounds(items), {padding: [20, 20], maxZoom: 15});
+        new KimaiPluginUi.MapList(map, items);   // items: [{id, lat, lng, radius, label, color, provisional}]
+    Lädt die Tabelle per Ereignis neu, ersetzt Kimai auch die Karte: dann beides bei 'kimai.reloadedContent' neu anlegen.
+    Die Liste ist ab xl höchstens 600 px breit: wenige Spalten. Eine breitere Tabelle rollt waagerecht, ihr Kopf klebt dann nicht.
+    Beispiel: {% set list %}{{ parent() }}{% endset %}{{ kit.split(list, include('@…/_map.html.twig')) }}
+#}
+{% macro split(list, map) -%}
+    <div class="kpu-split">
+        <div class="kpu-split-list">{{ list }}</div>
+        <div class="kpu-split-map card">{{ map }}</div>
+    </div>
+{%- endmacro %}
+
+{#
     Tagesraster: bewusst NICHT im Kit. Das Wochenraster des Drehzettels (Tage × Stufen/Zuschläge) ist fachlich
     spezifisch und bleibt im Drehzettel-Plugin (siehe GUIDELINES.md, Abschnitt "Tagesraster").
 #}

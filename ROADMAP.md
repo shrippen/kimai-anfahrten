@@ -132,32 +132,32 @@ unabhängig davon. GUI-Regel beachten: alles Fehlende zuerst in Kante (`kimai/kn
 
 ### A — Seite „Orte“: Layout, Flächen, Hover
 
-- [ ] **Kante zuerst:** Kit-Makro `kpu-split` (Liste + Karte nebeneinander, Karte sticky, Umbruch unter `xl`),
+- [x] **Kante zuerst:** Kit-Makro `kpu-split` (Liste + Karte nebeneinander, Karte sticky, Umbruch unter `xl`),
       `kpu-map-area` (Kartenfläche: normal / hervorgehoben / vorläufig gestrichelt) mit Tokens `--knust-map-area-*`,
       Kit-JS für Kreise und Hover-Verknüpfung; danach `sync.sh` und `check-kit.sh`
-- [ ] **Layout:** ab `xl` Liste links (ca. 600 px) und Karte rechts, darunter Karte oben und Liste darunter
-- [ ] **Karte sticky in beiden Varianten:** breit klebt die Karte oben im Scrollbereich, die Liste scrollt daneben;
+- [x] **Layout:** ab `xl` Liste links (ca. 600 px) und Karte rechts, darunter Karte oben und Liste darunter
+- [x] **Karte sticky in beiden Varianten:** breit klebt die Karte oben im Scrollbereich, die Liste scrollt daneben;
       schmal bleibt die Karte oben stehen, die Liste scrollt darunter; Listenkopf klebt ebenfalls; Kartenhöhe unter `xl`
       fest und niedrig, damit die Liste Platz behält
-- [ ] **Spalten:** Name, Art, Adresse, Kunde. *Art* nur als Icon (`PlaceType::icon()`, Typname als Tooltip und
+- [x] **Spalten:** Name, Art, Adresse, Kunde. *Art* nur als Icon (`PlaceType::icon()`, Typname als Tooltip und
       `aria-label`, schmale Spalte); die Spalte *Radius* entfällt, der Radius steht im Popup des Ortes (anzeigen und
       einstellen) und als Fläche auf der Karte
-- [ ] **Orte als Flächen:** `L.circle([lat, lon], {radius})` statt nur Punkten (Dawarich-Areas sind Kreise, kein
+- [x] **Orte als Flächen:** `L.circle([lat, lon], {radius})` statt nur Punkten (Dawarich-Areas sind Kreise, kein
       Polygon nötig); Pin (`kpu-map-pin`) bleibt als Mittelpunkt; Farbe je Ortstyp aus `--knust-*`, zur Laufzeit gelesen;
       vorläufige Orte gestrichelt; `fitBounds` über die Kreisgrenzen (`circle.getBounds()`), nicht nur die Mittelpunkte;
-      `data-markers` wird `[lat, lon, name, radius, type, id]`, die Fahrtenkarte bleibt unverändert
-- [ ] **Hover in beide Richtungen:** Zeile hovern hebt die Fläche auf der Karte hervor (dickerer Rand, stärkere Füllung,
+      `data-areas` wird Objekte des Kits (`MapList`), die Fahrtenkarte bleibt unverändert
+- [x] **Hover in beide Richtungen:** Zeile hovern hebt die Fläche auf der Karte hervor (dickerer Rand, stärkere Füllung,
       größerer Pin, Name als Label); Fläche hovern hebt die Zeile in der Liste hervor (Hintergrund und Streifen in der
       Typfarbe). Zeilen bekommen `data-place-id`; gleiches Verhalten bei Tastaturfokus auf der Zeile
-- [ ] **`scrollIntoView` beim Hover auf der Karte:** liegt die hervorgehobene Zeile außerhalb des sichtbaren Bereichs der
+- [x] **`scrollIntoView` beim Hover auf der Karte:** liegt die hervorgehobene Zeile außerhalb des sichtbaren Bereichs der
       Liste, wird sie mit `scrollIntoView({block: 'nearest'})` in Sicht gebracht (kein Zentrieren, damit nichts springt).
       Nur bei Hover auf der Karte, nicht beim Hover in der Liste selbst; kurze Verzögerung (ca. 150 ms), damit
       Darüberwischen nicht durch die Liste ruckelt; `scroll-margin-top` für den klebenden Listenkopf (und unter `xl`
       für die klebende Karte), `behavior: 'auto'` bei `prefers-reduced-motion`; Zeile ist beim Scrollen nicht verdeckt
-- [ ] **Touch:** ohne Hover hebt ein Tippen auf eine Fläche die Zeile hervor und scrollt sie in Sicht; Tippen auf die
+- [x] **Touch:** ohne Hover hebt ein Tippen auf eine Fläche die Zeile hervor und scrollt sie in Sicht; Tippen auf die
       Zeile hebt die Fläche hervor. Klick auf eine Fläche öffnet wie ein Klick auf die Zeile den Popup des Ortes
-      *(zu bestätigen)*
-- [ ] **Tests und Abschluss:** E2E-Test (Layout ab `xl`, Karte bleibt beim Scrollen sichtbar, Hover in beide
+      (vom Eigentümer bestätigt)
+- [x] **Tests und Abschluss:** E2E-Test (Layout ab `xl`, Karte bleibt beim Scrollen sichtbar, Hover in beide
       Richtungen, `scrollIntoView` bei weggescrollter Zeile), `CHANGELOG.md`; Screenshots erst beim getaggten Release
       neu aufnehmen
 
