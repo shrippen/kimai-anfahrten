@@ -131,6 +131,30 @@ async function closedVehicles(browser) {
   await page.close();
 }
 
+// The year before beside the year: the same numbers as in its own report
+async function yearComparison(browser) {
+  section('Comparison with the year before');
+  const page = await login(browser, 'hans');
+  const report = async (year) => { await page.goto(`${BASE}/de/mileage/tax/${year}`); return page.locator('#mileage-comparison'); };
+  check(await (await report(2026)).count() === 0, 'no comparison without trips in the year before');
+  const post = (date, purpose, distanceKm) => api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date, purpose, distanceKm, vehicle: 'own_car', start: 'Wohnung', destination: 'Kunde' }) });
+  const ids = [];
+  for (const trip of [['2025-02-03', 'commute', 30], ['2025-03-04', 'business', 200], ['2025-10-07', 'business', 120]]) { ids.push((await (await post(...trip)).json()).id); }
+  const { total } = await (await api('hans', '/api/mileage/tax/2025')).json();
+  const card = await report(2026);
+  const row = (await card.locator('tr.fw-bold td').allInnerTexts()).map((text) => text.replace(/[^\d,-]/g, ''));
+  check(row[2] === total.toFixed(2).replace('.', ','), `year before is the total of its report (${row[2]})`);
+  await page.waitForFunction(() => window.Chart && Chart.getChart('mileage-year-chart'), null, { timeout: 5000 });
+  const chart = await page.evaluate(() => { const { data, options, legend } = Chart.getChart('mileage-year-chart'); return [legend.legendItems.map((item) => item.text), data.datasets[0].data[2], options.scales.y.title.text]; });
+  check(JSON.stringify(chart) === '[["2025","2026"],200,"km"]', 'chart with legend and axis title');
+  await page.locator('#mileage-comparison canvas').hover({ position: { x: 300, y: 120 } });
+  await page.screenshot({ path: SHOTS + '/year-comparison.png', fullPage: true });
+  await page.goto(`${BASE}/de/mileage/tax/2026?format=print`);
+  check(await page.locator('#mileage-comparison').count() === 0, 'not in print');
+  await page.close();
+  for (const id of ids) { await api('hans', `/api/mileage/trips/${id}`, { method: 'DELETE' }); }
+}
+
 // Two trips of one week: the tax report counts one
 async function familyTrips(browser) {
   section('Trips home to the family');
@@ -230,6 +254,7 @@ async function closedMonths(browser) {
   await closedRentals(browser);
   await closedVehicles(browser);
   await familyTrips(browser);
+  await yearComparison(browser);
   await providedMeals(browser);
   await addressSearch(browser);
 }

@@ -2002,6 +2002,62 @@
         <source>mileage.tax.family.footer</source>
         <target>Entfernungspauschale je Entfernungskilometer zwischen eigenem Hausstand und Arbeitsort, ohne 4.500-€-Grenze (§ 9 Abs. 1 Satz 3 Nr. 5 EStG). Höhere Kosten für Bahn und Bus sowie Unterkunft und Umzug rechnet das Plugin nicht. Gezählt wird die Woche, in der die Fahrt beginnt.</target>
       </trans-unit>
+      <trans-unit id="m503" resname="mileage.tax.compare.title">
+        <source>mileage.tax.compare.title</source>
+        <target>Vergleich mit %year%</target>
+      </trans-unit>
+      <trans-unit id="m504" resname="mileage.tax.compare.running">
+        <source>mileage.tax.compare.running</source>
+        <target>%year% läuft noch, %previous% ist ein ganzes Jahr.</target>
+      </trans-unit>
+      <trans-unit id="m505" resname="mileage.tax.compare.change">
+        <source>mileage.tax.compare.change</source>
+        <target>Änderung</target>
+      </trans-unit>
+      <trans-unit id="m506" resname="mileage.tax.compare.commute_km">
+        <source>mileage.tax.compare.commute_km</source>
+        <target>Arbeitsweg, einfache Entfernung</target>
+      </trans-unit>
+      <trans-unit id="m507" resname="mileage.tax.compare.family_km">
+        <source>mileage.tax.compare.family_km</source>
+        <target>Familienheimfahrten, einfache Entfernung</target>
+      </trans-unit>
+      <trans-unit id="m508" resname="mileage.tax.compare.business_km">
+        <source>mileage.tax.compare.business_km</source>
+        <target>Dienstreisen, gefahrene km</target>
+      </trans-unit>
+      <trans-unit id="m509" resname="mileage.tax.compare.commute">
+        <source>mileage.tax.compare.commute</source>
+        <target>Entfernungspauschale</target>
+      </trans-unit>
+      <trans-unit id="m510" resname="mileage.tax.compare.family">
+        <source>mileage.tax.compare.family</source>
+        <target>Familienheimfahrten</target>
+      </trans-unit>
+      <trans-unit id="m511" resname="mileage.tax.compare.business">
+        <source>mileage.tax.compare.business</source>
+        <target>Fahrtkosten Dienstreisen</target>
+      </trans-unit>
+      <trans-unit id="m512" resname="mileage.tax.compare.meals">
+        <source>mileage.tax.compare.meals</source>
+        <target>Verpflegungsmehraufwand</target>
+      </trans-unit>
+      <trans-unit id="m513" resname="mileage.tax.compare.total">
+        <source>mileage.tax.compare.total</source>
+        <target>Summe</target>
+      </trans-unit>
+      <trans-unit id="m514" resname="mileage.tax.compare.months">
+        <source>mileage.tax.compare.months</source>
+        <target>Gefahrene km je Monat, ohne Privatfahrten</target>
+      </trans-unit>
+      <trans-unit id="m515" resname="mileage.tax.compare.month">
+        <source>mileage.tax.compare.month</source>
+        <target>Monat</target>
+      </trans-unit>
+      <trans-unit id="m516" resname="mileage.tax.compare.as_table">
+        <source>mileage.tax.compare.as_table</source>
+        <target>Monate als Tabelle</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

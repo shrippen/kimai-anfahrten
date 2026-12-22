@@ -1,0 +1,44 @@
+{# Bars of _comparison.html.twig, with Kimai's Chart.js (encore entry "chart"). The year before is grey: it is the yardstick. #}
+{% set names = [] %}
+{% for month in 1..12 %}{% set names = names|merge([date(comparison.year ~ '-' ~ month ~ '-01')|month_name]) %}{% endfor %}
+<script>
+    document.addEventListener('kimai.initialized', function () {
+        const theme = getComputedStyle(document.body);
+        const color = (name) => theme.getPropertyValue(name).trim();
+        const months = {{ names|json_encode|raw }};
+        const km = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 });
+        const bars = (label, data, fill) => ({ label: label, data: data, backgroundColor: fill, borderRadius: 4, maxBarThickness: 18 });
+        const axis = (title, grid) => ({
+            title: { display: true, text: title, color: color('--tblr-secondary-color') },
+            ticks: { color: color('--tblr-secondary-color') },
+            grid: { display: grid, color: color('--tblr-border-color') },
+        });
+        const x = axis({{ 'mileage.tax.compare.month'|trans|json_encode|raw }}, false);
+        x.ticks.callback = (value) => months[value].slice(0, 3);
+        const y = axis('km', true);
+        y.beginAtZero = true;
+        y.ticks.callback = (value) => km.format(value);
+
+        new Chart(document.getElementById('mileage-year-chart'), {
+            type: 'bar',
+            data: {
+                labels: months,
+                datasets: [
+                    bars('{{ comparison.previous_year }}', {{ comparison.months.previous|json_encode|raw }}, color('--tblr-secondary')),
+                    bars('{{ comparison.year }}', {{ comparison.months.current|json_encode|raw }}, color('--tblr-primary')),
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                interaction: { mode: 'index', intersect: false },
+                scales: { x: x, y: y },
+                plugins: {
+                    legend: { display: true, position: 'top', align: 'end', labels: { color: color('--tblr-body-color'), boxWidth: 12, boxHeight: 12 } },
+                    tooltip: { callbacks: { label: (item) => ' ' + item.dataset.label + ': ' + km.format(item.raw) + ' km' } },
+                },
+            },
+        });
+    });
+</script>

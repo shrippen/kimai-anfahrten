@@ -30,6 +30,7 @@
         @media print { .print-toolbar { display: none; } body { margin: 0; } }
     </style>
     {% block stylesheets %}{% endblock %}
+    {% block head %}{% endblock %}
 </head>
 <body>
     {% if not (pdf ?? false) %}<div class="print-toolbar"><button type="button" id="mileage-print">{{ 'mileage.logbook.print'|trans }}</button></div>{% endif %}

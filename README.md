@@ -73,6 +73,8 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 - **Sammelpunkt** oder Zugang zu einem weiträumigen Einsatzgebiet (für Arbeitnehmer ohne erste Tätigkeitsstätte) als Art
   eines Orts: Erkannte Fahrten von zu Hause dorthin sind Arbeitswege, Fahrten von dort zum Einsatz Dienstreisen
   (§ 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG)
+- **Vergleich mit dem Vorjahr**: Kilometer, Kosten und Pauschalen beider Jahre nebeneinander, dazu ein Diagramm der
+  gefahrenen km je Monat. Nur auf der Seite, nicht in Druck und PDF
 - **Familienheimfahrten** bei doppelter Haushaltsführung (ab 2026) als eigener Fahrtzweck: Entfernungspauschale für
   höchstens eine je Kalenderwoche, ohne 4.500-€-Deckel, nicht mit dem Firmenwagen eines Arbeitgebers; bei betrieblichen
   Fahrzeugen mit 1-%-Regel zeigt der Bericht den nicht abziehbaren Teil (0,002 %). Ein Eintrag steht für Hin- und

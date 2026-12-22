@@ -20,7 +20,8 @@
 {%- endmacro %}
 
 {% block stylesheets %}{{ parent() }}{% if not print %}{% include '@Mileage/_assets.html.twig' with {part: 'css'} %}{% endif %}{% endblock %}
-{% block javascripts %}{{ parent() }}{% if not print %}{% include '@Mileage/_assets.html.twig' with {part: 'js'} %}{% endif %}{% endblock %}
+{% block head %}{{ parent() }}{% if comparison is not null %}{{ encore_entry_script_tags('chart') }}{% endif %}{% endblock %}
+{% block javascripts %}{{ parent() }}{% if not print %}{% include '@Mileage/_assets.html.twig' with {part: 'js'} %}{% endif %}{% if comparison is not null %}{% include '@Mileage/report/_comparison_script.html.twig' %}{% endif %}{% endblock %}
 
 {% block print_title %}{{ 'mileage.menu.tax'|trans }} · {{ year }}{% endblock %}
 
@@ -75,6 +76,8 @@
             </div>
         </div>
     {% endif %}
+
+    {% if comparison is not null %}{% include '@Mileage/report/_comparison.html.twig' %}{% endif %}
 
     <div class="card mb-3">
         {{ _self.section((p ~ 'commute')|trans, (p ~ 'commute_hint')|trans) }}

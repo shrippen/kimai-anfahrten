@@ -2002,6 +2002,62 @@
         <source>mileage.tax.family.footer</source>
         <target>Distance allowance per kilometre between your own household and the place of work, without the €4,500 cap (§ 9 (1) sentence 3 no. 5 EStG). Higher costs of trains and buses, accommodation and moving are not part of it. The week in which the trip starts counts.</target>
       </trans-unit>
+      <trans-unit id="m503" resname="mileage.tax.compare.title">
+        <source>mileage.tax.compare.title</source>
+        <target>Compared with %year%</target>
+      </trans-unit>
+      <trans-unit id="m504" resname="mileage.tax.compare.running">
+        <source>mileage.tax.compare.running</source>
+        <target>%year% is still running, %previous% is a full year.</target>
+      </trans-unit>
+      <trans-unit id="m505" resname="mileage.tax.compare.change">
+        <source>mileage.tax.compare.change</source>
+        <target>Change</target>
+      </trans-unit>
+      <trans-unit id="m506" resname="mileage.tax.compare.commute_km">
+        <source>mileage.tax.compare.commute_km</source>
+        <target>Commute, one-way distance</target>
+      </trans-unit>
+      <trans-unit id="m507" resname="mileage.tax.compare.family_km">
+        <source>mileage.tax.compare.family_km</source>
+        <target>Trips home, one-way distance</target>
+      </trans-unit>
+      <trans-unit id="m508" resname="mileage.tax.compare.business_km">
+        <source>mileage.tax.compare.business_km</source>
+        <target>Business trips, km driven</target>
+      </trans-unit>
+      <trans-unit id="m509" resname="mileage.tax.compare.commute">
+        <source>mileage.tax.compare.commute</source>
+        <target>Distance allowance</target>
+      </trans-unit>
+      <trans-unit id="m510" resname="mileage.tax.compare.family">
+        <source>mileage.tax.compare.family</source>
+        <target>Trips home to the family</target>
+      </trans-unit>
+      <trans-unit id="m511" resname="mileage.tax.compare.business">
+        <source>mileage.tax.compare.business</source>
+        <target>Travel costs of business trips</target>
+      </trans-unit>
+      <trans-unit id="m512" resname="mileage.tax.compare.meals">
+        <source>mileage.tax.compare.meals</source>
+        <target>Meal allowances</target>
+      </trans-unit>
+      <trans-unit id="m513" resname="mileage.tax.compare.total">
+        <source>mileage.tax.compare.total</source>
+        <target>Total</target>
+      </trans-unit>
+      <trans-unit id="m514" resname="mileage.tax.compare.months">
+        <source>mileage.tax.compare.months</source>
+        <target>Km driven per month, without private trips</target>
+      </trans-unit>
+      <trans-unit id="m515" resname="mileage.tax.compare.month">
+        <source>mileage.tax.compare.month</source>
+        <target>Month</target>
+      </trans-unit>
+      <trans-unit id="m516" resname="mileage.tax.compare.as_table">
+        <source>mileage.tax.compare.as_table</source>
+        <target>Months as a table</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

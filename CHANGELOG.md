@@ -8,6 +8,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 ### English
 
 #### New
+- The tax report compares the year with the one before: kilometres, costs and allowances side by side, and a chart of the km per month. Print and PDF stay as they were.
 - Trip type "Trip home to the family" for a second household for work, from 2026 on: the distance allowance counts for at most one trip per calendar week, without the €4,500 cap, in a section of its own in the tax report (§ 9 (1) sentence 3 no. 5 EStG). One entry stands for the way there and back; if you accept a detected way back as such a trip, it joins the entry of the way there. API: new purpose `family`, `family` in the tax summary (feature `familyTrips`). Going back to an older version turns these trips into private ones.
 - Place type "Assembly point / access to the area of work" for employees without a regular place of work: detected trips from home to it are commutes, trips from there business trips (§ 9 (1) sentence 3 no. 4a sentence 3 EStG). Trips you already have stay as they are. API: new place type `assembly`.
 - Address search in the place dialog: type a street or name, or take the address of the chosen Kimai customer, and pick a hit. It asks your Dawarich, then the geocoding server of the settings. New setting "Search addresses with" (Dawarich, own server only, off); the default keeps what was asked before.
@@ -25,6 +26,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 ### Deutsch
 
 #### Neu
+- Der Steuerbericht vergleicht das Jahr mit dem Vorjahr: Kilometer, Kosten und Pauschalen nebeneinander, dazu ein Diagramm der km je Monat. Druck und PDF bleiben, wie sie waren.
 - Fahrtzweck „Familienheimfahrt“ bei doppelter Haushaltsführung, ab 2026: Die Entfernungspauschale zählt für höchstens eine Fahrt je Kalenderwoche, ohne die 4.500-€-Grenze, in einem eigenen Abschnitt im Steuerbericht (§ 9 Abs. 1 Satz 3 Nr. 5 EStG). Ein Eintrag steht für Hin- und Rückfahrt; eine erkannte Rückfahrt kommt beim Übernehmen als Familienheimfahrt zum Eintrag der Hinfahrt. API: neuer Fahrtzweck `family`, `family` in der Steuerübersicht (Feature `familyTrips`). Zurück auf eine ältere Version werden diese Fahrten zu Privatfahrten.
 - Ortsart „Sammelpunkt / Zugang zum Einsatzgebiet“ für Arbeitnehmer ohne erste Tätigkeitsstätte: Erkannte Fahrten von zu Hause dorthin sind Arbeitswege, Fahrten von dort Dienstreisen (§ 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG). Vorhandene Fahrten bleiben, wie sie sind. API: neue Ortsart `assembly`.
 - Adresssuche im Ort-Dialog: Straße oder Namen eintippen oder die Adresse des gewählten Kimai-Kunden nehmen und einen Treffer wählen. Gefragt wird dein Dawarich, dann der Geocoding-Server der Einstellungen. Neue Einstellung „Adressen suchen mit“ (Dawarich, nur eigener Server, aus); der Standard fragt dieselben wie bisher.

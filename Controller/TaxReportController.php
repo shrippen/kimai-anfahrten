@@ -6,6 +6,7 @@ use App\Controller\AbstractController;
 use App\Entity\User;
 use App\Pdf\HtmlToPdfConverter;
 use App\Repository\UserRepository;
+use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TaxProfile;
 use KimaiPlugin\MileageBundle\Repository\ProvidedMealsRepository;
@@ -16,6 +17,7 @@ use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use KimaiPlugin\MileageBundle\Service\OvernightVisitChecker;
 use KimaiPlugin\MileageBundle\Service\PlausibilityChecker;
 use KimaiPlugin\MileageBundle\Service\TaxCalculator;
+use KimaiPlugin\MileageBundle\Service\YearComparison;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -43,6 +45,7 @@ class TaxReportController extends AbstractController
         private readonly OvernightVisitChecker $overnightChecker,
         private readonly ProvidedMealsRepository $mealsRepository,
         private readonly MonthLockService $lockService,
+        private readonly YearComparison $yearComparison,
         private readonly TranslatorInterface $translator,
     ) {
     }
@@ -56,11 +59,9 @@ class TaxReportController extends AbstractController
         $trips = $this->tripRepository->findByUserAndYear($user, $year);
 
         $profile = TaxProfile::tryFrom((string) $request->query->get('profile')) ?? $this->configuration->getTaxProfile($user);
-        // The evaluation checks overnight stays against Dawarich visits (the other summaries do not ask Dawarich);
-        // that uses the user's Dawarich credentials, so only with the right to edit the trips.
-        $confirm = $this->canEditTripsOf($user) ? $this->overnightChecker->forUser($user) : null;
-        $summary = $this->taxCalculator->summarize($trips, $year, $profile, $user->getDateTimezone(), $confirm, $this->mealsRepository->findMeals($user, $year));
+        $summary = $this->summarize($user, $year, $profile, $trips);
         $format = (string) $request->query->get('format');
+        $print = $format === 'print' || $format === 'pdf';
 
         $userParam = $user === $this->getUser() ? null : $user->getId();
         $profiles = [];
@@ -95,7 +96,8 @@ class TaxReportController extends AbstractController
                 $this->plausibilityChecker->check($user, $year, $trips),
                 $this->plausibilityChecker->checkBookkeeping($user, $year, $trips)
             ),
-            'print' => $format === 'print' || $format === 'pdf',
+            'print' => $print,
+            'comparison' => $print ? null : $this->compare($user, $year, $profile, $trips, $summary),
         ];
 
         if ($format === 'pdf') {
@@ -109,6 +111,42 @@ class TaxReportController extends AbstractController
         }
 
         return $this->render('@Mileage/report/tax.html.twig', $context);
+    }
+
+    /**
+     * The statement of one year, the same for the report and as the year before in the next one.
+     *
+     * @param Trip[] $trips trips of the year
+     * @return array<string, mixed>
+     */
+    private function summarize(User $user, int $year, TaxProfile $profile, array $trips): array
+    {
+        // The evaluation checks overnight stays against Dawarich visits (the other summaries do not ask Dawarich);
+        // that uses the user's Dawarich credentials, so only with the right to edit the trips.
+        $confirm = $this->canEditTripsOf($user) ? $this->overnightChecker->forUser($user) : null;
+
+        return $this->taxCalculator->summarize($trips, $year, $profile, $user->getDateTimezone(), $confirm, $this->mealsRepository->findMeals($user, $year));
+    }
+
+    /**
+     * @param Trip[] $trips
+     * @param array<string, mixed> $summary
+     * @return array<string, mixed>|null see report/_comparison.html.twig, null without trips in the year before
+     */
+    private function compare(User $user, int $year, TaxProfile $profile, array $trips, array $summary): ?array
+    {
+        $before = $this->tripRepository->findByUserAndYear($user, $year - 1);
+        if ($before === []) {
+            return null;
+        }
+
+        return [
+            'year' => $year,
+            'previous_year' => $year - 1,
+            'running' => $year === (int) date('Y'),
+            'rows' => $this->yearComparison->rows($summary, $this->summarize($user, $year - 1, $profile, $before)),
+            'months' => ['current' => $this->yearComparison->kmPerMonth($trips), 'previous' => $this->yearComparison->kmPerMonth($before)],
+        ];
     }
 
     /**

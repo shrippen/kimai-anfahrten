@@ -22,7 +22,7 @@ and console commands all work on the same trips.
 | `Doctrine/` | The guards on every write, whatever the way in: a closed month stays closed, every change to a trip is recorded (`TripAuditListener`); the Dawarich key is stored apart from the user's preferences (`DawarichKeyListener`). |
 | `Service/` | The work. Today one flat folder; in the target grouped by kind: |
 | – trips | Use cases on trips and their rights: defaults of a new trip, commutes, receipts on disk, month locks, who sees and approves whose trips (`TripService`, `CommuteGenerator`, `AttachmentStorage`, `MonthLockService`, `TeamService`). |
-| – tax | The calculation, pure: rates per year, yearly statement, meal allowances, rental cost shares, logbook checks. Beside it the plausibility check before the tax return, which reads the database. |
+| – tax | The calculation, pure: rates per year, yearly statement and its comparison with the year before, meal allowances, rental cost shares, logbook checks. Beside it the plausibility check before the tax return, which reads the database. |
 | – detection | From GPS history to suggestions and from suggestions to trips: tracks, places, timesheets, the daily automatic run. |
 | – outside servers | The only code that talks to another server: `DawarichClient`, `GeocoderClient`, and `AddressFinder`, which picks one of them for an address; the key in `DawarichKeyStore`. |
 | – import, export | Trips from and to CSV and plain arrays (`TripCsvImporter`, the three `…CsvExporter`, `TripMapper`); `CsvFile` holds the format of every CSV file. |
