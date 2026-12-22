@@ -142,7 +142,7 @@ class ClosedAmountService
     public function deleteTouchesClosed(Place|Rental|Trip $record): bool
     {
         return match (true) {
-            $record instanceof Place => $this->hasClosedTripAt($record) || ($record->getType()->isBase() && !$this->hasTwin($record) && $this->closedMonths($record->getUser()) !== []),
+            $record instanceof Place => $this->hasClosedTripAt($record) || ($record->getType()->isBase() && $this->baseIsNeeded($record)),
             $record instanceof Rental => $this->lockService->isRentalLocked($record),
             $record instanceof Trip => $this->lockService->isTripLocked($record) || ($record->getRental() !== null && $this->hasClosedTrip($record->getRental())),
         };
@@ -196,10 +196,9 @@ class ClosedAmountService
             return $this->closedMonths($place->getUser()) !== [];
         }
 
-        // trips entered by hand know the home by its name only, e.g. "Home" or "Home, Main Street 1"
         $old = (new Place())->setName((string) $before['name'])->setAddress($before['address']);
-        $was = [$old->getName(), $old->getLabel()];
-        $is = [$place->getName(), $place->getLabel()];
+        $was = self::names($old);
+        $is = self::names($place);
 
         return $this->hasClosedTripTo($place->getUser(), [...array_diff($was, $is), ...array_diff($is, $was)]);
     }
@@ -246,7 +245,7 @@ class ClosedAmountService
     }
 
     /**
-     * @param list<string|null> $names
+     * @param array<string|null> $names
      */
     private function hasClosedTripTo(?User $user, array $names): bool
     {
@@ -277,21 +276,43 @@ class ClosedAmountService
     }
 
     /**
-     * Whether another place says the same, e.g. one that was imported twice: then this one can go.
+     * Trips entered by hand know the home by one of these only.
+     *
+     * @return list<string|null> e.g. "Home" and "Home, Main Street 1"
      */
-    private function hasTwin(Place $place): bool
+    private static function names(Place $place): array
+    {
+        return [$place->getName(), $place->getLabel()];
+    }
+
+    /**
+     * A home or workplace can go when another place says the same, e.g. one that was imported twice, also to the trips
+     * that know it by its name.
+     */
+    private function baseIsNeeded(Place $place): bool
+    {
+        if ($this->closedMonths($place->getUser()) === []) {
+            return false;
+        }
+        $twins = $this->twins($place);
+
+        return $twins === [] || $this->hasClosedTripTo($place->getUser(), array_diff(self::names($place), ...array_map(self::names(...), $twins)));
+    }
+
+    /**
+     * @return list<Place>
+     */
+    private function twins(Place $place): array
     {
         $user = $place->getUser();
-        foreach ($user === null ? [] : $this->placeRepository->findByUser($user) as $other) {
-            if ($other !== $place && $other->getType() === $place->getType() && $other->getName() === $place->getName()
+
+        return array_values(array_filter(
+            $user === null ? [] : $this->placeRepository->findByUser($user),
+            static fn (Place $other) => $other !== $place && $other->getType() === $place->getType() && $other->getName() === $place->getName()
                 && abs($other->getLatitude() - $place->getLatitude()) < self::SAME_POSITION
                 && abs($other->getLongitude() - $place->getLongitude()) < self::SAME_POSITION
-                && $other->getRadius() >= $place->getRadius()) {
-                return true;
-            }
-        }
-
-        return false;
+                && $other->getRadius() >= $place->getRadius()
+        ));
     }
 
     /**

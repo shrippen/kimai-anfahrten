@@ -93,6 +93,12 @@ class ClosedAmountServiceTest extends TestCase
 
         self::assertTrue($this->service([$home])->deleteTouchesClosed($home));
         self::assertFalse($this->service([$home, $this->home(200)])->deleteTouchesClosed($home));
+        // trips entered by hand to "Zuhause, Weg 1" would no longer end at home
+        $other = $this->home()->setAddress('Weg 1');
+        $trip = (new Trip())->setDate(new \DateTimeImmutable('2026-07-07'))->setDestination('Zuhause, Weg 1');
+        self::assertTrue($this->service([$home, $other], [$trip], ['Zuhause, Weg 1'])->deleteTouchesClosed($other));
+        self::assertFalse($this->service([$home, $other])->deleteTouchesClosed($other));
+        self::assertFalse($this->service([$home, $other], [$trip])->deleteTouchesClosed($home));
         // it would leave a smaller home behind
         self::assertTrue($this->service([$home, $this->home(100)])->deleteTouchesClosed($home));
     }

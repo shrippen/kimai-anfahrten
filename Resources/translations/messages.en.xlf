@@ -2088,7 +2088,7 @@
       </trans-unit>
       <trans-unit id="m524" resname="mileage.place.kept">
         <source>mileage.place.kept</source>
-        <target>{0}No place stays twice.|{1}One place stays twice: a month is closed in a year with trips to it, or type or customer differ.|]1,Inf[%count% places stay twice: a month is closed in a year with trips to them, or type or customer differ.</target>
+        <target>{0}No place stays twice.|{1}One place stays twice: a month is closed in a year with trips to it, a trip of a closed month needs the name or address, or type or customer differ.|]1,Inf[%count% places stay twice: a month is closed in a year with trips to them, a trip of a closed month needs the name or address, or type or customer differ.</target>
       </trans-unit>
       <trans-unit id="m525" resname="mileage.trip.start_place">
         <source>mileage.trip.start_place</source>
