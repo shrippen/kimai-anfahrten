@@ -425,7 +425,7 @@ async function separateSteps(browser) {
     check(r.status() === 200, `${url} → ${r.status()}`);
   }
   await page.goto(BASE + '/de/profile/admin/prefs');
-  check((await page.content()).includes('mileage_tax_profile'), 'tax profile preference rendered');
+  check((await page.locator('body').innerText()).split('für alle Jahre').length === 4, 'tax profile and both addresses say that they count for all years');
 
   section('Sidebar');
   await page.goto(BASE + '/de/mileage/');

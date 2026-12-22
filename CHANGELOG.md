@@ -20,6 +20,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 
 #### Improved
 - Places: the type is an icon now, and the radius has no column of its own; the map shows it with the name.
+- Profile: the tax profile and the addresses say that they count for all years and that a change can also alter amounts of closed months.
 
 #### Note
 - The meals are kept in a new table, and the change history has two new columns. Going back to an older version removes its entries on vehicles, places and rentals. After updating, run `bin/console kimai:reload -n` and then `bin/console kimai:bundle:mileage:install` (in Docker as `www-data`: `docker exec -u www-data …`). Without them the trips, team and tax pages fail with an error.
@@ -60,6 +61,7 @@ release note (GitHub and Gitea) and its entry under "Changes" on the landing pag
 
 #### Verbessert
 - Orte: Die Art ist jetzt ein Symbol, und der Radius hat keine eigene Spalte mehr; die Karte zeigt ihn beim Namen.
+- Profil: Steuerprofil und Adressen sagen, dass sie für alle Jahre gelten und eine Änderung auch Beträge abgeschlossener Monate ändern kann.
 
 #### Hinweis
 - Die Mahlzeiten liegen in einer neuen Tabelle, und das Änderungsprotokoll hat zwei neue Spalten. Zurück auf eine ältere Version entfallen dessen Einträge zu Fahrzeugen, Orten und Mietvorgängen. Nach dem Update `bin/console kimai:reload -n` und danach `bin/console kimai:bundle:mileage:install` ausführen (in Docker als `www-data`: `docker exec -u www-data …`). Ohne sie brechen Fahrten-, Team- und Steuerseite mit einem Fehler ab.

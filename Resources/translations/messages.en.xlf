@@ -1004,7 +1004,7 @@
       </trans-unit>
       <trans-unit id="m253" resname="mileage_tax_profile_help">
         <source>mileage_tax_profile_help</source>
-        <target>Self-employed: business expenses. Employee: income-related expenses.</target>
+        <target>Self-employed: business expenses. Employee: income-related expenses. Counts for all years: a change can also alter amounts of closed months.</target>
       </trans-unit>
       <trans-unit id="m254" resname="mileage.tax.profile.self_employed">
         <source>mileage.tax.profile.self_employed</source>
@@ -2173,6 +2173,10 @@
       <trans-unit id="m545" resname="mileage.plausibility.rental_over_new_year">
         <source>mileage.plausibility.rental_over_new_year</source>
         <target>{1}One rental goes over New Year. If it has trips in both years, its costs are shared by kilometres; for the tax, the year in which you paid usually counts.|[0,Inf[%count% rentals go over New Year. If they have trips in both years, the costs are shared by kilometres; for the tax, the year in which you paid usually counts.</target>
+      </trans-unit>
+      <trans-unit id="m550" resname="mileage_address_help">
+        <source>mileage_address_help</source>
+        <target>Counts for all years: a change can also alter amounts of closed months.</target>
       </trans-unit>
     </body>
   </file>
