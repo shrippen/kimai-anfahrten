@@ -142,7 +142,7 @@ unabhängig davon. GUI-Regel beachten: alles Fehlende zuerst in Kante (`kimai/kn
       für die klebende Karte), `behavior: 'auto'` bei `prefers-reduced-motion`; Zeile ist beim Scrollen nicht verdeckt
 - [x] **Touch:** ohne Hover hebt ein Tippen auf eine Fläche die Zeile hervor und scrollt sie in Sicht; Tippen auf die
       Zeile hebt die Fläche hervor. Klick auf eine Fläche öffnet wie ein Klick auf die Zeile den Popup des Ortes
-      *(zu bestätigen)*
+      (vom Eigentümer bestätigt)
 - [x] **Tests und Abschluss:** E2E-Test (Layout ab `xl`, Karte bleibt beim Scrollen sichtbar, Hover in beide
       Richtungen, `scrollIntoView` bei weggescrollter Zeile), `CHANGELOG.md`; Screenshots erst beim getaggten Release
       neu aufnehmen
