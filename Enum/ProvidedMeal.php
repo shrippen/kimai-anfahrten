@@ -3,7 +3,7 @@
 namespace KimaiPlugin\MileageBundle\Enum;
 
 /**
- * A meal the traveller got from the employer or the host instead of paying for it.
+ * A meal the employer, or somebody on their behalf, provided on a business journey.
  */
 enum ProvidedMeal: string
 {

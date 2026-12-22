@@ -28,7 +28,8 @@ use KimaiPlugin\MileageBundle\Enum\TripPurpose;
  *   three months, a break of at least four weeks starts a new period
  *
  * - provided meals (from the employer or on their behalf) cut the day's allowance by 20 % (breakfast) and 40 %
- *   (lunch, dinner) of the rate for a full day, at most down to zero (§ 9 Abs. 4a Satz 8 EStG)
+ *   (lunch, dinner) of the rate for a full day, at most down to zero (§ 9 Abs. 4a Satz 8 EStG); employees only,
+ *   {@see TaxCalculator} passes none for the self-employed
  *
  * Deliberate simplification: what the traveller paid for a provided meal (Satz 10) does not lower the cut.
  */
@@ -152,7 +153,7 @@ class MealAllowanceCalculator
 
         $result = [];
         $streaks = [];
-        $totals = ['partial_days' => 0, 'full_days' => 0, 'excluded_days' => 0, 'cut' => 0.0, 'amount' => 0.0];
+        $totals = ['partial_days' => 0, 'full_days' => 0, 'excluded_days' => 0];
 
         foreach ($days as $date => $day) {
             $kind = $day['kind'] ?? ($day['hours'] > self::MIN_HOURS ? 'absence' : null);
@@ -179,12 +180,13 @@ class MealAllowanceCalculator
             }
 
             $amount = $threeMonth ? 0.0 : ($kind === 'full_day' ? $rates->mealFull : $rates->mealPartial);
-            $totals[$threeMonth ? 'excluded_days' : ($kind === 'full_day' ? 'full_days' : 'partial_days')]++;
-            $meals = $providedMeals[$date] ?? [];
-            $cut = self::mealCut($meals, $amount, $rates);
-            $amount = round($amount - $cut, 2);
-            $totals['cut'] += $cut;
-            $totals['amount'] += $amount;
+            if ($threeMonth) {
+                $totals['excluded_days']++;
+            } elseif ($kind === 'full_day') {
+                $totals['full_days']++;
+            } else {
+                $totals['partial_days']++;
+            }
 
             $result[] = [
                 'date' => $date,
@@ -194,12 +196,10 @@ class MealAllowanceCalculator
                 'destination' => $day['destination'],
                 'three_month' => $threeMonth,
                 'overnight' => $day['overnight'],
-                'meals' => $meals,
             ];
         }
 
-        return [
-            'days' => $result,
+        return self::cutMeals($result, $providedMeals, $rates) + [
             'review' => $review,
             'hint_home_work' => \in_array('no_home', array_column($review, 'reason'), true),
             'missing_times' => $missing,
@@ -207,18 +207,29 @@ class MealAllowanceCalculator
     }
 
     /**
-     * What the provided meals take off the allowance of a day, e.g. breakfast on a day of 14 €: 20 % of 28 € = 5.60 €.
+     * Takes the provided meals off the days and adds up, e.g. breakfast on a day of 14 €: 14 € - 20 % of 28 € = 8.40 €.
      *
-     * @param list<ProvidedMeal> $meals
+     * @param list<array{date: string, hours: float, kind: string, amount: float, destination: ?string, three_month: bool, overnight: ?string}> $days
+     * @param array<string, list<ProvidedMeal>> $providedMeals keyed by day ("YYYY-MM-DD")
+     * @return array{days: list<array{date: string, hours: float, kind: string, amount: float, destination: ?string, three_month: bool, overnight: ?string, meals: list<ProvidedMeal>}>, cut: float, amount: float}
      */
-    private static function mealCut(array $meals, float $allowance, TaxRates $rates): float
+    private static function cutMeals(array $days, array $providedMeals, TaxRates $rates): array
     {
-        $cut = 0.0;
-        foreach ($meals as $meal) {
-            $cut += $meal->cutShare() * $rates->mealFull;
+        $result = [];
+        $total = 0.0;
+        $amount = 0.0;
+        foreach ($days as $day) {
+            $meals = $providedMeals[$day['date']] ?? [];
+            $share = array_sum(array_map(static fn (ProvidedMeal $meal) => $meal->cutShare(), $meals));
+            $cut = min(round($share * $rates->mealFull, 2), $day['amount']);
+            $day['amount'] = round($day['amount'] - $cut, 2);
+
+            $result[] = $day + ['meals' => $meals];
+            $total += $cut;
+            $amount += $day['amount'];
         }
 
-        return min(round($cut, 2), $allowance);
+        return ['days' => $result, 'cut' => round($total, 2), 'amount' => round($amount, 2)];
     }
 
     /**
