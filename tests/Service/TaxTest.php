@@ -147,12 +147,6 @@ class TaxTest extends TestCase
         // 13 weeks of two days with 14 € each until the three months are over
         self::assertSame(364.0, $amount(OvernightCheck::CONFIRMED));
         self::assertSame(0.0, $amount(OvernightCheck::UNAVAILABLE));
-
-        // the same with an unknown home
-        foreach ($trips as $trip) {
-            $trip->setStartPlace(null)->setEndPlace(null);
-        }
-        self::assertSame(0.0, $amount(OvernightCheck::CONFIRMED));
     }
 
     public function testDaysAtAnUnknownHomeAreNoneAtTheCustomer(): void
@@ -167,6 +161,15 @@ class TaxTest extends TestCase
         $summary = $this->calculator()->summarize($trips, 2025, timezone: new \DateTimeZone('UTC'));
 
         self::assertSame([728.0, []], [$summary['meals']['amount'], $summary['corrections']]);
+
+        // a night at another customer every week, every fifth way back takes 9 hours: no customer twice, so all ten count
+        $trips = [];
+        for ($week = 0, $monday = new \DateTimeImmutable('2025-01-06'); $week < 50; ++$week, $monday = $monday->modify('+7 days')) {
+            $trips[] = $this->journey($monday->format('Y-m-d'), 14, 17, 'Daheim', 'Kunde ' . $week);
+            $trips[] = $this->journey($monday->modify('+1 day')->format('Y-m-d'), 9, $week % 5 === 0 ? 18 : 12, 'Kunde ' . $week, 'Daheim');
+        }
+
+        self::assertSame(140.0, $this->calculator()->summarize($trips, 2025, timezone: new \DateTimeZone('UTC'))['meals']['amount']);
     }
 
     public function testTheReportSaysWhatChangedInTheMeals(): void

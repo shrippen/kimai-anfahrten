@@ -1792,7 +1792,7 @@
       </trans-unit>
       <trans-unit id="m450" resname="mileage.meal.review_hint">
         <source>mileage.meal.review_hint</source>
-        <target>Nicht mitgezählt: Hier könnte eine mehrtägige Reise weitergehen. Wenn ja, bei der Fahrt davor „Übernachtung“ anhaken.</target>
+        <target>Nicht mitgezählt: Hier könnte eine mehrtägige Reise weitergehen. Wenn ja, bei der Fahrt davor „Übernachtung“ anhaken. Bis dahin kann die Verpflegung zu niedrig sein, wegen der Dreimonatsfrist auch zu hoch.</target>
       </trans-unit>
       <trans-unit id="m451" resname="mileage.meal.review.no_home">
         <source>mileage.meal.review.no_home</source>

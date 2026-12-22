@@ -1792,7 +1792,7 @@
       </trans-unit>
       <trans-unit id="m450" resname="mileage.meal.review_hint">
         <source>mileage.meal.review_hint</source>
-        <target>Not counted: a multi-day journey might continue here. If so, tick "overnight" on the trip before.</target>
+        <target>Not counted: a multi-day journey might continue here. If so, tick "overnight" on the trip before. Until then the meals can be too low, because of the three-month limit also too high.</target>
       </trans-unit>
       <trans-unit id="m451" resname="mileage.meal.review.no_home">
         <source>mileage.meal.review.no_home</source>

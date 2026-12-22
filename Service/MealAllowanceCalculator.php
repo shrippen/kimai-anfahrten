@@ -129,7 +129,7 @@ class MealAllowanceCalculator
             $link = $journey === null ? false : ($journey['open'] ? 'manual' : $this->link($journey, $trip, $timezone, $anchors, $confirmOvernight));
             if (\is_string($link) && str_starts_with($link, 'review:')) {
                 $review[] = ['date' => $dep->setTimezone($timezone)->format('Y-m-d'), 'reason' => substr($link, 7), 'destination' => $trip->getStartLocation()];
-                $unchecked += $this->uncheckedDays($journey, $dep, $link, $timezone, $rules);
+                $unchecked += self::uncheckedDays($journey, $dep, $link, $timezone, $rules);
             } elseif ($journey !== null && $link !== false) {
                 $journey['end'] = max($journey['end'], $arr);
                 $journey['open'] = $trip->isOvernight();
@@ -237,37 +237,26 @@ class MealAllowanceCalculator
     }
 
     /**
-     * Days of a journey that nobody could confirm (Dawarich is silent, the home is unknown). They get no allowance, but
+     * Days of a journey away from home that Dawarich did not confirm because it is silent. They get no allowance, but
      * count for the three months: without them these would start later and the other days get too much.
-     * With an unknown home only nights at the destination do: after the way back they may have been at home.
+     * With an unknown home nobody can tell which nights were away; the report says that the amount is uncertain.
      *
-     * @param array{start: \DateTimeImmutable, end: \DateTimeImmutable, key: ?string, last: Trip} $journey
+     * @param array{start: \DateTimeImmutable, end: \DateTimeImmutable, key: ?string} $journey
      * @return array<string, string> destination by day
      */
-    private function uncheckedDays(array $journey, \DateTimeImmutable $departure, string $link, \DateTimeZone $timezone, MealRules $rules): array
+    private static function uncheckedDays(array $journey, \DateTimeImmutable $departure, string $link, \DateTimeZone $timezone, MealRules $rules): array
     {
-        if ($rules === MealRules::UNTIL_0_11) {
+        if ($journey['key'] === null || $link !== 'review:unavailable' || $rules === MealRules::UNTIL_0_11) {
             return [];
         }
 
         $last = $departure->setTimezone($timezone)->setTime(0, 0);
-        $away = (int) $journey['end']->setTimezone($timezone)->setTime(0, 0)->diff($last)->days;
-        $isAway = $link === 'review:unavailable' || ($link === 'review:no_home' && self::destinationKey($journey['last']) === $journey['key']);
-        if ($journey['key'] === null || !$isAway || $away > $this->maxGapDays()) {
-            return [];
-        }
-
         $days = [];
         for ($day = $journey['start']->setTimezone($timezone)->setTime(0, 0); $day <= $last; $day = $day->modify('+1 day')) {
             $days[$day->format('Y-m-d')] = $journey['key'];
         }
 
         return $days;
-    }
-
-    private function maxGapDays(): int
-    {
-        return $this->configuration?->getJourneyMaxGapDays() ?? self::DEFAULT_MAX_GAP_DAYS;
     }
 
     /**
@@ -325,7 +314,7 @@ class MealAllowanceCalculator
         if ($home === null) {
             return 'review:no_home';
         }
-        if ((int) $arrived->diff($leaves)->days > $this->maxGapDays()) {
+        if ((int) $arrived->diff($leaves)->days > ($this->configuration?->getJourneyMaxGapDays() ?? self::DEFAULT_MAX_GAP_DAYS)) {
             return 'review:gap';
         }
 
