@@ -2088,7 +2088,7 @@
       </trans-unit>
       <trans-unit id="m524" resname="mileage.place.kept">
         <source>mileage.place.kept</source>
-        <target>{0}Kein Ort bleibt doppelt.|{1}Ein Ort bleibt doppelt: In einem Jahr mit Fahrten dorthin ist ein Monat abgeschlossen, ein Zuhause, eine Arbeitsstätte oder ein Sammelpunkt gilt auch für abgeschlossene Monate, oder Typ oder Kunde sind verschieden.|]1,Inf[%count% Orte bleiben doppelt: In einem Jahr mit Fahrten dorthin ist ein Monat abgeschlossen, ein Zuhause, eine Arbeitsstätte oder ein Sammelpunkt gilt auch für abgeschlossene Monate, oder Typ oder Kunde sind verschieden.</target>
+        <target>{0}Kein Ort bleibt doppelt.|{1}Ein Ort bleibt doppelt: In einem Jahr mit Fahrten dorthin ist ein Monat abgeschlossen, ein Zuhause, eine Arbeitsstätte oder ein Sammelpunkt gilt auch für abgeschlossene Monate, oder Typ, Zeitraum oder Kunde sind verschieden.|]1,Inf[%count% Orte bleiben doppelt: In einem Jahr mit Fahrten dorthin ist ein Monat abgeschlossen, ein Zuhause, eine Arbeitsstätte oder ein Sammelpunkt gilt auch für abgeschlossene Monate, oder Typ, Zeitraum oder Kunde sind verschieden.</target>
       </trans-unit>
       <trans-unit id="m525" resname="mileage.trip.start_place">
         <source>mileage.trip.start_place</source>
@@ -2124,7 +2124,7 @@
       </trans-unit>
       <trans-unit id="m536" resname="mileage.tax.corrections.meals_low">
         <source>mileage.tax.corrections.meals_low</source>
-        <target>Verpflegung für Reisen, die ohne bekanntes Zuhause fehlten</target>
+        <target>Verpflegung für Reisen, die ohne bekanntes Zuhause oder nach einem Umzug fehlten</target>
       </trans-unit>
       <trans-unit id="m537" resname="mileage.tax.corrections.open">
         <source>mileage.tax.corrections.open</source>
@@ -2152,7 +2152,7 @@
       </trans-unit>
       <trans-unit id="m539" resname="mileage.place.moved_help">
         <source>mileage.place.moved_help</source>
-        <target>Bist du umgezogen, lege einen neuen Ort an.</target>
+        <target>Bist du umgezogen, trage hier „Gilt bis“ ein und lege den neuen Ort an.</target>
       </trans-unit>
       <trans-unit id="m540" resname="mileage.place.locked">
         <source>mileage.place.locked</source>
@@ -2176,7 +2176,31 @@
       </trans-unit>
       <trans-unit id="m550" resname="mileage_address_help">
         <source>mileage_address_help</source>
-        <target>Gilt für alle Jahre: Eine Änderung kann auch Beträge abgeschlossener Monate ändern.</target>
+        <target>Gilt für alle Jahre: Eine Änderung kann auch Beträge abgeschlossener Monate ändern. Nach einem Umzug besser Orte vom Typ „Zuhause“ und „Arbeit“ mit „Gilt ab“ und „Gilt bis“ anlegen.</target>
+      </trans-unit>
+      <trans-unit id="m546" resname="mileage.place.valid_from">
+        <source>mileage.place.valid_from</source>
+        <target>Gilt ab</target>
+      </trans-unit>
+      <trans-unit id="m547" resname="mileage.place.valid_to">
+        <source>mileage.place.valid_to</source>
+        <target>Gilt bis</target>
+      </trans-unit>
+      <trans-unit id="m548" resname="mileage.place.valid_help">
+        <source>mileage.place.valid_help</source>
+        <target>Nur für Zuhause, Arbeitsstätte und Sammelpunkt, z. B. nach einem Umzug: am alten Ort „Gilt bis“, am neuen „Gilt ab“ eintragen. Leer heißt immer. Vor „Gilt ab“ zählen Nächte dort als Reise, trage also auch das frühere Zuhause ein.</target>
+      </trans-unit>
+      <trans-unit id="m549" resname="mileage.place.valid_locked">
+        <source>mileage.place.valid_locked</source>
+        <target>So würden sich Beträge abgeschlossener Monate ändern. Wähle einen Tag nach dem letzten abgeschlossenen Monat, öffne die Monate wieder oder bitte jemanden mit dem Recht dazu.</target>
+      </trans-unit>
+      <trans-unit id="m551" resname="mileage.place.no_home_before">
+        <source>mileage.place.no_home_before</source>
+        <target>Vor „Gilt ab“ gilt kein anderer Ort als Zuhause. Nächte hier vor diesem Tag zählen als Reise, wenn dein Zuhause im Profil steht, sonst stehen sie unter „Zu prüfen“. Lege auch das frühere Zuhause an, oder setze „Gilt ab“ auf den Tag, seit dem du hier wohnst.</target>
+      </trans-unit>
+      <trans-unit id="m552" resname="mileage.meal.review.moved">
+        <source>mileage.meal.review.moved</source>
+        <target>Umzug vor der nächsten Fahrt: Der Ort gilt erst ab einem späteren Tag. Wohntest oder arbeitetest du schon hier, setze „Gilt ab“ auf diesen Tag</target>
       </trans-unit>
     </body>
   </file>

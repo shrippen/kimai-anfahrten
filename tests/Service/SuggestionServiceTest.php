@@ -47,8 +47,9 @@ class SuggestionServiceTest extends TestCase
         $http = new MockHttpClient();
         $client = $dawarich ?? new DawarichClient($http, $config, new TrackAnalyzer($distance, new TransportModeFilter()));
 
-        $closed = $this->getMockBuilder(ClosedAmountService::class)->disableOriginalConstructor()->onlyMethods(['mayChange'])->getMock();
+        $closed = $this->getMockBuilder(ClosedAmountService::class)->disableOriginalConstructor()->onlyMethods(['mayChange', 'mayAdd'])->getMock();
         $closed->method('mayChange')->willReturn($mayChange);
+        $closed->method('mayAdd')->willReturn($mayChange);
 
         return new SuggestionService(
             $client,
@@ -65,6 +66,17 @@ class SuggestionServiceTest extends TestCase
             $merger ?? $this->createMock(PlaceMerger::class),
             $closed,
         );
+    }
+
+    public function testANewHomeIsJustAPlaceWhileAMonthIsClosed(): void
+    {
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([['id' => 1, 'name' => 'Zuhause', 'latitude' => 52.5, 'longitude' => 13.4, 'radius' => 150]]);
+        foreach ([[true, PlaceType::HOME], [false, PlaceType::OTHER]] as [$mayAdd, $type]) {
+            $places = $this->createMock(PlaceRepository::class);
+            $places->expects(self::once())->method('save')->with(self::callback(static fn (Place $place) => $place->getType() === $type));
+            self::assertSame(1, $this->service(dawarich: $dawarich, places: $places, mayChange: $mayAdd)->importAreas(new User(1))['imported']);
+        }
     }
 
     public function testAreaKeptAsPlaceIsImportedOnce(): void
@@ -172,7 +184,16 @@ class SuggestionServiceTest extends TestCase
     {
         $place = static fn (?PlaceType $type) => $type === null ? null : (new Place())->setType($type);
 
-        self::assertSame($expected, SuggestionService::guessPurpose($place($start), $place($end), $timesheet));
+        self::assertSame($expected, SuggestionService::guessPurpose($place($start), $place($end), $timesheet, new \DateTimeImmutable('2026-03-02')));
+    }
+
+    public function testTheWayFromAFormerHomeIsNoCommute(): void
+    {
+        $former = (new Place())->setType(PlaceType::HOME)->setValidTo(new \DateTimeImmutable('2026-02-28'));
+        $work = (new Place())->setType(PlaceType::WORK);
+
+        self::assertSame(TripPurpose::COMMUTE, SuggestionService::guessPurpose($former, $work, false, new \DateTimeImmutable('2026-02-28')));
+        self::assertSame(TripPurpose::BUSINESS, SuggestionService::guessPurpose($former, $work, false, new \DateTimeImmutable('2026-03-01')));
     }
 
     public function testGuessPlaceType(): void

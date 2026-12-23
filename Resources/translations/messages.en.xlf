@@ -2088,7 +2088,7 @@
       </trans-unit>
       <trans-unit id="m524" resname="mileage.place.kept">
         <source>mileage.place.kept</source>
-        <target>{0}No place stays twice.|{1}One place stays twice: a month is closed in a year with trips to it, a home, workplace or assembly point also counts for closed months, or type or customer differ.|]1,Inf[%count% places stay twice: a month is closed in a year with trips to them, a home, workplace or assembly point also counts for closed months, or type or customer differ.</target>
+        <target>{0}No place stays twice.|{1}One place stays twice: a month is closed in a year with trips to it, a home, workplace or assembly point also counts for closed months, or type, period or customer differ.|]1,Inf[%count% places stay twice: a month is closed in a year with trips to them, a home, workplace or assembly point also counts for closed months, or type, period or customer differ.</target>
       </trans-unit>
       <trans-unit id="m525" resname="mileage.trip.start_place">
         <source>mileage.trip.start_place</source>
@@ -2124,7 +2124,7 @@
       </trans-unit>
       <trans-unit id="m536" resname="mileage.tax.corrections.meals_low">
         <source>mileage.tax.corrections.meals_low</source>
-        <target>Meals of journeys that were missing because the home was unknown</target>
+        <target>Meals of journeys that were missing because the home was unknown or after a move</target>
       </trans-unit>
       <trans-unit id="m537" resname="mileage.tax.corrections.open">
         <source>mileage.tax.corrections.open</source>
@@ -2152,7 +2152,7 @@
       </trans-unit>
       <trans-unit id="m539" resname="mileage.place.moved_help">
         <source>mileage.place.moved_help</source>
-        <target>If you have moved, create a new place.</target>
+        <target>If you have moved, enter "Valid until" here and create the new place.</target>
       </trans-unit>
       <trans-unit id="m540" resname="mileage.place.locked">
         <source>mileage.place.locked</source>
@@ -2176,7 +2176,31 @@
       </trans-unit>
       <trans-unit id="m550" resname="mileage_address_help">
         <source>mileage_address_help</source>
-        <target>Counts for all years: a change can also alter amounts of closed months.</target>
+        <target>Counts for all years: a change can also alter amounts of closed months. After a move, better create places of the types "Home" and "Work" with "Valid from" and "Valid until".</target>
+      </trans-unit>
+      <trans-unit id="m546" resname="mileage.place.valid_from">
+        <source>mileage.place.valid_from</source>
+        <target>Valid from</target>
+      </trans-unit>
+      <trans-unit id="m547" resname="mileage.place.valid_to">
+        <source>mileage.place.valid_to</source>
+        <target>Valid until</target>
+      </trans-unit>
+      <trans-unit id="m548" resname="mileage.place.valid_help">
+        <source>mileage.place.valid_help</source>
+        <target>Only for the home, the workplace and the assembly point, e.g. after a move: enter "Valid until" at the old place and "Valid from" at the new one. Empty means always. Before "Valid from", nights there count as a journey, so enter the former home, too.</target>
+      </trans-unit>
+      <trans-unit id="m549" resname="mileage.place.valid_locked">
+        <source>mileage.place.valid_locked</source>
+        <target>This way, amounts of closed months would change. Choose a day after the last closed month, reopen the months or ask someone with the permission.</target>
+      </trans-unit>
+      <trans-unit id="m551" resname="mileage.place.no_home_before">
+        <source>mileage.place.no_home_before</source>
+        <target>No other place is your home before "Valid from". Nights here before that day count as a journey if your home is in the profile, otherwise they are listed under "To review". Create the former home, too, or set "Valid from" to the day since which you live here.</target>
+      </trans-unit>
+      <trans-unit id="m552" resname="mileage.meal.review.moved">
+        <source>mileage.meal.review.moved</source>
+        <target>Move before the next trip: the place counts only from a later day. If you already lived or worked here, set "Valid from" to this day</target>
       </trans-unit>
     </body>
   </file>

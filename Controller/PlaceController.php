@@ -14,11 +14,13 @@ use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Service\AddressFinder;
 use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\DawarichException;
+use KimaiPlugin\MileageBundle\Service\HomePeriods;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
 use KimaiPlugin\MileageBundle\Service\SuggestionService;
 use Pagerfanta\Adapter\ArrayAdapter;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -207,8 +209,8 @@ class PlaceController extends AbstractController
             'attr' => ['data-form-event' => 'kpu.reload'],
         ]);
         $form->handleRequest($request);
-        if ($form->isSubmitted() && $place->getId() !== null && !$this->closedAmounts->mayChange($place, $before)) {
-            $form->get($this->closedAmounts->changedFields($place, $before)[0])->addError(new FormError($this->translator->trans('mileage.logbook.error.amounts_locked') . ' ' . $this->translator->trans('mileage.place.moved_help')));
+        if ($form->isSubmitted()) {
+            $this->keepClosedAmounts($form, $place, $before);
         }
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -216,6 +218,7 @@ class PlaceController extends AbstractController
             $place->setTemporary(false);
             $this->placeRepository->save($place);
             $this->flashSuccess('action.update.success');
+            $this->warnWithoutHomeBefore($place);
 
             // keep the URL: the form opens from the places list and from the detected trips
             return $this->kpuFormSuccess($request, 'mileage_places', $this->listParameters($place), true);
@@ -235,6 +238,35 @@ class PlaceController extends AbstractController
             'top' => $user !== null && $this->addressFinder->isAvailable($user) ? '@Mileage/place/_search.html.twig' : null,
             'search_url' => $this->generateUrl('mileage_place_search', $this->listParameters($place)),
         ]);
+    }
+
+    /**
+     * An error on the form when the place would change amounts of closed months.
+     *
+     * @param array<string, mixed> $before see {@see ClosedAmountService::amounts()}
+     */
+    private function keepClosedAmounts(FormInterface $form, Place $place, array $before): void
+    {
+        $isNew = $place->getId() === null;
+        if ($isNew ? $this->closedAmounts->mayAdd($place) : $this->closedAmounts->mayChange($place, $before)) {
+            return;
+        }
+        if ($isNew || ($place->getType()->isBase() && !$before['type']->isBase())) {
+            $form->get('validFrom')->addError(new FormError($this->translator->trans('mileage.place.valid_locked')));
+
+            return;
+        }
+
+        $field = $this->closedAmounts->changedFields($place, $before)[0];
+        $form->get($field)->addError(new FormError($this->translator->trans('mileage.logbook.error.amounts_locked') . ' ' . $this->translator->trans('mileage.place.moved_help')));
+    }
+
+    private function warnWithoutHomeBefore(Place $place): void
+    {
+        $user = $place->getUser();
+        if ($user !== null && HomePeriods::lacksHomeBefore($place, $this->placeRepository->findByUser($user))) {
+            $this->flashWarning($this->translator->trans('mileage.place.no_home_before'));
+        }
     }
 
     /**

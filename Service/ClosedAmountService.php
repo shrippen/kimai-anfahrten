@@ -18,7 +18,7 @@ use KimaiPlugin\MileageBundle\Repository\TripRepository;
  *
  * Usage: $before = amounts($record), change the record, then mayChange($record, $before).
  *
- * A new vehicle, place or rental is not checked.
+ * Of new records only a home or workplace is checked: {@see mayAdd()}. A vehicle or rental has no trips yet.
  */
 class ClosedAmountService
 {
@@ -55,6 +55,8 @@ class ClosedAmountService
                 'radius' => $record->getRadius(),
                 'name' => $record->getName(),
                 'address' => $record->getAddress(),
+                'validFrom' => $record->getValidFrom(),
+                'validTo' => $record->getValidTo(),
             ],
             // the plate changes no amount, but it is on the receipts
             $record instanceof Rental => [
@@ -87,6 +89,19 @@ class ClosedAmountService
     public function mayDelete(Place|Rental|Trip $record): bool
     {
         return !$this->deleteTouchesClosed($record) || $this->lockService->mayEditLocked();
+    }
+
+    /**
+     * A new home or workplace may not count for nights of closed months; without a period it counts for all.
+     */
+    public function mayAdd(Place $place): bool
+    {
+        return !$this->addTouchesClosed($place) || $this->lockService->mayEditLocked();
+    }
+
+    public function addTouchesClosed(Place $place): bool
+    {
+        return $place->getType()->isBase() && $this->reachesClosed($place->getUser(), $place->getValidFrom());
     }
 
     /**
@@ -138,7 +153,7 @@ class ClosedAmountService
     public function deleteTouchesClosed(Place|Rental|Trip $record): bool
     {
         return match (true) {
-            $record instanceof Place => $this->hasClosedTripAt($record) || ($record->getType()->isBase() && $this->closedMonths($record->getUser()) !== []),
+            $record instanceof Place => $this->hasClosedTripAt($record) || $this->addTouchesClosed($record),
             $record instanceof Rental => $this->lockService->isRentalLocked($record),
             $record instanceof Trip => $this->lockService->isTripLocked($record) || ($record->getRental() !== null && $this->hasClosedTrip($record->getRental())),
         };
@@ -183,7 +198,8 @@ class ClosedAmountService
     }
 
     /**
-     * Home and workplace decide over night stays of every trip, other places only over trips that have them.
+     * Home and workplace decide over the nights of every trip in their period, and with the three-month rule over later
+     * ones, too; other places only over trips that have them.
      *
      * @param array<string, mixed> $before
      * @param list<string> $changed
@@ -191,20 +207,54 @@ class ClosedAmountService
     private function placeTouches(Place $place, array $before, array $changed): bool
     {
         $position = array_intersect($changed, ['latitude', 'longitude']) !== [];
-        $isBase = $place->getType()->isBase();
-        $wasBase = $before['type']->isBase();
-        if (!$isBase && !$wasBase) {
-            return $position && $this->hasClosedTripAt($place);
+        if ($position && $this->hasClosedTripAt($place)) {
+            return true;
         }
-        if ($position || $isBase !== $wasBase || array_intersect($changed, ['type', 'radius']) !== []) {
-            return $this->closedMonths($place->getUser()) !== [];
+        $old = (new Place())->setType($before['type'])->setName((string) $before['name'])->setAddress($before['address'])->setValidFrom($before['validFrom'])->setValidTo($before['validTo']);
+        $bases = array_values(array_filter([$old, $place], static fn (Place $state) => $state->getType()->isBase()));
+        if ($bases === []) {
+            return false;
+        }
+        if (array_diff($changed, ['name', 'address']) !== [] && $this->reachesClosed($place->getUser(), self::firstChangedDay($bases, $changed))) {
+            return true;
         }
 
-        $old = (new Place())->setName((string) $before['name'])->setAddress($before['address']);
         $was = self::names($old);
         $is = self::names($place);
 
-        return $this->hasClosedTripTo($place->getUser(), [...array_diff($was, $is), ...array_diff($is, $was)]);
+        return $this->hasClosedTripTo($place->getUser(), [...array_diff($was, $is), ...array_diff($is, $was)], $bases);
+    }
+
+    /**
+     * @param non-empty-list<Place> $bases before and after the change, if home or workplace then
+     * @param list<string> $changed
+     * @return \DateTimeImmutable|null null: every day
+     */
+    private static function firstChangedDay(array $bases, array $changed): ?\DateTimeImmutable
+    {
+        $starts = array_map(static fn (Place $place) => $place->getValidFrom(), $bases);
+        if (\count($bases) === 1 || array_diff($changed, ['name', 'address', 'validTo']) !== []) {
+            return \in_array(null, $starts, true) ? null : min($starts);
+        }
+
+        // only the end moves, e.g. from 31 July to 31 August: 1 August is the first day that changes
+        $ends = array_filter(array_map(static fn (Place $place) => $place->getValidTo(), $bases));
+
+        return $ends === [] ? null : min($ends)->modify('+1 day');
+    }
+
+    private function reachesClosed(?User $user, ?\DateTimeImmutable $from): bool
+    {
+        $last = $this->lastClosedDay($user);
+
+        return $last !== null && ($from === null || $from->format('Y-m-d') <= $last->format('Y-m-d'));
+    }
+
+    private function lastClosedDay(?User $user): ?\DateTimeImmutable
+    {
+        $months = array_map(static fn (MonthLock $month) => \sprintf('%04d-%02d-01', $month->getYear(), $month->getMonth()), $this->closedMonths($user));
+
+        return $months === [] ? null : new \DateTimeImmutable(max($months) . ' last day of this month');
     }
 
     /**
@@ -250,8 +300,9 @@ class ClosedAmountService
 
     /**
      * @param array<string|null> $names
+     * @param list<Place> $bases only trips in the period of one of them count
      */
-    private function hasClosedTripTo(?User $user, array $names): bool
+    private function hasClosedTripTo(?User $user, array $names, array $bases): bool
     {
         $names = array_values(array_unique(array_filter($names)));
         if ($user === null || $names === []) {
@@ -262,6 +313,7 @@ class ClosedAmountService
         return $this->anyClosed(array_filter(
             $this->tripRepository->findByDestination($user, $names),
             static fn (Trip $trip) => $trip->getEndPlace() === null && $trip->getEndCoordinates() === null
+                && array_filter($bases, static fn (Place $place) => $trip->getDate() !== null && $place->getTypeOn($trip->getDate())->isBase()) !== []
         ));
     }
 
@@ -282,11 +334,11 @@ class ClosedAmountService
     /**
      * Trips entered by hand know the home by one of these only.
      *
-     * @return list<string|null> e.g. "Home" and "Home, Main Street 1"
+     * @return list<string|null> e.g. "Home", "Home, Main Street 1" and "Main Street 1"
      */
     private static function names(Place $place): array
     {
-        return [$place->getName(), $place->getLabel()];
+        return [$place->getName(), $place->getLabel(), $place->getAddress()];
     }
 
     /**

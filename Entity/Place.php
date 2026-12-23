@@ -71,6 +71,15 @@ class Place
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
     private bool $temporary = false;
 
+    /** First day this is the home, workplace or Sammelpunkt; other types ignore the period. */
+    #[ORM\Column(name: 'valid_from', type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $validFrom = null;
+
+    /** Last day of it, see $validFrom. */
+    #[ORM\Column(name: 'valid_to', type: Types::DATE_IMMUTABLE, nullable: true)]
+    #[Assert\Expression('this.getValidTo() === null or this.getValidFrom() === null or this.getValidTo() >= this.getValidFrom()', message: 'mileage.vehicle.error.period')]
+    private ?\DateTimeImmutable $validTo = null;
+
     public function getId(): ?int
     {
         return $this->id;
@@ -206,6 +215,42 @@ class Place
         $this->temporary = $temporary;
 
         return $this;
+    }
+
+    public function getValidFrom(): ?\DateTimeImmutable
+    {
+        return $this->validFrom;
+    }
+
+    public function setValidFrom(?\DateTimeImmutable $validFrom): self
+    {
+        $this->validFrom = $validFrom;
+
+        return $this;
+    }
+
+    public function getValidTo(): ?\DateTimeImmutable
+    {
+        return $this->validTo;
+    }
+
+    public function setValidTo(?\DateTimeImmutable $validTo): self
+    {
+        $this->validTo = $validTo;
+
+        return $this;
+    }
+
+    /**
+     * Its type on this day: a home the user moved out of is just a place.
+     */
+    public function getTypeOn(\DateTimeInterface $date): PlaceType
+    {
+        $day = $date->format('Y-m-d');
+        $isValid = ($this->validFrom === null || $this->validFrom->format('Y-m-d') <= $day)
+            && ($this->validTo === null || $this->validTo->format('Y-m-d') >= $day);
+
+        return $isValid || !$this->type->isBase() ? $this->type : PlaceType::OTHER;
     }
 
     public function getLabel(): string

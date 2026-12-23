@@ -24,9 +24,10 @@ final class ApiInfo
      * places = GET /api/mileage/places, placesWrite = POST/PATCH /api/mileage/places and coordinates in the places,
      * mealCut = "cut" in the meals of the tax summary, familyTrips = the purposes "family" and "family_back",
      * "family" in the tax summary, taxCorrections = "corrections" there: by how much it was higher
-     * (negative: lower) until 0.11.0.
+     * (negative: lower) until 0.11.0,
+     * placePeriods = "validFrom" and "validTo" of the places.
      */
-    public const FEATURES = ['tripTimesheet', 'dateRange', 'acceptFields', 'commuteCheck', 'places', 'placesWrite', 'mealCut', 'familyTrips', 'taxCorrections'];
+    public const FEATURES = ['tripTimesheet', 'dateRange', 'acceptFields', 'commuteCheck', 'places', 'placesWrite', 'mealCut', 'familyTrips', 'taxCorrections', 'placePeriods'];
 
     /**
      * @param array<string, bool> $permissions of the token owner
@@ -86,6 +87,8 @@ final class ApiInfo
                 'longitude' => $place->getLongitude(),
                 'radius' => $place->getRadius(),
                 'address' => $place->getAddress(),
+                'validFrom' => $place->getValidFrom()?->format('Y-m-d'),
+                'validTo' => $place->getValidTo()?->format('Y-m-d'),
                 'dawarichAreaId' => $place->getDawarichAreaId(),
                 'dawarichPlaceId' => $place->getDawarichPlaceId(),
                 'temporary' => $place->isTemporary(),

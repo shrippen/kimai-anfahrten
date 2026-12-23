@@ -23,15 +23,22 @@ class MatchersTest extends TestCase
 
         $matcher = new PlaceMatcher(new DistanceCalculator());
 
-        self::assertSame($home, $matcher->match([$far, $cafe, $home], 52.5199, 13.4050));
-        self::assertSame($cafe, $matcher->match([$far, $cafe, $home], 52.5206, 13.4050));
-        self::assertNull($matcher->match([$home], 52.53, 13.4050));
-        self::assertNull($matcher->match([], 1, 1));
+        self::assertSame($home, $matcher->match([$far, $cafe, $home], 52.5199, 13.4050, new \DateTimeImmutable('2026-03-02')));
+        self::assertSame($cafe, $matcher->match([$far, $cafe, $home], 52.5206, 13.4050, new \DateTimeImmutable('2026-03-02')));
+        self::assertNull($matcher->match([$home], 52.53, 13.4050, new \DateTimeImmutable('2026-03-02')));
+        self::assertNull($matcher->match([], 1, 1, new \DateTimeImmutable('2026-03-02')));
 
         // a temporary place nearer to the point loses against the real place that also contains it
         $temporary = (new Place())->setName('52.52060, 13.40500')->setLatitude(52.5206)->setLongitude(13.4050)->setRadius(200)->setTemporary(true);
-        self::assertSame($cafe, $matcher->match([$temporary, $cafe], 52.5206, 13.4050));
-        self::assertSame($temporary, $matcher->match([$temporary, $home], 52.5215, 13.4050));
+        self::assertSame($cafe, $matcher->match([$temporary, $cafe], 52.5206, 13.4050, new \DateTimeImmutable('2026-03-02')));
+        self::assertSame($temporary, $matcher->match([$temporary, $home], 52.5215, 13.4050, new \DateTimeImmutable('2026-03-02')));
+
+        // moved within the house: the former home still names old trips, the new one wins from then on
+        $former = (new Place())->setType(PlaceType::HOME)->setLatitude(52.5200)->setLongitude(13.4050)->setValidTo(new \DateTimeImmutable('2026-02-28'));
+        $new = (new Place())->setType(PlaceType::HOME)->setLatitude(52.5203)->setLongitude(13.4050)->setValidFrom(new \DateTimeImmutable('2026-03-01'));
+        self::assertSame($new, $matcher->match([$former, $new], 52.5200, 13.4050, new \DateTimeImmutable('2026-03-02')));
+        self::assertSame($former, $matcher->match([$new, $former], 52.5203, 13.4050, new \DateTimeImmutable('2026-02-28')));
+        self::assertSame($former, $matcher->match([$former], 52.5200, 13.4050, new \DateTimeImmutable('2026-03-02')));
     }
 
     public function testTimesheetMatcher(): void

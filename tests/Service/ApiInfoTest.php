@@ -53,11 +53,11 @@ class ApiInfoTest extends TestCase
         $customer = $this->createMock(Customer::class);
         $customer->method('getId')->willReturn(12);
         $site = (new Place())->setName('Muster GmbH')->setType(PlaceType::CUSTOMER)->setCustomer($customer)->setDawarichAreaId(7);
-        $home = (new Place())->setName('Zuhause')->setType(PlaceType::HOME);
+        $home = (new Place())->setName('Zuhause')->setType(PlaceType::HOME)->setValidFrom(new \DateTimeImmutable('2026-08-01'));
 
         self::assertSame([
-            ['id' => null, 'name' => 'Muster GmbH', 'type' => 'customer', 'customerId' => 12, 'latitude' => 0.0, 'longitude' => 0.0, 'radius' => 150, 'address' => null, 'dawarichAreaId' => 7, 'dawarichPlaceId' => null, 'temporary' => false],
-            ['id' => null, 'name' => 'Zuhause', 'type' => 'home', 'customerId' => null, 'latitude' => 0.0, 'longitude' => 0.0, 'radius' => 150, 'address' => null, 'dawarichAreaId' => null, 'dawarichPlaceId' => null, 'temporary' => false],
+            ['id' => null, 'name' => 'Muster GmbH', 'type' => 'customer', 'customerId' => 12, 'latitude' => 0.0, 'longitude' => 0.0, 'radius' => 150, 'address' => null, 'validFrom' => null, 'validTo' => null, 'dawarichAreaId' => 7, 'dawarichPlaceId' => null, 'temporary' => false],
+            ['id' => null, 'name' => 'Zuhause', 'type' => 'home', 'customerId' => null, 'latitude' => 0.0, 'longitude' => 0.0, 'radius' => 150, 'address' => null, 'validFrom' => '2026-08-01', 'validTo' => null, 'dawarichAreaId' => null, 'dawarichPlaceId' => null, 'temporary' => false],
         ], ApiInfo::places([$site, $home]));
         self::assertContains('places', ApiInfo::FEATURES);
         self::assertContains('placesWrite', ApiInfo::FEATURES);

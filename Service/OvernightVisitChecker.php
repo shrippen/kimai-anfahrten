@@ -39,13 +39,12 @@ class OvernightVisitChecker
         if (!$this->configuration->isDawarichConfigured($user)) {
             return null;
         }
-        $home = null;
+        $places = null;
 
-        return function (Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure) use ($user, &$home): OvernightCheck {
-            $home ??= array_values(array_filter(
-                $this->placeRepository->findByUser($user),
-                static fn (Place $place) => $place->getType()->isBase(),
-            ));
+        return function (Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure) use ($user, &$places): OvernightCheck {
+            $places ??= $this->placeRepository->findByUser($user);
+            $timezone = $user->getDateTimezone();
+            $home = HomePeriods::during($places, $arrival->setTimezone($timezone), $departure->setTimezone($timezone));
 
             return $this->check($user, $leg, $arrival, $departure, $home);
         };

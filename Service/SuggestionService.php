@@ -105,8 +105,8 @@ class SuggestionService
             ->setMode($trip->mode)
             ->setVehicle(TransportModeFilter::vehicleFor($trip->mode));
 
-        $startPlace = $this->placeAt($user, $places, $from);
-        $endPlace = $this->placeAt($user, $places, $to);
+        $startPlace = $this->placeAt($user, $places, $from, $suggestion->getStartAt());
+        $endPlace = $this->placeAt($user, $places, $to, $suggestion->getStartAt());
         $suggestion->setStartPlace($startPlace)->setEndPlace($endPlace);
         $suggestion->setStartLabel($startPlace->getLabel());
         $suggestion->setEndLabel($endPlace->getLabel());
@@ -114,7 +114,7 @@ class SuggestionService
         $timesheet = $this->timesheetMatcher->match($timesheets, $suggestion->getStartAt(), $suggestion->getEndAt());
         $suggestion->setTimesheet($timesheet);
         $suggestion->setProject($timesheet?->getProject());
-        $suggestion->setPurpose(self::guessPurpose($startPlace, $endPlace, $timesheet !== null));
+        $suggestion->setPurpose(self::guessPurpose($startPlace, $endPlace, $timesheet !== null, $suggestion->getStartAt()));
 
         return $suggestion;
     }
@@ -125,9 +125,9 @@ class SuggestionService
      *
      * @param Place[] $places
      */
-    private function placeAt(User $user, array &$places, GpsPoint $point): Place
+    private function placeAt(User $user, array &$places, GpsPoint $point, \DateTimeInterface $day): Place
     {
-        $place = $this->placeMatcher->match($places, $point->latitude, $point->longitude);
+        $place = $this->placeMatcher->match($places, $point->latitude, $point->longitude, $day);
         if ($place !== null) {
             return $place;
         }
@@ -146,10 +146,10 @@ class SuggestionService
         return $place;
     }
 
-    public static function guessPurpose(?Place $start, ?Place $end, bool $hasTimesheet): TripPurpose
+    public static function guessPurpose(?Place $start, ?Place $end, bool $hasTimesheet, \DateTimeInterface $day): TripPurpose
     {
-        $types = [$start?->getType(), $end?->getType()];
-        $toWork = $start?->getType()->isCommuteGoal() === true || $end?->getType()->isCommuteGoal() === true;
+        $types = [$start?->getTypeOn($day), $end?->getTypeOn($day)];
+        $toWork = $types[0]?->isCommuteGoal() === true || $types[1]?->isCommuteGoal() === true;
 
         if ($toWork && \in_array(PlaceType::HOME, $types, true)) {
             return TripPurpose::COMMUTE;
@@ -328,6 +328,10 @@ class SuggestionService
             $place->setName($before['name'])->setLatitude($before['latitude'])->setLongitude($before['longitude'])->setRadius($before['radius']);
 
             return 'locked';
+        }
+        if ($place->getId() === null) {
+            // the type is only a guess; as home it would count for closed months
+            $place->setType($this->closedAmounts->mayAdd($place) ? $place->getType() : PlaceType::OTHER);
         }
         $this->placeRepository->save($place->setTemporary(false), false);
 

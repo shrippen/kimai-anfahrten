@@ -291,7 +291,7 @@ class MealAllowanceCalculator
      * arrived at home or the workplace (false). Unclear cases give "review:<reason>" and are not linked.
      *
      * @param array{end: \DateTimeImmutable, last: Trip} $journey
-     * @param array{known: bool, home: bool, places: list<Place>, names: list<string>} $anchors
+     * @param array{periods: bool, known: bool, home: bool, places: list<Place>, names: list<string>} $anchors
      * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirmOvernight
      */
     private function link(array $journey, Trip $trip, \DateTimeZone $timezone, array $anchors, ?callable $confirmOvernight): bool|string
@@ -307,12 +307,9 @@ class MealAllowanceCalculator
             return true;
         }
 
-        $home = $this->arrivedHome($journey['last'], $anchors);
-        if ($home === true) {
-            return false;
-        }
-        if ($home === null) {
-            return 'review:no_home';
+        $home = $this->arrivedHomeBetween($arrived, $leaves, $journey['last'], $anchors);
+        if ($home !== false) {
+            return \is_string($home) ? $home : false;
         }
         if ((int) $arrived->diff($leaves)->days > ($this->configuration?->getJourneyMaxGapDays() ?? self::DEFAULT_MAX_GAP_DAYS)) {
             return 'review:gap';
@@ -329,6 +326,23 @@ class MealAllowanceCalculator
     }
 
     /**
+     * {@see arrivedHome()} on the day of the arrival, "review:<reason>" when that is unclear: the home is unknown, or
+     * the place is home or workplace only from a later day before the next trip, see {@see HomePeriods}.
+     *
+     * @param array{periods: bool, known: bool, home: bool, places: list<Place>, names: list<string>} $anchors
+     */
+    private function arrivedHomeBetween(\DateTimeImmutable $arrived, \DateTimeImmutable $leaves, Trip $leg, array $anchors): bool|string
+    {
+        $places = $anchors['places'];
+        $home = $this->arrivedHome($leg, self::withPlaces($anchors, $anchors['periods'] ? HomePeriods::on($places, $arrived) : $places));
+        if ($home !== true && $anchors['periods'] && $this->arrivedHome($leg, self::withPlaces($anchors, HomePeriods::during($places, $arrived, $leaves))) === true) {
+            return 'review:moved';
+        }
+
+        return $home ?? 'review:no_home';
+    }
+
+    /**
      * Whether the leg ended at home, the regular workplace or the Sammelpunkt; null when that is unclear, e.g. it
      * is not the workplace, and the home is unknown.
      *
@@ -336,14 +350,15 @@ class MealAllowanceCalculator
      */
     private function arrivedHome(Trip $leg, array $anchors): ?bool
     {
-        $type = $leg->getEndPlace()?->getType();
-        if ($type?->isBase() === true) {
+        $place = $leg->getEndPlace();
+        if ($place !== null && \in_array($place, $anchors['places'], true)) {
             return true;
         }
         if (!$anchors['known']) {
             return null;
         }
-        if ($type !== null) {
+        // a home outside its period says nothing: the home of that day may be missing
+        if ($place !== null && !$place->getType()->isBase()) {
             return false;
         }
 
@@ -368,7 +383,7 @@ class MealAllowanceCalculator
      *
      * @param Trip[] $trips
      * @param Place[] $userPlaces
-     * @return array{known: bool, home: bool, places: list<Place>, names: list<string>} home = the home is known
+     * @return array{periods: bool, known: bool, home: bool, places: list<Place>, names: list<string>} home = the home is known; for one day see {@see arrivedHomeBetween()}
      */
     private function homeAndWork(array $trips, MealRules $rules, array $userPlaces): array
     {
@@ -380,16 +395,13 @@ class MealAllowanceCalculator
 
         $places = [];
         $names = [];
-        $home = $rules === MealRules::UNTIL_0_11;
         foreach ($candidates as $place) {
             if ($place === null || !$place->getType()->isBase()) {
                 continue;
             }
             $places[spl_object_id($place)] = $place;
-            $names[] = self::normalize($place->getName());
-            $names[] = self::normalize($place->getLabel());
-            $home = $home || $place->getType() === PlaceType::HOME;
         }
+        $home = $rules === MealRules::UNTIL_0_11;
         if ($user !== null && $this->configuration !== null) {
             $address = self::normalize($this->configuration->getHomeAddress($user));
             $names[] = $address;
@@ -398,7 +410,26 @@ class MealAllowanceCalculator
         }
         $names = array_values(array_unique(array_filter($names, static fn (?string $name) => $name !== null)));
 
-        return ['known' => $places !== [] || $names !== [], 'home' => $home, 'places' => array_values($places), 'names' => $names];
+        return ['periods' => $rules === MealRules::CURRENT, 'known' => $names !== [], 'home' => $home, 'places' => array_values($places), 'names' => $names];
+    }
+
+    /**
+     * What tells that a leg ended at one of these places or at an address of the profile.
+     *
+     * @param array{periods: bool, known: bool, home: bool, places: list<Place>, names: list<string>} $anchors
+     * @param list<Place> $places
+     * @return array{known: bool, home: bool, places: list<Place>, names: list<string>}
+     */
+    private static function withPlaces(array $anchors, array $places): array
+    {
+        $names = $anchors['names'];
+        $home = $anchors['home'];
+        foreach ($places as $place) {
+            array_push($names, self::normalize($place->getName()), self::normalize($place->getLabel()), $anchors['periods'] ? self::normalize($place->getAddress()) : null);
+            $home = $home || $place->getType() === PlaceType::HOME;
+        }
+
+        return ['known' => $anchors['known'] || $places !== [], 'home' => $home, 'places' => $places, 'names' => array_values(array_filter($names))];
     }
 
     /**
