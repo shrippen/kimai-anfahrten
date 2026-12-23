@@ -64,6 +64,32 @@ class OvernightVisitCheckerTest extends TestCase
         }
     }
 
+    public function testOnlyTheHomeOfThatTimeCounts(): void
+    {
+        $user = new User(1);
+        $user->setPreferenceValue(MileageConfiguration::PREF_DAWARICH_URL, 'https://dawarich.test');
+        $night = ['start' => strtotime('2026-04-02 18:00'), 'end' => strtotime('2026-04-03 08:00'), 'latitude' => 53.54, 'longitude' => 9.98];
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchVisits')->willReturn([$night]);
+        $home = (new Place())->setType(PlaceType::HOME)->setLatitude(53.54)->setLongitude(9.98)->setValidFrom(new \DateTimeImmutable('2026-04-04'));
+        $old = (new Place())->setType(PlaceType::HOME)->setLatitude(52.52)->setLongitude(13.405);
+        $check = function (float $latitude, Place ...$homes) use ($dawarich, $user): ?OvernightCheck {
+            $places = $this->createMock(PlaceRepository::class);
+            $places->method('findByUser')->willReturn($homes);
+            $config = new MileageConfiguration(new SystemConfiguration(['mileage.dawarich_url' => 'https://dawarich.test']), DawarichClientTest::keys([1 => 'k']));
+
+            return (new OvernightVisitChecker($dawarich, $config, $places, new DistanceCalculator()))
+                ->forUser($user)?->__invoke((new Trip())->setEndCoordinates($latitude, 9.98), new \DateTimeImmutable('2026-04-02 12:00'), new \DateTimeImmutable('2026-04-03 14:00'));
+        };
+
+        // before its period a home is a place like any other
+        self::assertSame(OvernightCheck::CONFIRMED, $check(53.54, $old, $home));
+        self::assertSame(OvernightCheck::UNKNOWN, $check(50.0, $home));
+        // the move is before the next trip: a night there may be one at home
+        $home->setValidFrom(new \DateTimeImmutable('2026-04-03'));
+        self::assertSame(OvernightCheck::CONTRADICTED, $check(50.0, $old, $home));
+    }
+
     /**
      * @return iterable<string, array{DawarichException}>
      */

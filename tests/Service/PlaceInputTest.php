@@ -46,6 +46,16 @@ class PlaceInputTest extends TestCase
         self::assertSame(200, $place->getRadius());
     }
 
+    public function testPeriod(): void
+    {
+        $place = (new Place())->setValidTo(new \DateTimeImmutable('2026-12-31'));
+
+        self::assertSame([], PlaceInput::apply($place, ['validFrom' => '2026-08-01', 'validTo' => null], fn (int $id) => null));
+        self::assertSame(['2026-08-01', null], [$place->getValidFrom()?->format('Y-m-d'), $place->getValidTo()]);
+        self::assertSame(['validFrom', 'validTo'], array_keys(PlaceInput::apply($place, ['validFrom' => '2026-02-30', 'validTo' => 5], fn (int $id) => null)));
+        self::assertSame('2026-08-01', $place->getValidFrom()?->format('Y-m-d'));
+    }
+
     public function testRejectsUnknownTypeAndCustomer(): void
     {
         $place = new Place();

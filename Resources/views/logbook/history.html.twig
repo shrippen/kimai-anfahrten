@@ -13,7 +13,7 @@
     odometerEnd: 'mileage.odometer.end', assignedVehicle: 'mileage.vehicle.assigned', rental: 'mileage.rental.label',
     receipt: 'mileage.attachment.label', startPlace: 'mileage.trip.start_place', endPlace: 'mileage.trip.end_place',
     businessAsset: 'mileage.vehicle.business_asset', privateUse: 'mileage.vehicle.private_use', listPrice: 'mileage.vehicle.list_price',
-    listPriceFactor: 'mileage.vehicle.list_price_factor', validFrom: 'mileage.vehicle.valid_from', validTo: 'mileage.vehicle.valid_to',
+    listPriceFactor: 'mileage.vehicle.list_price_factor', validFrom: 'mileage.place.valid_from', validTo: 'mileage.place.valid_to',
     type: 'mileage.place.type', latitude: 'mileage.place.latitude', longitude: 'mileage.place.longitude', radius: 'mileage.place.radius',
     name: 'mileage.place.name', address: 'mileage.place.address', rentalCosts: 'mileage.rental.costs', fuelCosts: 'mileage.rental.fuel_costs',
     startDate: 'mileage.rental.start', endDate: 'mileage.rental.end',
@@ -74,7 +74,8 @@
                     <td class="{{ datatable_column_class('mileage_history', 'changes') }} small mileage-changes">
                         {% for field, change in e.changes %}
                             <div>
-                                <strong>{{ labels[field] is defined ? labels[field]|trans : field }}</strong>:
+                                {% set label = e.subject.value == 'vehicle' and field in ['validFrom', 'validTo'] ? {validFrom: 'mileage.vehicle.valid_from', validTo: 'mileage.vehicle.valid_to'}[field] : (labels[field] ?? field) %}
+                                <strong>{{ label|trans }}</strong>:
                                 {% if e.action == 'update' %}<del class="text-body-secondary">{{ _self.value(field, change[0]) }}</del> → {% endif %}{{ _self.value(field, change[1]) }}
                             </div>
                         {% endfor %}

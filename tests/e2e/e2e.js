@@ -187,6 +187,34 @@ async function closedAmounts(browser) {
 
 const remove = async (user, place) => (await api(user, `/api/mileage/places/${place.id}`, { method: 'DELETE' })).status;
 
+async function movedHome(browser) {
+  section('Moved');
+  const create = (data) => api('hans', '/api/mileage/places', { method: 'POST', body: JSON.stringify({ name: 'Neues Zuhause', type: 'home', latitude: 53.5, longitude: 10, ...data }) });
+  check([(await create({})).status, (await create({ validFrom: '2026-08-31' })).status].join() === '403,403', 'API: a new home may not count for the closed August');
+  const old = (await (await api('hans', '/api/mileage/places')).json()).find((p) => p.type === 'home');
+  const end = (validTo) => api('hans', `/api/mileage/places/${old.id}`, { method: 'PATCH', body: JSON.stringify({ validTo }) });
+  check((await end('2026-08-31')).ok, 'API: the old home may end after the closed August');
+  const home = await (await create({ validFrom: '2026-10-01' })).json();
+  const page = await login(browser, 'hans');
+  await page.goto(BASE + `/de/mileage/places/${home.id}/edit`);
+  await page.screenshot({ path: SHOTS + '/place-period.png' });
+  await page.locator('form[name="place_form"] [type=submit]').first().click();
+  await page.waitForURL(/places(\?|$)/);
+  check((await page.content()).includes('kein anderer Ort als Zuhause'), 'saving points out that no home is known in September');
+  await page.goto(BASE + '/de/mileage/places');
+  check((await texts(page, 'tbody tr')).some((r) => r.startsWith('Neues Zuhause') && r.includes('01.10.2026')), 'the list shows the period');
+  check((await remove('hans', home)) === 204, 'it can be deleted: no closed month has it');
+  check((await end(null)).ok, 'the old home counts on');
+
+  const [{ user }] = await (await api('hans', '/api/mileage/trips?year=2026')).json();
+  const former = await (await api('admin', `/api/mileage/places?user=${user}`, { method: 'POST', body: JSON.stringify({ name: 'Altes Zuhause', type: 'home', latitude: 53.5, longitude: 10, validTo: '2025-12-31' }) })).json();
+  await page.goto(BASE + '/de/mileage/history');
+  const entry = (await texts(page, 'tbody tr')).find((r) => r.includes('Ort Altes Zuhause')) ?? '';
+  check(entry.includes('Gesperrt') && entry.includes('Gilt bis') && entry.includes('31.12.2025'), `with the permission for closed months, too; the history says so (${entry})`);
+  check([await remove('hans', former), await remove('admin', former)].join() === '403,204', 'then deleting needs the permission');
+  await page.close();
+}
+
 async function newYearRental(browser) {
   section('Rental over New Year');
   const page = await login(browser, 'tina');
@@ -203,6 +231,7 @@ async function newYearRental(browser) {
 
 async function closedMonths(browser) {
   await newYearRental(browser);
+  await movedHome(browser);
   await closedRentals(browser);
   await closedVehicles(browser);
   await closedAmounts(browser);
@@ -222,7 +251,7 @@ async function updateHint(browser) {
   check(requests === 1 && (await hint.innerText()).includes('99.0.0'), 'admin sees the new version');
   await page.screenshot({ path: SHOTS + '/update-hint.png' });
   await page.goto(BASE + '/de/admin/system-config/');
-  const setting = page.locator('form', { hasText: 'Nach Updates suchen' });
+  const setting = page.locator('form', { has: page.locator('input[value="mileage.update_check"]') }); // HolidayBundle has the same label
   await setting.getByLabel('Nach Updates suchen').uncheck();
   await Promise.all([page.waitForNavigation(), setting.locator('[type=submit]').first().click()]);
   await forget();
@@ -558,10 +587,10 @@ async function separateSteps(browser) {
   r = await api('hans', '/api/mileage/trips?from=2026-08-14&to=2026-08-14');
   check(r.status === 200 && (await r.json()).some((t) => t.id === created.id), 'trips by date range');
   check((await api('hans', '/api/mileage/trips?from=2026-08-14&to=2026-08-01')).status === 400, 'reversed date range → 400');
-  r = await api('hans', '/api/mileage/places', { method: 'POST', body: JSON.stringify({ name: 'Ort API', type: 'assembly', latitude: 52.52, longitude: 13.405 }) });
+  r = await api('hans', '/api/mileage/places', { method: 'POST', body: JSON.stringify({ name: 'Ort API', type: 'assembly', latitude: 52.52, longitude: 13.405, validFrom: '2026-09-01' }) });
   const place = await r.json();
   check([r.status, place.type].join() === '201,assembly', 'create place (Sammelpunkt) → 201');
-  check([await remove('hans', place), await remove('admin', place)].join() === '403,204', 'delete place, which decides over nights of closed months: only with the permission');
+  check((await remove('hans', place)) === 204, 'delete it: it starts after the closed months');
   r = await api('hans', '/api/mileage/places');
   check(r.ok && !(await r.json()).some((p) => p.id === place.id), 'deleted place gone');
   check((await api('hans', `/api/mileage/places/${place.id}`, { method: 'DELETE' })).status === 404, 'delete missing place → 404');

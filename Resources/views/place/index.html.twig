@@ -30,6 +30,7 @@
     {% if column == 'name' %}
         {{ p.name }}
         {% if p.dawarichAreaId or p.dawarichPlaceId %}<div class="text-body-secondary small">{{ 'mileage.place.from_dawarich'|trans }}</div>{% endif %}
+        {% if p.type.isBase and (p.validFrom or p.validTo) %}<div class="text-body-secondary small kpu-num">{{ p.validFrom ? p.validFrom|date_short : '…' }} – {{ p.validTo ? p.validTo|date_short : '…' }}</div>{% endif %}
         {% if p.temporary %}<div class="text-body-secondary small">{{ 'mileage.place.temporary'|trans }}</div>{% endif %}
     {% elseif column == 'type' %}
         <i class="{{ p.type.icon }} fa-fw" style="color: {{ p.type.color }}" role="img" title="{{ p.type.label|trans }}" aria-label="{{ p.type.label|trans }}"></i>

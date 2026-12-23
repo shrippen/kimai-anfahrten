@@ -74,6 +74,29 @@ final class PlaceInput
 
         $place->setTemporary(false);
 
+        return $errors + self::applyPeriod($place, $data);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, string> field => error
+     */
+    private static function applyPeriod(Place $place, array $data): array
+    {
+        $errors = [];
+        foreach (['validFrom' => 'setValidFrom', 'validTo' => 'setValidTo'] as $field => $setter) {
+            if (!\array_key_exists($field, $data)) {
+                continue;
+            }
+            $value = $data[$field];
+            $date = \is_string($value) ? \DateTimeImmutable::createFromFormat('!Y-m-d', $value) : null;
+            if ($value !== null && (!$date instanceof \DateTimeImmutable || $date->format('Y-m-d') !== $value)) {
+                $errors[$field] = 'not a date like 2026-08-01';
+                continue;
+            }
+            $place->$setter($date);
+        }
+
         return $errors;
     }
 }

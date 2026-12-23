@@ -116,6 +116,7 @@ module.exports = async (browser, tools) => {
     const place = {
       name: 'Karte ' + String(i).padStart(2, '0'), type: ['home', 'work', 'customer', 'other'][i % 4], radius: 200 + i * 100,
       latitude: TOWN.lat + Math.floor(i / 6) * TOWN.step, longitude: TOWN.lng + (i % 6) * TOWN.step, address: `Musterstraße ${i}, 10115 Berlin`,
+      validFrom: '2026-09-01', // after the closed months
     };
     ids.push((await (await tools.api('hans', '/api/mileage/places', { method: 'POST', body: JSON.stringify(place) })).json()).id);
   }

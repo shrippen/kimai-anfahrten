@@ -187,7 +187,8 @@ class MileageApiController extends AbstractController
 
     /**
      * Creates a place, e.g. {"name": "Muster GmbH", "type": "customer", "customerId": 12, "latitude": 53.55,
-     * "longitude": 9.93, "radius": 150, "dawarichAreaId": 7}.
+     * "longitude": 9.93, "radius": 150, "dawarichAreaId": 7}. A home or workplace counts from "validFrom"
+     * until "validTo", without them for all days; one that counts for closed months needs edit_locked_mileage (403).
      */
     #[Route(path: '/places', name: 'api_mileage_place_create', methods: ['POST'])]
     public function createPlace(Request $request): JsonResponse
@@ -229,7 +230,7 @@ class MileageApiController extends AbstractController
         if ($errors !== []) {
             return $this->json(['errors' => $errors], Response::HTTP_BAD_REQUEST);
         }
-        $this->assertAmountsMayChange($place->getId() === null || $this->closedAmounts->mayChange($place, $before));
+        $this->assertAmountsMayChange($place->getId() === null ? $this->closedAmounts->mayAdd($place) : $this->closedAmounts->mayChange($place, $before));
         $this->placeRepository->save($place);
 
         return $this->json(ApiInfo::places([$place])[0], $status);

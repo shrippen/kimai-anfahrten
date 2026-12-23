@@ -105,8 +105,8 @@ class SuggestionService
             ->setMode($trip->mode)
             ->setVehicle(TransportModeFilter::vehicleFor($trip->mode));
 
-        $startPlace = $this->placeAt($user, $places, $from);
-        $endPlace = $this->placeAt($user, $places, $to);
+        $startPlace = $this->placeAt($user, $places, $from, $suggestion->getStartAt());
+        $endPlace = $this->placeAt($user, $places, $to, $suggestion->getStartAt());
         $suggestion->setStartPlace($startPlace)->setEndPlace($endPlace);
         $suggestion->setStartLabel($startPlace->getLabel());
         $suggestion->setEndLabel($endPlace->getLabel());
@@ -114,7 +114,7 @@ class SuggestionService
         $timesheet = $this->timesheetMatcher->match($timesheets, $suggestion->getStartAt(), $suggestion->getEndAt());
         $suggestion->setTimesheet($timesheet);
         $suggestion->setProject($timesheet?->getProject());
-        $suggestion->setPurpose(self::guessPurpose($startPlace, $endPlace, $timesheet !== null));
+        $suggestion->setPurpose(self::guessPurpose($startPlace, $endPlace, $timesheet !== null, $suggestion->getStartAt()));
 
         return $suggestion;
     }
@@ -125,9 +125,9 @@ class SuggestionService
      *
      * @param Place[] $places
      */
-    private function placeAt(User $user, array &$places, GpsPoint $point): Place
+    private function placeAt(User $user, array &$places, GpsPoint $point, \DateTimeInterface $day): Place
     {
-        $place = $this->placeMatcher->match($places, $point->latitude, $point->longitude);
+        $place = $this->placeMatcher->match($places, $point->latitude, $point->longitude, $day);
         if ($place !== null) {
             return $place;
         }
@@ -146,10 +146,10 @@ class SuggestionService
         return $place;
     }
 
-    public static function guessPurpose(?Place $start, ?Place $end, bool $hasTimesheet): TripPurpose
+    public static function guessPurpose(?Place $start, ?Place $end, bool $hasTimesheet, \DateTimeInterface $day): TripPurpose
     {
-        $types = [$start?->getType(), $end?->getType()];
-        $toWork = $start?->getType()->isCommuteGoal() === true || $end?->getType()->isCommuteGoal() === true;
+        $types = [$start?->getTypeOn($day), $end?->getTypeOn($day)];
+        $toWork = $types[0]?->isCommuteGoal() === true || $types[1]?->isCommuteGoal() === true;
 
         if ($toWork && \in_array(PlaceType::HOME, $types, true)) {
             return TripPurpose::COMMUTE;
@@ -259,26 +259,29 @@ class SuggestionService
      * Imports Dawarich areas and places as places (existing imports are updated). Places get the radius
      * from the settings: older Dawarich versions send none.
      *
-     * @return array{imported: int, merged: int, kept: int, locked: int} places imported or updated; duplicates of earlier imports merged or left; places closed months need
+     * @return array{imported: int, as_other: int, merged: int, kept: int, locked: int} places imported or updated; those of them that lost the type home or workplace; duplicates of earlier imports merged or left; places closed months need
      * @throws DawarichException
      */
     public function importAreas(User $user): array
     {
-        $result = ['imported' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 0];
+        $result = ['imported' => 0, 'as_other' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 0];
         $rows = $this->dawarichClient->fetchPlaces($user);
         $known = [];
-        $types = [];
+        $twins = [];
         foreach ($rows as $row) {
             $known[$row['id']] = $this->placeRepository->findOneByDawarichPlace($user, $row['id']);
-            $types[self::positionKey($row)] = $known[$row['id']]?->getType();
+            $twins[self::positionKey($row)] = $known[$row['id']];
         }
         $areas = [];
         foreach ($this->dawarichClient->fetchAreas($user) as $area) {
-            // the type of a new place is only a guess, the one of its duplicate is not
+            // the type of a new place is only a guess, type and period of its duplicate are not
+            $twin = $twins[self::positionKey($area)] ?? null;
             $place = $this->placeRepository->findOneByDawarichArea($user, $area['id']) ?? (new Place())
                 ->setUser($user)
                 ->setDawarichAreaId($area['id'])
-                ->setType($types[self::positionKey($area)] ?? self::guessPlaceType($area['name']));
+                ->setType($twin?->getType() ?? self::guessPlaceType($area['name']))
+                ->setValidFrom($twin?->getValidFrom())
+                ->setValidTo($twin?->getValidTo());
 
             $result[$this->takeOver($place, $area, max(10, min(5000, $area['radius'])))]++;
             $areas[self::positionKey($area)] = $place;
@@ -306,6 +309,7 @@ class SuggestionService
             $result[$this->takeOver($place, $row, $place->getRadius())]++;
         }
         $this->entityManager->flush();
+        $result['imported'] += $result['as_other'];
 
         return $result;
     }
@@ -318,6 +322,7 @@ class SuggestionService
      */
     private function takeOver(Place $place, array $row, int $radius): string
     {
+        $asOther = false;
         $before = $this->closedAmounts->amounts($place);
         $place->setName(mb_substr($row['name'], 0, 100))
             ->setLatitude($row['latitude'])
@@ -329,9 +334,14 @@ class SuggestionService
 
             return 'locked';
         }
+        if ($place->getId() === null) {
+            // the type is only a guess; as home it would count for closed months
+            $asOther = !$this->closedAmounts->mayAdd($place);
+            $place->setType($asOther ? PlaceType::OTHER : $place->getType());
+        }
         $this->placeRepository->save($place->setTemporary(false), false);
 
-        return 'imported';
+        return $asOther ? 'as_other' : 'imported';
     }
 
     /**

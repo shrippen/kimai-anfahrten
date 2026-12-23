@@ -199,6 +199,7 @@ class TripAuditListenerTest extends TestCase
         yield 'smaller radius of the home' => ['update', 'home', ['radius' => [500, 150]]];
         yield 'home becomes another place' => ['update', 'customer', ['type' => ['home', 'customer']]];
         yield 'place of a closed trip moves' => ['update', 'customer', ['latitude' => [52.0, 53.0]]];
+        yield 'new home for closed months' => ['insert', 'home', []];
         yield 'home deleted' => ['delete', 'home', []];
         yield 'place of a closed trip deleted' => ['delete', 'customer', []];
         yield 'trip of an open month joins the rental' => ['insert', 'trip', []];

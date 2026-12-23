@@ -94,8 +94,8 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
   eine Reise — bei erkannten Fahrten über Ort bzw. Koordinaten, bei von Hand erfassten über den Namen; die
   Dreimonatsfrist zählt pro Ort). **Mehrtägige Reisen werden erkannt**: endet die letzte Fahrt eines Tages nicht
   zu Hause/an der ersten Tätigkeitsstätte/am Sammelpunkt (Orte vom Typ „Zuhause", „Arbeit", „Sammelpunkt" oder
-  Profiladressen) und beginnt eine spätere dort, gilt das als Übernachtung; Dawarich-*Visits* über Mitternacht bestätigen das. Unklare Fälle
-  (Zuhause unbekannt, Dawarich antwortet nicht, Lücke über 14 Tage — einstellbar, Visit zu Hause) werden nicht gezählt, sondern als
+  Profiladressen; Orte mit „Gilt ab/bis" nur in dieser Zeit, z. B. nach einem Umzug) und beginnt eine spätere dort, gilt das als Übernachtung; Dawarich-*Visits* über Mitternacht bestätigen das. Unklare Fälle
+  (Zuhause unbekannt, Dawarich antwortet nicht, Lücke über 14 Tage — einstellbar, Umzug vor der nächsten Fahrt, Visit zu Hause) werden nicht gezählt, sondern als
   „zu prüfen" gezeigt; „Übernachtung" an der Fahrt erzwingt die Reise. Das Zeitfenster für die Dawarich-Messung („Von/Bis") ist davon getrennt.
   **Vom Arbeitgeber gestellte Mahlzeiten** kreuzt man im Steuerprofil „Arbeitnehmer" im Bericht je Tag an; sie kürzen
   die Pauschale um 20 % (Frühstück) und je 40 % (Mittag-, Abendessen) von 28 €, höchstens auf 0 € (§ 9 Abs. 4a Satz 8
@@ -196,9 +196,9 @@ Authentifizierung mit einem Kimai-API-Token (`Authorization: Bearer …`, *Profi
 | POST | `/api/mileage/trips` | Fahrt anlegen, z. B. `{"distanceKm": 12.5, "destination": "Kunde"}` oder `{"purpose": "commute"}`; `"timesheet": 123` verknüpft einen eigenen Zeiteintrag |
 | GET / PATCH / DELETE | `/api/mileage/trips/{id}` | einzelne Fahrt |
 | GET | `/api/mileage/vehicles` | Fahrzeuge |
-| GET | `/api/mileage/places` | Orte mit Typ, Kunde (`customerId`), Koordinaten, Radius, Adresse und Herkunft aus Dawarich (`dawarichAreaId`, `dawarichPlaceId`) |
+| GET | `/api/mileage/places` | Orte mit Typ, Kunde (`customerId`), Koordinaten, Radius, Adresse, Zeitraum (`validFrom`, `validTo`) und Herkunft aus Dawarich (`dawarichAreaId`, `dawarichPlaceId`) |
 | POST | `/api/mileage/places` | Ort anlegen, z. B. `{"name": "Muster GmbH", "type": "customer", "customerId": 12, "latitude": 53.55, "longitude": 9.93, "dawarichAreaId": 7}` |
-| PATCH | `/api/mileage/places/{id}` | Ort ändern (nur die angegebenen Felder; `null` leert Kunde bzw. Dawarich-Bezug) |
+| PATCH | `/api/mileage/places/{id}` | Ort ändern (nur die angegebenen Felder; `null` leert Kunde, Zeitraum bzw. Dawarich-Bezug) |
 | DELETE | `/api/mileage/places/{id}` | Ort löschen |
 | GET | `/api/mileage/suggestions` | offene erkannte Fahrten, optional `?from=…&to=…` wie bei den Fahrten |
 | POST | `/api/mileage/suggestions/{id}/accept` | übernehmen, optional `purpose`, `vehicle`, `project`, `distanceKm`, `comment`, `timesheet` |
@@ -219,7 +219,7 @@ Entfernung eingetragen (oder 0), gibt es ohne `distanceKm` einen Fehler 400 stat
   "installed": true, "pluginVersion": "0.11.0", "apiVersions": ["v1"],
   "permissions": {"view": true, "editOwn": true, "deleteOwn": true, "editLocked": false,
                   "viewTeam": false, "viewOther": false, "editOther": false},
-  "features": ["tripTimesheet", "dateRange", "acceptFields", "commuteCheck", "places", "placesWrite", "mealCut", "familyTrips", "taxCorrections"],
+  "features": ["tripTimesheet", "dateRange", "acceptFields", "commuteCheck", "places", "placesWrite", "mealCut", "familyTrips", "taxCorrections", "placePeriods"],
   "profile": {"commuteKm": 12.5, "defaultVehicle": "own_car", "defaultVehicleId": 6, "dawarichConfigured": true},
   "lockedMonths": ["2025-12", "2026-01"]
 }

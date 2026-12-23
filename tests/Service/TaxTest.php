@@ -184,6 +184,56 @@ class TaxTest extends TestCase
         self::assertSame(0.0, $amount(OvernightCheck::UNAVAILABLE));
     }
 
+    public function testAfterAMoveEachHomeCountsForItsTime(): void
+    {
+        $home = static fn (string $name) => (new Place())->setName($name)->setType(PlaceType::HOME);
+        // two nights in Hamburg in March, before the move there on 1 August, and two after it
+        $trips = [];
+        foreach (['2025-03-03' => '2025-03-05', '2025-09-01' => '2025-09-03'] as $there => $back) {
+            array_push($trips, $this->journey($there, 8, 10, 'Berlin', 'Hamburg'), $this->journey($back, 18, 20, 'Hamburg', 'Berlin'));
+        }
+        $meals = fn (Place ...$places) => $this->calculator()->summarize($trips, 2025, timezone: new \DateTimeZone('UTC'), places: $places)['meals'];
+        $old = $home('Berlin')->setValidTo(new \DateTimeImmutable('2025-07-31'));
+        $new = $home('Hamburg')->setValidFrom(new \DateTimeImmutable('2025-08-01'));
+
+        // March: 14 + 28 + 14 €
+        self::assertSame([56.0, []], [$meals($old, $new)['amount'], $meals($old, $new)['review']]);
+        self::assertSame(['2025-03-03', '2025-03-04', '2025-03-05'], array_column($meals($old, $new)['days'], 'date'));
+        // without periods both count for all year
+        self::assertSame(0.0, $meals($home('Berlin'), $home('Hamburg'))['amount']);
+        // nobody knows the home before the move: the nights in March and those until September
+        self::assertSame(['no_home', 'no_home'], array_column($meals($new)['review'], 'reason'));
+    }
+
+    /**
+     * So that a place which becomes the home later changes no night before, whether or not the home of then is known.
+     */
+    public function testAPlaceIsNoHomeBeforeItsPeriod(): void
+    {
+        $home = (new Place())->setName('Wohnung')->setType(PlaceType::OTHER);
+        $work = (new Place())->setName('Büro')->setType(PlaceType::WORK);
+        $trips = [$this->journey('2025-03-03', 15, 17, 'Kunde', 'Zuhause')->setEndPlace($home), $this->journey('2025-03-04', 7, 9, 'Zuhause', 'Kunde')->setStartPlace($home)];
+        $meals = fn (): array => $this->calculator()->summarize($trips, 2025, timezone: new \DateTimeZone('UTC'), places: [$home, $work])['meals'];
+        self::assertSame([28.0, []], [$meals()['amount'], $meals()['review']]);
+
+        $home->setType(PlaceType::HOME)->setValidFrom(new \DateTimeImmutable('2025-09-01'));
+        self::assertSame([28.0, []], [$meals()['amount'], $meals()['review']]);
+    }
+
+    public function testTheReportSaysWhatPeriodsChanged(): void
+    {
+        $old = (new Place())->setName('Berlin')->setType(PlaceType::HOME)->setValidTo(new \DateTimeImmutable('2025-07-31'));
+        $new = (new Place())->setName('Hamburg')->setType(PlaceType::HOME)->setValidFrom(new \DateTimeImmutable('2025-08-01'));
+        $trips = [
+            $this->journey('2025-03-03', 8, 10, 'Berlin', 'Hamburg')->setStartPlace($old)->setEndPlace($new),
+            $this->journey('2025-03-05', 18, 20, 'Hamburg', 'Berlin')->setStartPlace($new)->setEndPlace($old),
+        ];
+        $summary = $this->calculator()->summarize($trips, 2025, timezone: new \DateTimeZone('UTC'), places: [$old, $new]);
+
+        // version 0.11.0 took both for homes all year
+        self::assertSame([56.0, ['meals_low' => -56.0]], [$summary['meals']['amount'], $summary['corrections']]);
+    }
+
     public function testDaysAtAnUnknownHomeAreNoneAtTheCustomer(): void
     {
         // a day trip every Monday, each customer every fifth week: that break starts the three months again

@@ -44,7 +44,7 @@ class TripAuditListener
 {
     private const IGNORED = ['createdAt'];
 
-    /** @var list<Trip> */
+    /** @var list<Trip|Place> */
     private array $inserted = [];
     private bool $flushing = false;
 
@@ -141,9 +141,11 @@ class TripAuditListener
         $inserted = $this->inserted;
         $this->inserted = [];
 
-        foreach ($inserted as $trip) {
-            if ($trip->getId() !== null) {
-                $em->persist(new TripAudit($trip->getId(), $trip->getUser(), $this->currentUser(), TripAudit::CREATE, self::snapshot($trip), $this->lockService->isTripLocked($trip)));
+        foreach ($inserted as $record) {
+            if ($record instanceof Place) {
+                $em->persist($this->subjectAudit($record, TripAudit::CREATE, $this->values($record)));
+            } elseif ($record->getId() !== null) {
+                $em->persist(new TripAudit($record->getId(), $record->getUser(), $this->currentUser(), TripAudit::CREATE, self::snapshot($record), $this->lockService->isTripLocked($record)));
             }
         }
 
@@ -202,6 +204,13 @@ class TripAuditListener
     private function guardAmounts(OnFlushEventArgs $args): void
     {
         $uow = $args->getObjectManager()->getUnitOfWork();
+        foreach ($uow->getScheduledEntityInsertions() as $entity) {
+            if ($entity instanceof Place && $this->closedAmounts->addTouchesClosed($entity)) {
+                $this->assertMayEditLocked();
+                $this->inserted[] = $entity;
+            }
+        }
+
         foreach ($uow->getScheduledEntityUpdates() as $entity) {
             if (!$entity instanceof Vehicle && !$entity instanceof Place && !$entity instanceof Rental) {
                 continue;
@@ -227,9 +236,18 @@ class TripAuditListener
                 continue;
             }
             $this->assertMayEditLocked();
-            $values = array_filter(array_map(self::normalize(...), $this->closedAmounts->amounts($entity)), static fn (mixed $value) => $value !== null);
-            $this->auditSubject($args, $entity, TripAudit::DELETE, array_map(static fn (mixed $value) => [null, $value], $values));
+            $this->auditSubject($args, $entity, TripAudit::DELETE, $this->values($entity));
         }
+    }
+
+    /**
+     * @return array<string, array{null, mixed}>
+     */
+    private function values(Place|Rental $record): array
+    {
+        $values = array_filter(array_map(self::normalize(...), $this->closedAmounts->amounts($record)), static fn (mixed $value) => $value !== null);
+
+        return array_map(static fn (mixed $value) => [null, $value], $values);
     }
 
     /**
@@ -254,14 +272,23 @@ class TripAuditListener
     private function auditSubject(OnFlushEventArgs $args, Vehicle|Place|Rental $record, string $action, array $changes): void
     {
         $em = $args->getObjectManager();
+        $audit = $this->subjectAudit($record, $action, $changes);
+        $em->persist($audit);
+        $em->getUnitOfWork()->computeChangeSet($em->getClassMetadata(TripAudit::class), $audit);
+    }
+
+    /**
+     * @param array<string, array{0: mixed, 1: mixed}> $changes
+     */
+    private function subjectAudit(Vehicle|Place|Rental $record, string $action, array $changes): TripAudit
+    {
         [$subject, $name] = match (true) {
             $record instanceof Vehicle => [AuditSubject::VEHICLE, $record->getLabel()],
             $record instanceof Place => [AuditSubject::PLACE, $record->getName()],
             $record instanceof Rental => [AuditSubject::RENTAL, $record->getProvider()],
         };
-        $audit = new TripAudit((int) $record->getId(), $record->getUser(), $this->currentUser(), $action, $changes, true, $subject, $name);
-        $em->persist($audit);
-        $em->getUnitOfWork()->computeChangeSet($em->getClassMetadata(TripAudit::class), $audit);
+
+        return new TripAudit((int) $record->getId(), $record->getUser(), $this->currentUser(), $action, $changes, true, $subject, $name);
     }
 
     private function auditReceipt(OnFlushEventArgs $args, Attachment $attachment, string $action): void

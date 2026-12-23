@@ -104,7 +104,7 @@ and console commands all work on the same trips.
 - Two templates (trips, logbook) decide per row themselves whether the buttons of a
   closed month show, from the locks of the year and one permission (not in `AUDIT.md`).
 - The target user is written into addresses 27 times (`AUDIT.md`, finding 7).
-- `Service/` is one flat folder of 51 files and also holds the page headers
+- `Service/` is one flat folder of 52 files and also holds the page headers
   (`MileagePages`) and the API's self-description (`ApiInfo`)
   (`AUDIT.md`, finding 8).
 - The stand-in Dawarich server stands twice, for demo and tests

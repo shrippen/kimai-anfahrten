@@ -111,6 +111,10 @@ class PlaceMergerTest extends TestCase
 
     public function testWhatTheUserEnteredIsNotLost(): void
     {
+        $this->duplicate->setValidTo(new \DateTimeImmutable('2026-07-31'));
+        self::assertFalse($this->merge([], removed: 0));
+        $this->duplicate->setValidTo(null);
+
         $this->duplicate->setType(PlaceType::CUSTOMER);
         self::assertFalse($this->merge([], removed: 0));
 

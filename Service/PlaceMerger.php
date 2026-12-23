@@ -29,7 +29,7 @@ class PlaceMerger
      */
     public function merge(Place $duplicate, Place $into): bool
     {
-        if ($duplicate->getType() !== $into->getType() || $this->customersDiffer($duplicate, $into) || $this->touchesLockedMonth($duplicate) || !$this->closedAmounts->mayDelete($duplicate)) {
+        if ($duplicate->getType() !== $into->getType() || $this->periodsDiffer($duplicate, $into) || $this->customersDiffer($duplicate, $into) || $this->touchesLockedMonth($duplicate) || !$this->closedAmounts->mayDelete($duplicate)) {
             return false;
         }
 
@@ -46,6 +46,11 @@ class PlaceMerger
         $this->placeRepository->remove($duplicate, false);
 
         return true;
+    }
+
+    private function periodsDiffer(Place $duplicate, Place $into): bool
+    {
+        return $duplicate->getValidFrom() != $into->getValidFrom() || $duplicate->getValidTo() != $into->getValidTo();
     }
 
     private function customersDiffer(Place $duplicate, Place $into): bool

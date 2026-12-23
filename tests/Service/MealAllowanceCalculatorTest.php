@@ -26,6 +26,44 @@ class MealAllowanceCalculatorTest extends TestCase
         $this->tz = new \DateTimeZone('Europe/Berlin');
     }
 
+    /**
+     * @return iterable<string, array{string, string, string, float, list<string>}> profile, from, to, amount, to review
+     */
+    public static function nightsAtHome(): iterable
+    {
+        yield 'new home before the move is a journey' => ['Altweg 1', '2026-03-03', '2026-03-04', 'Neuweg 2', 28.0, []];
+        yield 'old home before the move' => ['Altweg 1', '2026-03-03', '2026-03-04', 'Altweg 1', 0.0, []];
+        yield 'old home, the profile has the new one' => ['Neuweg 2', '2026-03-03', '2026-03-04', 'Altweg 1', 0.0, []];
+        yield 'old home, the profile is empty' => ['', '2026-03-03', '2026-03-04', 'Altweg 1', 0.0, []];
+        yield 'new home, the profile has the old one' => ['Altweg 1', '2026-09-03', '2026-09-04', 'Neuweg 2', 0.0, []];
+        yield 'new home, by name' => ['Altweg 1', '2026-09-03', '2026-09-04', 'Neues Zuhause', 0.0, []];
+        yield 'the move is before the next trip' => ['Altweg 1', '2026-07-31', '2026-08-03', 'Neuweg 2', 0.0, ['moved']];
+    }
+
+    /**
+     * Trips entered by hand: in the evening from the customer, the next one back there.
+     *
+     * @dataProvider nightsAtHome
+     * @param list<string> $review
+     */
+    public function testAHomeCountsOnlyInItsPeriod(string $profile, string $evening, string $morning, string $home, float $amount, array $review): void
+    {
+        $user = new User(1);
+        $user->setPreferenceValue(MileageConfiguration::PREF_HOME_ADDRESS, $profile);
+        $place = static fn (string $name, string $address) => (new Place())->setName($name)->setType(PlaceType::HOME)->setAddress($address);
+        $places = [
+            $place('Altes Zuhause', 'Altweg 1')->setValidTo(new \DateTimeImmutable('2026-07-31')),
+            $place('Neues Zuhause', 'Neuweg 2')->setValidFrom(new \DateTimeImmutable('2026-08-01')),
+        ];
+        $trips = [
+            $this->trip($evening . ' 15:00', $evening . ' 17:00', $home, start: 'Kunde')->setUser($user),
+            $this->trip($morning . ' 07:00', $morning . ' 09:00', 'Kunde', start: $home)->setUser($user),
+        ];
+        $meals = (new MealAllowanceCalculator(new MileageConfiguration(new SystemConfiguration())))->calculate($trips, $this->rates(), $this->tz, userPlaces: $places);
+
+        self::assertSame([$amount, $review], [$meals['amount'], array_column($meals['review'], 'reason')]);
+    }
+
     private function rates(): TaxRates
     {
         return (new TaxRateSchedule(new MileageConfiguration(new SystemConfiguration())))->forYear(2026);
