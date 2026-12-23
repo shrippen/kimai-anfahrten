@@ -54,11 +54,13 @@
     {% else %}
         {% if show_map %}
             {% set list %}{{ parent() }}{% endset %}
-            {{ kit.split(list, include('@Mileage/_map.html.twig', {
+            {# set first: older Twig escapes include() as an argument of a macro #}
+            {% set map %}{{ include('@Mileage/_map.html.twig', {
                 map_id: 'places-map',
                 map_class: '',
                 areas: places|map(p => {id: p.id, lat: p.latitude, lng: p.longitude, radius: p.radius, label: p.name ~ ' · ' ~ 'mileage.unit.m'|trans({'%m%': p.radius|amount}), color: p.type.color, provisional: p.temporary}),
-            })) }}
+            }) }}{% endset %}
+            {{ kit.split(list, map) }}
         {% else %}
             {{ parent() }}
         {% endif %}
