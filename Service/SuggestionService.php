@@ -259,12 +259,12 @@ class SuggestionService
      * Imports Dawarich areas and places as places (existing imports are updated). Places get the radius
      * from the settings: older Dawarich versions send none.
      *
-     * @return array{imported: int, merged: int, kept: int, locked: int} places imported or updated; duplicates of earlier imports merged or left; places closed months need
+     * @return array{imported: int, as_other: int, merged: int, kept: int, locked: int} places imported or updated; those of them that lost the type home or workplace; duplicates of earlier imports merged or left; places closed months need
      * @throws DawarichException
      */
     public function importAreas(User $user): array
     {
-        $result = ['imported' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 0];
+        $result = ['imported' => 0, 'as_other' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 0];
         $rows = $this->dawarichClient->fetchPlaces($user);
         $known = [];
         $types = [];
@@ -306,6 +306,7 @@ class SuggestionService
             $result[$this->takeOver($place, $row, $place->getRadius())]++;
         }
         $this->entityManager->flush();
+        $result['imported'] += $result['as_other'];
 
         return $result;
     }
@@ -318,6 +319,7 @@ class SuggestionService
      */
     private function takeOver(Place $place, array $row, int $radius): string
     {
+        $asOther = false;
         $before = $this->closedAmounts->amounts($place);
         $place->setName(mb_substr($row['name'], 0, 100))
             ->setLatitude($row['latitude'])
@@ -331,11 +333,12 @@ class SuggestionService
         }
         if ($place->getId() === null) {
             // the type is only a guess; as home it would count for closed months
-            $place->setType($this->closedAmounts->mayAdd($place) ? $place->getType() : PlaceType::OTHER);
+            $asOther = !$this->closedAmounts->mayAdd($place);
+            $place->setType($asOther ? PlaceType::OTHER : $place->getType());
         }
         $this->placeRepository->save($place->setTemporary(false), false);
 
-        return 'imported';
+        return $asOther ? 'as_other' : 'imported';
     }
 
     /**

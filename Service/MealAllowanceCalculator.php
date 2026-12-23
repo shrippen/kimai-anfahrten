@@ -357,8 +357,8 @@ class MealAllowanceCalculator
         if (!$anchors['known']) {
             return null;
         }
-        // a home outside its period says nothing: the home of that day may be missing
-        if ($place !== null && !$place->getType()->isBase()) {
+        // also a home outside its period, see HomePeriods
+        if ($place !== null) {
             return false;
         }
 

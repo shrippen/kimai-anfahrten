@@ -187,8 +187,8 @@ class MileageApiController extends AbstractController
 
     /**
      * Creates a place, e.g. {"name": "Muster GmbH", "type": "customer", "customerId": 12, "latitude": 53.55,
-     * "longitude": 9.93, "radius": 150, "dawarichAreaId": 7}. A home or workplace without "validFrom" and "validTo" starts
-     * after the last closed month.
+     * "longitude": 9.93, "radius": 150, "dawarichAreaId": 7}. A home or workplace counts from "validFrom"
+     * until "validTo", without them for all days; one that counts for closed months needs edit_locked_mileage (403).
      */
     #[Route(path: '/places', name: 'api_mileage_place_create', methods: ['POST'])]
     public function createPlace(Request $request): JsonResponse

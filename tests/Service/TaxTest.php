@@ -205,14 +205,19 @@ class TaxTest extends TestCase
         self::assertSame(['no_home', 'no_home'], array_column($meals($new)['review'], 'reason'));
     }
 
-    public function testAHomeBeforeItsPeriodIsUnknownNotAway(): void
+    /**
+     * So that a place which becomes the home later changes no night before, whether or not the home of then is known.
+     */
+    public function testAPlaceIsNoHomeBeforeItsPeriod(): void
     {
-        $home = (new Place())->setName('Zuhause')->setType(PlaceType::HOME)->setValidFrom(new \DateTimeImmutable('2025-09-01'));
+        $home = (new Place())->setName('Wohnung')->setType(PlaceType::OTHER);
         $work = (new Place())->setName('Büro')->setType(PlaceType::WORK);
         $trips = [$this->journey('2025-03-03', 15, 17, 'Kunde', 'Zuhause')->setEndPlace($home), $this->journey('2025-03-04', 7, 9, 'Zuhause', 'Kunde')->setStartPlace($home)];
-        $summary = $this->calculator()->summarize($trips, 2025, timezone: new \DateTimeZone('UTC'), places: [$home, $work]);
+        $meals = fn (): array => $this->calculator()->summarize($trips, 2025, timezone: new \DateTimeZone('UTC'), places: [$home, $work])['meals'];
+        self::assertSame([28.0, []], [$meals()['amount'], $meals()['review']]);
 
-        self::assertSame([0.0, ['no_home'], []], [$summary['meals']['amount'], array_column($summary['meals']['review'], 'reason'), $summary['corrections']]);
+        $home->setType(PlaceType::HOME)->setValidFrom(new \DateTimeImmutable('2025-09-01'));
+        self::assertSame([28.0, []], [$meals()['amount'], $meals()['review']]);
     }
 
     public function testTheReportSaysWhatPeriodsChanged(): void

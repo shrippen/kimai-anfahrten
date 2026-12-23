@@ -72,10 +72,11 @@ class SuggestionServiceTest extends TestCase
     {
         $dawarich = $this->createMock(DawarichClient::class);
         $dawarich->method('fetchAreas')->willReturn([['id' => 1, 'name' => 'Zuhause', 'latitude' => 52.5, 'longitude' => 13.4, 'radius' => 150]]);
-        foreach ([[true, PlaceType::HOME], [false, PlaceType::OTHER]] as [$mayAdd, $type]) {
+        foreach ([[true, PlaceType::HOME, 0], [false, PlaceType::OTHER, 1]] as [$mayAdd, $type, $asOther]) {
             $places = $this->createMock(PlaceRepository::class);
             $places->expects(self::once())->method('save')->with(self::callback(static fn (Place $place) => $place->getType() === $type));
-            self::assertSame(1, $this->service(dawarich: $dawarich, places: $places, mayChange: $mayAdd)->importAreas(new User(1))['imported']);
+            $result = $this->service(dawarich: $dawarich, places: $places, mayChange: $mayAdd)->importAreas(new User(1));
+            self::assertSame([1, $asOther], [$result['imported'], $result['as_other'] ?? null]);
         }
     }
 
@@ -94,7 +95,7 @@ class SuggestionServiceTest extends TestCase
             $saved[] = [$place->getDawarichAreaId(), $place->getDawarichPlaceId()];
         });
 
-        self::assertSame(['imported' => 2, 'merged' => 0, 'kept' => 0, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
+        self::assertSame(['imported' => 2, 'as_other' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
         self::assertSame([[1, null], [null, 22]], $saved);
     }
 
@@ -115,7 +116,7 @@ class SuggestionServiceTest extends TestCase
         // the second pair has a trip in a closed month
         $merger->method('merge')->willReturnCallback(static fn (Place $duplicate, Place $into) => [$duplicate->getDawarichPlaceId(), $into->getDawarichAreaId()] === [21, 1]);
 
-        self::assertSame(['imported' => 2, 'merged' => 1, 'kept' => 1, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places, merger: $merger)->importAreas(new User(1)));
+        self::assertSame(['imported' => 2, 'as_other' => 0, 'merged' => 1, 'kept' => 1, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places, merger: $merger)->importAreas(new User(1)));
     }
 
     public function testAPlaceThatClosedMonthsNeedIsNotMoved(): void
@@ -127,7 +128,7 @@ class SuggestionServiceTest extends TestCase
         $places = $this->createMock(PlaceRepository::class);
         $places->method('findOneByDawarichArea')->willReturn($home);
 
-        self::assertSame(['imported' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 1], $this->service(dawarich: $dawarich, places: $places, mayChange: false)->importAreas(new User(1)));
+        self::assertSame(['imported' => 0, 'as_other' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 1], $this->service(dawarich: $dawarich, places: $places, mayChange: false)->importAreas(new User(1)));
         self::assertSame(['Daheim', 52.5, 13.4, 300], [$home->getName(), $home->getLatitude(), $home->getLongitude(), $home->getRadius()]);
     }
 
@@ -142,7 +143,7 @@ class SuggestionServiceTest extends TestCase
         $places->method('findOneByDawarichArea')->willReturn($place);
         $places->method('findOneByDawarichPlace')->willReturn($place);
 
-        self::assertSame(['imported' => 1, 'merged' => 0, 'kept' => 0, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
+        self::assertSame(['imported' => 1, 'as_other' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
     }
 
     public function testNewPlaceTakesTheTypeOfItsDuplicate(): void

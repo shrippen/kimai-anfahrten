@@ -165,7 +165,7 @@ class PlaceController extends AbstractController
         try {
             $result = $this->suggestionService->importAreas($user);
             $messages = [$this->translator->trans('mileage.place.imported', ['%count%' => $result['imported']])];
-            foreach (['merged', 'kept', 'locked'] as $kind) {
+            foreach (['as_other', 'merged', 'kept', 'locked'] as $kind) {
                 if ($result[$kind] > 0) {
                     $messages[] = $this->translator->trans('mileage.place.' . $kind, ['%count%' => $result[$kind]]);
                 }
@@ -257,8 +257,14 @@ class PlaceController extends AbstractController
             return;
         }
 
-        $field = $this->closedAmounts->changedFields($place, $before)[0];
-        $form->get($field)->addError(new FormError($this->translator->trans('mileage.logbook.error.amounts_locked') . ' ' . $this->translator->trans('mileage.place.moved_help')));
+        $changed = $this->closedAmounts->changedFields($place, $before);
+        if (array_diff($changed, ['validFrom', 'validTo']) === []) {
+            $form->get($changed[0])->addError(new FormError($this->translator->trans('mileage.place.valid_locked')));
+
+            return;
+        }
+
+        $form->get($changed[0])->addError(new FormError($this->translator->trans('mileage.logbook.error.amounts_locked') . ' ' . $this->translator->trans('mileage.place.moved_help')));
     }
 
     private function warnWithoutHomeBefore(Place $place): void

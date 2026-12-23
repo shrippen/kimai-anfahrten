@@ -2192,15 +2192,19 @@
       </trans-unit>
       <trans-unit id="m549" resname="mileage.place.valid_locked">
         <source>mileage.place.valid_locked</source>
-        <target>So würden sich Beträge abgeschlossener Monate ändern. Wähle einen Tag nach dem letzten abgeschlossenen Monat, öffne die Monate wieder oder bitte jemanden mit dem Recht dazu.</target>
+        <target>Mit diesem Zeitraum würden sich Beträge abgeschlossener Monate ändern. Wähle einen Tag nach dem letzten abgeschlossenen Monat, öffne die Monate wieder oder bitte jemanden mit dem Recht dazu.</target>
       </trans-unit>
       <trans-unit id="m551" resname="mileage.place.no_home_before">
         <source>mileage.place.no_home_before</source>
-        <target>Vor „Gilt ab“ gilt kein anderer Ort als Zuhause. Nächte hier vor diesem Tag zählen als Reise, wenn dein Zuhause im Profil steht, sonst stehen sie unter „Zu prüfen“. Lege auch das frühere Zuhause an, oder setze „Gilt ab“ auf den Tag, seit dem du hier wohnst.</target>
+        <target>Vor „Gilt ab“ gilt kein anderer Ort als Zuhause. Nächte hier vor diesem Tag zählen als Reise. Lege auch das frühere Zuhause an, oder setze „Gilt ab“ auf den Tag, seit dem du hier wohnst.</target>
       </trans-unit>
       <trans-unit id="m552" resname="mileage.meal.review.moved">
         <source>mileage.meal.review.moved</source>
         <target>Umzug vor der nächsten Fahrt: Der Ort gilt erst ab einem späteren Tag. Wohntest oder arbeitetest du schon hier, setze „Gilt ab“ auf diesen Tag</target>
+      </trans-unit>
+      <trans-unit id="m553" resname="mileage.place.as_other">
+        <source>mileage.place.as_other</source>
+        <target>{0}Kein Ort hat eine andere Art bekommen.|{1}Ein Zuhause oder eine Arbeitsstätte wurde als „Sonstiger Ort“ angelegt, sonst würde es für abgeschlossene Monate gelten. Nächte dort zählen als Reise, bis du Art und „Gilt ab“ einträgst.|]1,Inf[%count% Orte vom Typ Zuhause oder Arbeit wurden als „Sonstiger Ort“ angelegt, sonst würden sie für abgeschlossene Monate gelten. Nächte dort zählen als Reise, bis du Art und „Gilt ab“ einträgst.</target>
       </trans-unit>
     </body>
   </file>
