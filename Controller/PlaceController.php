@@ -251,7 +251,8 @@ class PlaceController extends AbstractController
         if ($isNew ? $this->closedAmounts->mayAdd($place) : $this->closedAmounts->mayChange($place, $before)) {
             return;
         }
-        if ($isNew || ($place->getType()->isBase() && !$before['type']->isBase())) {
+        $becomesBase = $place->getType()->isBase() && !$before['type']->isBase();
+        if ($isNew || ($becomesBase && $this->closedAmounts->addTouchesClosed($place))) {
             $form->get('validFrom')->addError(new FormError($this->translator->trans('mileage.place.valid_locked')));
 
             return;
@@ -264,7 +265,9 @@ class PlaceController extends AbstractController
             return;
         }
 
-        $form->get($changed[0])->addError(new FormError($this->translator->trans('mileage.logbook.error.amounts_locked') . ' ' . $this->translator->trans('mileage.place.moved_help')));
+        // a home from August on is fine, but not at another position
+        $field = $becomesBase ? 'latitude' : $changed[0];
+        $form->get($field)->addError(new FormError($this->translator->trans('mileage.logbook.error.amounts_locked') . ' ' . $this->translator->trans('mileage.place.moved_help')));
     }
 
     private function warnWithoutHomeBefore(Place $place): void

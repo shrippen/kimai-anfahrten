@@ -119,6 +119,23 @@ class SuggestionServiceTest extends TestCase
         self::assertSame(['imported' => 2, 'as_other' => 0, 'merged' => 1, 'kept' => 1, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places, merger: $merger)->importAreas(new User(1)));
     }
 
+    public function testAnAreaTakesOverTypeAndPeriodOfItsDuplicate(): void
+    {
+        $from = new \DateTimeImmutable('2026-08-01');
+        $known = (new Place())->setDawarichPlaceId(21)->setType(PlaceType::HOME)->setValidFrom($from);
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([['id' => 1, 'name' => 'Wohnung', 'latitude' => 52.5, 'longitude' => 13.4, 'radius' => 150]]);
+        $dawarich->method('fetchPlaces')->willReturn([['id' => 21, 'name' => 'Wohnung', 'latitude' => 52.5, 'longitude' => 13.4]]);
+        $places = $this->createMock(PlaceRepository::class);
+        $places->method('findOneByDawarichPlace')->willReturn($known);
+        $merger = $this->createMock(PlaceMerger::class);
+        $merger->expects(self::once())->method('merge')->with($known, self::callback(
+            static fn (Place $area) => $area->getType() === PlaceType::HOME && $area->getValidFrom() == $from && $area->getValidTo() === null
+        ))->willReturn(true);
+
+        $this->service(dawarich: $dawarich, places: $places, merger: $merger)->importAreas(new User(1));
+    }
+
     public function testAPlaceThatClosedMonthsNeedIsNotMoved(): void
     {
         $dawarich = $this->createMock(DawarichClient::class);

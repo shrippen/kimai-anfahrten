@@ -267,18 +267,21 @@ class SuggestionService
         $result = ['imported' => 0, 'as_other' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 0];
         $rows = $this->dawarichClient->fetchPlaces($user);
         $known = [];
-        $types = [];
+        $twins = [];
         foreach ($rows as $row) {
             $known[$row['id']] = $this->placeRepository->findOneByDawarichPlace($user, $row['id']);
-            $types[self::positionKey($row)] = $known[$row['id']]?->getType();
+            $twins[self::positionKey($row)] = $known[$row['id']];
         }
         $areas = [];
         foreach ($this->dawarichClient->fetchAreas($user) as $area) {
-            // the type of a new place is only a guess, the one of its duplicate is not
+            // the type of a new place is only a guess, type and period of its duplicate are not
+            $twin = $twins[self::positionKey($area)] ?? null;
             $place = $this->placeRepository->findOneByDawarichArea($user, $area['id']) ?? (new Place())
                 ->setUser($user)
                 ->setDawarichAreaId($area['id'])
-                ->setType($types[self::positionKey($area)] ?? self::guessPlaceType($area['name']));
+                ->setType($twin?->getType() ?? self::guessPlaceType($area['name']))
+                ->setValidFrom($twin?->getValidFrom())
+                ->setValidTo($twin?->getValidTo());
 
             $result[$this->takeOver($place, $area, max(10, min(5000, $area['radius'])))]++;
             $areas[self::positionKey($area)] = $place;

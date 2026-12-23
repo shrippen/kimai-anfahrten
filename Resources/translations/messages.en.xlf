@@ -2188,7 +2188,7 @@
       </trans-unit>
       <trans-unit id="m548" resname="mileage.place.valid_help">
         <source>mileage.place.valid_help</source>
-        <target>Only for the home, the workplace and the assembly point, e.g. after a move: enter "Valid until" at the old place and "Valid from" at the new one. Empty means always. Before "Valid from", nights there count as a journey, so enter the former home, too.</target>
+        <target>Only for the home, the workplace and the assembly point, e.g. after a move: enter "Valid until" at the old place and "Valid from" at the new one. Empty means always. Before "Valid from", nights there count as a journey, so enter the former home, too. If the detection has already created a provisional place at the new one, change that; otherwise its trips do not know the home.</target>
       </trans-unit>
       <trans-unit id="m549" resname="mileage.place.valid_locked">
         <source>mileage.place.valid_locked</source>

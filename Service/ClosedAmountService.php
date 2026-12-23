@@ -300,12 +300,14 @@ class ClosedAmountService
 
     /**
      * @param array<string|null> $names
-     * @param list<Place> $bases only trips in the period of one of them count
+     * @param list<Place> $bases if none starts before the end of the closed months, no trip counts
      */
     private function hasClosedTripTo(?User $user, array $names, array $bases): bool
     {
         $names = array_values(array_unique(array_filter($names)));
-        if ($user === null || $names === []) {
+        // not the day of the trip: the name also tells an arrival shortly before the period, see HomePeriods
+        $bases = array_filter($bases, fn (Place $place) => $this->reachesClosed($user, $place->getValidFrom()));
+        if ($user === null || $names === [] || $bases === []) {
             return false;
         }
 
@@ -313,7 +315,6 @@ class ClosedAmountService
         return $this->anyClosed(array_filter(
             $this->tripRepository->findByDestination($user, $names),
             static fn (Trip $trip) => $trip->getEndPlace() === null && $trip->getEndCoordinates() === null
-                && array_filter($bases, static fn (Place $place) => $trip->getDate() !== null && $place->getTypeOn($trip->getDate())->isBase()) !== []
         ));
     }
 

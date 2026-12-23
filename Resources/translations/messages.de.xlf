@@ -2188,7 +2188,7 @@
       </trans-unit>
       <trans-unit id="m548" resname="mileage.place.valid_help">
         <source>mileage.place.valid_help</source>
-        <target>Nur für Zuhause, Arbeitsstätte und Sammelpunkt, z. B. nach einem Umzug: am alten Ort „Gilt bis“, am neuen „Gilt ab“ eintragen. Leer heißt immer. Vor „Gilt ab“ zählen Nächte dort als Reise, trage also auch das frühere Zuhause ein.</target>
+        <target>Nur für Zuhause, Arbeitsstätte und Sammelpunkt, z. B. nach einem Umzug: am alten Ort „Gilt bis“, am neuen „Gilt ab“ eintragen. Leer heißt immer. Vor „Gilt ab“ zählen Nächte dort als Reise, trage also auch das frühere Zuhause ein. Hat die Erkennung am neuen Ort schon einen vorläufigen angelegt, ändere diesen, sonst kennen seine Fahrten das Zuhause nicht.</target>
       </trans-unit>
       <trans-unit id="m549" resname="mileage.place.valid_locked">
         <source>mileage.place.valid_locked</source>

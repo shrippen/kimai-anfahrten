@@ -54,6 +54,20 @@ class ClosedAmountServiceTest extends TestCase
         self::assertTrue($this->service(byHand: [(new Trip())->setDate(new \DateTimeImmutable('2026-07-01'))])->touchesClosed($home, $before));
     }
 
+    /**
+     * The nights at the new home before its first day are listed for review, and the trip knows it by the name.
+     */
+    public function testTheNameCountsForAnArrivalBeforeThePeriod(): void
+    {
+        $moved = [(new Trip())->setDate(new \DateTimeImmutable('2026-07-10'))->setDestination('Zuhause')];
+        foreach (['2026-07-15' => true, '2026-08-01' => false] as $from => $touches) {
+            $home = $this->home()->setValidFrom(new \DateTimeImmutable($from));
+            $before = $this->service()->amounts($home);
+
+            self::assertSame($touches, $this->service(byHand: $moved)->touchesClosed($home->setName('Daheim'), $before), $from);
+        }
+    }
+
     public function testTheNameOfADetectedTripDoesNotCount(): void
     {
         $home = $this->home();
