@@ -12,7 +12,7 @@ werden jeweils steuerlich passend behandelt.
 | **Plugin-ID** | `MileageBundle` |
 | **Lizenz** | [GPL-3.0-or-later](LICENSE) |
 | **PHP** | ≥ 8.1 |
-| **Roadmap** | [ROADMAP.md](ROADMAP.md) |
+| **Entscheidungen** | [ENTSCHEIDUNGEN.md](ENTSCHEIDUNGEN.md) |
 
 Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unter Zeiterfassung).
 
