@@ -87,6 +87,40 @@ class ImportTest extends TestCase
         self::assertSame([true, false, true], array_column($built, 'duplicate'));
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function languages(): array
+    {
+        return ['German' => ['de'], 'English' => ['en']];
+    }
+
+    /**
+     * @dataProvider languages
+     */
+    public function testOwnExportIsReadInEveryLanguage(string $language): void
+    {
+        $translator = new Translator($language);
+        $translator->addLoader('xlf', new XliffFileLoader());
+        $translator->addResource('xlf', __DIR__ . "/../../Resources/translations/messages.$language.xlf", $language);
+
+        $trips = [];
+        foreach (TripPurpose::cases() as $purpose) {
+            foreach (VehicleType::cases() as $vehicle) {
+                $trips[] = (new Trip())->setUser(new User(1))->setDate(new \DateTimeImmutable('2026-06-01'))->setPurpose($purpose)->setVehicle($vehicle)
+                    ->setDepartureAt(new \DateTimeImmutable('2026-06-01 08:00'))->setArrivalAt(new \DateTimeImmutable('2026-06-01 09:30'))
+                    ->setLicensePlate('M-AB 1')->setStartLocation('A')->setDestination('B')->setDistanceKm(42.5)->setRoundTrip(true)->setCosts(12.3)->setComment('C');
+            }
+        }
+
+        $exporter = new TripCsvExporter($translator);
+        $csv = $exporter->export($trips);
+        $built = $this->importer()->build(new User(1), $this->importer()->parse($csv)['rows']);
+
+        self::assertSame([], array_filter(array_column($built, 'errors')));
+        self::assertSame($csv, $exporter->export(array_column($built, 'trip')));
+    }
+
     public function testRoundTripOfOwnExport(): void
     {
         $translator = new Translator('de');
@@ -118,7 +152,7 @@ class ImportTest extends TestCase
     public function testRowsInClosedMonthsAreReported(): void
     {
         $locks = $this->createMock(MonthLockService::class);
-        $locks->method('isTripLocked')->willReturnCallback(static fn (Trip $t) => $t->getDate()?->format('Y-m') === '2026-07');
+        $locks->method('mayChange')->willReturnCallback(static fn (Trip $t) => $t->getDate()?->format('Y-m') !== '2026-07');
         $importer = $this->importer([], $locks);
         $rows = $importer->parse("Datum;km\n2026-07-15;4\n2026-08-15;5\n")['rows'];
 
@@ -126,9 +160,6 @@ class ImportTest extends TestCase
         self::assertSame(['date' => 'mileage.logbook.error.locked'], $built[0]['errors']);
         self::assertNull($built[0]['trip']);
         self::assertNotNull($built[1]['trip']);
-
-        // with "edit_locked_mileage" the row is fine
-        self::assertSame([], $importer->build(new User(1), $rows, true)[0]['errors']);
     }
 
     public function testQuotedLineBreaks(): void

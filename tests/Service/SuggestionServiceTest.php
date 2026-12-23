@@ -11,6 +11,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\TripSuggestion;
+use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
 use KimaiPlugin\MileageBundle\Enum\SuggestionStatus;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
@@ -18,6 +19,8 @@ use KimaiPlugin\MileageBundle\Enum\VehicleType;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
+use KimaiPlugin\MileageBundle\Service\AddressFinder;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\DawarichClient;
 use KimaiPlugin\MileageBundle\Service\DetectedTrip;
 use KimaiPlugin\MileageBundle\Service\DistanceCalculator;
@@ -26,6 +29,7 @@ use KimaiPlugin\MileageBundle\Service\GpsPoint;
 use KimaiPlugin\MileageBundle\Service\InvalidInputException;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\PlaceMatcher;
+use KimaiPlugin\MileageBundle\Service\PlaceMerger;
 use KimaiPlugin\MileageBundle\Service\SuggestionService;
 use KimaiPlugin\MileageBundle\Service\TimesheetMatcher;
 use KimaiPlugin\MileageBundle\Service\TrackAnalyzer;
@@ -36,25 +40,110 @@ use Symfony\Component\HttpClient\MockHttpClient;
 
 class SuggestionServiceTest extends TestCase
 {
-    private function service(?TripService $tripService = null, ?TripRepository $tripRepository = null, ?EntityManagerInterface $entityManager = null): SuggestionService
+    private function service(?TripService $tripService = null, ?TripRepository $tripRepository = null, ?EntityManagerInterface $entityManager = null, ?DawarichClient $dawarich = null, ?PlaceRepository $places = null, ?PlaceMerger $merger = null, bool $mayChange = true): SuggestionService
     {
         $config = new MileageConfiguration(new SystemConfiguration());
         $distance = new DistanceCalculator();
         $http = new MockHttpClient();
+        $client = $dawarich ?? new DawarichClient($http, $config, new TrackAnalyzer($distance, new TransportModeFilter()));
+
+        $closed = $this->getMockBuilder(ClosedAmountService::class)->disableOriginalConstructor()->onlyMethods(['mayChange'])->getMock();
+        $closed->method('mayChange')->willReturn($mayChange);
 
         return new SuggestionService(
-            new DawarichClient($http, $config, new TrackAnalyzer($distance, new TransportModeFilter())),
+            $client,
             new TrackAnalyzer($distance, new TransportModeFilter()),
             new PlaceMatcher($distance),
             new TimesheetMatcher(),
-            new GeocoderClient($http, $config),
+            new AddressFinder($client, new GeocoderClient($http, $config), $config),
             $config,
-            $this->createMock(PlaceRepository::class),
+            $places ?? $this->createMock(PlaceRepository::class),
             $this->createMock(TripSuggestionRepository::class),
             $tripRepository ?? $this->createMock(TripRepository::class),
             $entityManager ?? $this->createMock(EntityManagerInterface::class),
             $tripService ?? $this->createMock(TripService::class),
+            $merger ?? $this->createMock(PlaceMerger::class),
+            $closed,
         );
+    }
+
+    public function testAreaKeptAsPlaceIsImportedOnce(): void
+    {
+        // Dawarich keeps every area as a place as well and lists it under both addresses
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([['id' => 1, 'name' => 'Büro', 'latitude' => 52.5, 'longitude' => 13.4, 'radius' => 150]]);
+        $dawarich->method('fetchPlaces')->willReturn([
+            ['id' => 21, 'name' => 'Büro', 'latitude' => 52.5000001, 'longitude' => 13.4],
+            ['id' => 22, 'name' => 'Büro', 'latitude' => 52.6, 'longitude' => 13.4],
+        ]);
+        $saved = [];
+        $places = $this->createMock(PlaceRepository::class);
+        $places->method('save')->willReturnCallback(static function (Place $place) use (&$saved): void {
+            $saved[] = [$place->getDawarichAreaId(), $place->getDawarichPlaceId()];
+        });
+
+        self::assertSame(['imported' => 2, 'merged' => 0, 'kept' => 0, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
+        self::assertSame([[1, null], [null, 22]], $saved);
+    }
+
+    public function testDuplicatesOfEarlierImportsAreMerged(): void
+    {
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([
+            ['id' => 1, 'name' => 'Büro', 'latitude' => 52.5, 'longitude' => 13.4, 'radius' => 150],
+            ['id' => 2, 'name' => 'Lager', 'latitude' => 52.7, 'longitude' => 13.4, 'radius' => 150],
+        ]);
+        $dawarich->method('fetchPlaces')->willReturn([
+            ['id' => 21, 'name' => 'Büro', 'latitude' => 52.5, 'longitude' => 13.4],
+            ['id' => 22, 'name' => 'Lager', 'latitude' => 52.7, 'longitude' => 13.4],
+        ]);
+        $places = $this->createMock(PlaceRepository::class);
+        $places->method('findOneByDawarichPlace')->willReturnCallback(static fn (User $user, int $id) => (new Place())->setDawarichPlaceId($id));
+        $merger = $this->createMock(PlaceMerger::class);
+        // the second pair has a trip in a closed month
+        $merger->method('merge')->willReturnCallback(static fn (Place $duplicate, Place $into) => [$duplicate->getDawarichPlaceId(), $into->getDawarichAreaId()] === [21, 1]);
+
+        self::assertSame(['imported' => 2, 'merged' => 1, 'kept' => 1, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places, merger: $merger)->importAreas(new User(1)));
+    }
+
+    public function testAPlaceThatClosedMonthsNeedIsNotMoved(): void
+    {
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([['id' => 1, 'name' => 'Zuhause', 'latitude' => 52.9, 'longitude' => 13.9, 'radius' => 50]]);
+        $home = (new Place())->setName('Daheim')->setType(PlaceType::HOME)->setLatitude(52.5)->setLongitude(13.4)->setRadius(300);
+        (new \ReflectionProperty(Place::class, 'id'))->setValue($home, 1);
+        $places = $this->createMock(PlaceRepository::class);
+        $places->method('findOneByDawarichArea')->willReturn($home);
+
+        self::assertSame(['imported' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 1], $this->service(dawarich: $dawarich, places: $places, mayChange: false)->importAreas(new User(1)));
+        self::assertSame(['Daheim', 52.5, 13.4, 300], [$home->getName(), $home->getLatitude(), $home->getLongitude(), $home->getRadius()]);
+    }
+
+    public function testPlaceWithBothIdsIsNoDuplicate(): void
+    {
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([['id' => 1, 'name' => 'Büro', 'latitude' => 52.5, 'longitude' => 13.4, 'radius' => 150]]);
+        $dawarich->method('fetchPlaces')->willReturn([['id' => 21, 'name' => 'Büro', 'latitude' => 52.5, 'longitude' => 13.4]]);
+        // both ids can be set by the API
+        $place = (new Place())->setDawarichAreaId(1)->setDawarichPlaceId(21);
+        $places = $this->createMock(PlaceRepository::class);
+        $places->method('findOneByDawarichArea')->willReturn($place);
+        $places->method('findOneByDawarichPlace')->willReturn($place);
+
+        self::assertSame(['imported' => 1, 'merged' => 0, 'kept' => 0, 'locked' => 0], $this->service(dawarich: $dawarich, places: $places)->importAreas(new User(1)));
+    }
+
+    public function testNewPlaceTakesTheTypeOfItsDuplicate(): void
+    {
+        $dawarich = $this->createMock(DawarichClient::class);
+        $dawarich->method('fetchAreas')->willReturn([['id' => 1, 'name' => 'Messe', 'latitude' => 52.5, 'longitude' => 13.4, 'radius' => 150]]);
+        $dawarich->method('fetchPlaces')->willReturn([['id' => 21, 'name' => 'Messe', 'latitude' => 52.5, 'longitude' => 13.4]]);
+        $places = $this->createMock(PlaceRepository::class);
+        $places->method('findOneByDawarichPlace')->willReturn((new Place())->setDawarichPlaceId(21)->setType(PlaceType::CUSTOMER));
+        $merger = $this->createMock(PlaceMerger::class);
+        $merger->expects(self::once())->method('merge')->with(self::anything(), self::callback(static fn (Place $into) => $into->getType() === PlaceType::CUSTOMER))->willReturn(true);
+
+        $this->service(dawarich: $dawarich, places: $places, merger: $merger)->importAreas(new User(1));
     }
 
     /**
@@ -65,6 +154,9 @@ class SuggestionServiceTest extends TestCase
         return [
             'home to work' => [PlaceType::HOME, PlaceType::WORK, false, TripPurpose::COMMUTE],
             'work to home with timesheet' => [PlaceType::WORK, PlaceType::HOME, true, TripPurpose::COMMUTE],
+            'home to Sammelpunkt' => [PlaceType::HOME, PlaceType::ASSEMBLY, false, TripPurpose::COMMUTE],
+            'Sammelpunkt to customer' => [PlaceType::ASSEMBLY, PlaceType::CUSTOMER, false, TripPurpose::BUSINESS],
+            'Sammelpunkt to unknown' => [PlaceType::ASSEMBLY, null, false, TripPurpose::BUSINESS],
             'home to customer' => [PlaceType::HOME, PlaceType::CUSTOMER, false, TripPurpose::BUSINESS],
             'work to unknown' => [PlaceType::WORK, null, false, TripPurpose::BUSINESS],
             'unknown with timesheet' => [null, null, true, TripPurpose::BUSINESS],
@@ -155,6 +247,50 @@ class SuggestionServiceTest extends TestCase
         $trip->setDestination('Anderer Kunde');
         self::assertNull($trip->getEndPlace());
         self::assertNull($trip->getEndCoordinates());
+    }
+
+    public function testAFlightGetsNoVehicleOfTheUser(): void
+    {
+        // the only vehicle of the user is of the same type as a detected flight
+        $van = (new Vehicle())->setType(VehicleType::OTHER)->setLicensePlate('M-AB 1');
+        $tripService = $this->createMock(TripService::class);
+        $tripService->method('createTrip')->willReturnCallback(static fn (User $user, \DateTimeImmutable $date) => (new Trip())->setUser($user)->setDate($date)->setAssignedVehicle($van));
+        $service = $this->service($tripService);
+        $user = new User(1);
+
+        $flight = $service->accept($this->commuteSuggestion($user)->setVehicle(VehicleType::OTHER), TripPurpose::FAMILY, VehicleType::OTHER);
+        self::assertSame([null, VehicleType::OTHER, null], [$flight->getAssignedVehicle(), $flight->getVehicle(), $flight->getLicensePlate()]);
+        // nor does another kind of vehicle
+        self::assertNull($service->accept($this->commuteSuggestion($user), TripPurpose::BUSINESS, VehicleType::PUBLIC_TRANSPORT)->getLicensePlate());
+
+        // a drive has no detected type: the vehicle stays
+        self::assertSame($van, $service->accept($this->commuteSuggestion($user), TripPurpose::FAMILY, VehicleType::OTHER)->getAssignedVehicle());
+    }
+
+    public function testADriveKeepsThePlateOfTheProfile(): void
+    {
+        // no vehicle or several: the trip has the plate of the user's settings
+        $tripService = $this->createMock(TripService::class);
+        $tripService->method('createTrip')->willReturnCallback(static fn (User $user, \DateTimeImmutable $date) => (new Trip())->setUser($user)->setDate($date)->setLicensePlate('M-AB 1'));
+        $service = $this->service($tripService);
+        $user = new User(1);
+        $user->setPreferenceValue(MileageConfiguration::PREF_LICENSE_PLATE, 'M-AB 1');
+
+        self::assertSame('M-AB 1', $service->accept($this->commuteSuggestion($user), TripPurpose::BUSINESS, VehicleType::OWN_CAR)->getLicensePlate());
+        self::assertNull($service->accept($this->commuteSuggestion($user), TripPurpose::BUSINESS, VehicleType::PUBLIC_TRANSPORT)->getLicensePlate());
+    }
+
+    public function testThePlateFollowsTheChosenVehicle(): void
+    {
+        // the only vehicle is a company car, the settings say own car (the default) with a plate
+        $van = (new Vehicle())->setType(VehicleType::COMPANY_CAR)->setLicensePlate('F-IR 9');
+        $tripService = $this->createMock(TripService::class);
+        $tripService->method('createTrip')->willReturnCallback(static fn (User $user, \DateTimeImmutable $date) => (new Trip())->setUser($user)->setDate($date)->setLicensePlate('M-AB 1')->setAssignedVehicle($van));
+        $user = new User(1);
+        $user->setPreferenceValue(MileageConfiguration::PREF_LICENSE_PLATE, 'M-AB 1');
+        $plate = fn (VehicleType $vehicle) => $this->service($tripService)->accept($this->commuteSuggestion($user), TripPurpose::BUSINESS, $vehicle)->getLicensePlate();
+
+        self::assertSame(['M-AB 1', 'F-IR 9', null], [$plate(VehicleType::OWN_CAR), $plate(VehicleType::COMPANY_CAR), $plate(VehicleType::BICYCLE)]);
     }
 
     public function testSuggestionDateUsesUserTimezone(): void

@@ -2,6 +2,7 @@
 
 namespace KimaiPlugin\MileageBundle\Tests;
 
+use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -49,6 +50,26 @@ class TranslationKeysTest extends TestCase
         $foreign = array_values(array_filter($m[1], static fn (string $key) => !preg_match('/^mileage(\.|_|$)/', $key)));
 
         self::assertSame([], $foreign, basename($catalogue) . ' has keys without the plugin prefix');
+    }
+
+    /**
+     * Templates build these keys from the purpose, so the search for written-out keys does not see them.
+     *
+     * @dataProvider catalogues
+     */
+    public function testEveryPurposeIsTranslated(string $catalogue): void
+    {
+        $xml = (string) file_get_contents($catalogue);
+        $missing = [];
+        foreach (TripPurpose::cases() as $purpose) {
+            foreach (['mileage.trip.purpose.' . $purpose->value, 'mileage.logbook.km.' . $purpose->kmKey(), 'mileage.suggestion.accept_as.' . $purpose->value] as $key) {
+                if (!str_contains($xml, 'resname="' . $key . '"')) {
+                    $missing[] = $key;
+                }
+            }
+        }
+
+        self::assertSame([], $missing);
     }
 
     /**

@@ -61,5 +61,6 @@ class ApiInfoTest extends TestCase
         ], ApiInfo::places([$site, $home]));
         self::assertContains('places', ApiInfo::FEATURES);
         self::assertContains('placesWrite', ApiInfo::FEATURES);
+        self::assertContains('mealCut', ApiInfo::FEATURES);
     }
 }

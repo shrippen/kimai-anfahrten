@@ -5,7 +5,8 @@
 
     Immediate actions (data-kpu-post), the bulk bar, the undo toast and the reload after modal forms
     (data-form-event "kpu.reload") come from the kit. Page script (delegated on document):
-      - form[data-mileage-autosubmit]: submits on change (filters in the page header).
+      - form[data-mileage-autosubmit]: submits on change (filters in the page header);
+      - place/_search_script.html.twig: address search in the place dialog.
 #}
 {% if part == 'css' %}
     {% include '@Mileage/_kit/assets.html.twig' with {kpu_part: 'css'} %}
@@ -31,4 +32,5 @@
             }
         });
     </script>
+    {% include '@Mileage/place/_search_script.html.twig' %}
 {% endif %}

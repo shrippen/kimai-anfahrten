@@ -72,8 +72,8 @@ class UserPreferenceSubscriber implements EventSubscriberInterface
             $add(MileageConfiguration::PREF_DAWARICH_API_KEY, SecretType::class, ['help' => 'mileage_dawarich_api_key_help'], $stored);
         }
         $add(MileageConfiguration::PREF_AUTO_DETECT, CheckboxType::class, ['help' => 'mileage_auto_detect_help'], true);
-        $add(MileageConfiguration::PREF_HOME_ADDRESS, TextType::class);
-        $add(MileageConfiguration::PREF_WORK_ADDRESS, TextType::class);
+        $add(MileageConfiguration::PREF_HOME_ADDRESS, TextType::class, ['help' => 'mileage_address_help']);
+        $add(MileageConfiguration::PREF_WORK_ADDRESS, TextType::class, ['help' => 'mileage_address_help']);
         $add(MileageConfiguration::PREF_COMMUTE_KM, NumberType::class, ['help' => 'mileage_commute_km_help', 'scale' => 1, 'html5' => true]);
         $add(MileageConfiguration::PREF_DEFAULT_VEHICLE, ChoiceType::class, ['choices' => $vehicles, 'choice_translation_domain' => 'messages'], VehicleType::OWN_CAR->value);
         $add(MileageConfiguration::PREF_LICENSE_PLATE, TextType::class);

@@ -1,20 +1,23 @@
 // End-to-end tests of the MileageBundle inside a real Kimai (see tests/e2e/README.md).
 const { chromium } = require('playwright');
 const path = require('path');
+const placesMap = require('./places-map');
 
 const BASE = process.env.KIMAI_URL || 'http://127.0.0.1:8001';
 const SHOTS = process.env.SHOTS || path.join(__dirname, 'screenshots');
 const PASSWORDS = { admin: 'Admin12345!', hans: 'Hans12345!', tina: 'Tina12345!' };
 
 let failures = 0;
+// GitHub shows these lines on the page of the run, which is readable without signing in; the log is not
+const annotate = (text) => process.env.GITHUB_ACTIONS && console.log('::error title=End-to-end::' + text.replace(/\r?\n/g, '%0A'));
 const check = (ok, message) => {
   console.log((ok ? '  ✓ ' : '  ✗ ') + message);
-  if (!ok) failures++;
+  if (!ok) { failures++; annotate(message); }
 };
 const section = (title) => console.log('\n' + title);
 
-async function login(browser, user) {
-  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, locale: 'de-DE', timezoneId: 'Europe/Berlin' });
+async function login(browser, user, options = {}) {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, locale: 'de-DE', timezoneId: 'Europe/Berlin', ...options });
   page.on('pageerror', (e) => check(false, 'JS error: ' + e.message));
   page.on('response', (r) => { if (r.status() >= 500) check(false, 'HTTP ' + r.status() + ' ' + r.url()); });
   await page.goto(BASE + '/de/login');
@@ -34,6 +37,380 @@ const confirmModal = (page) => Promise.all([page.waitForNavigation(), page.click
 const texts = async (page, selector) => (await page.locator(selector).allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
 const api = (user, url, options = {}) => fetch(BASE + url, { ...options, headers: { Authorization: `Bearer e2e-token-${user}-0123456789`, 'Content-Type': 'application/json', ...(options.headers || {}) } });
 
+async function authorization(browser, ids, created) {
+  section('Authorization');
+  const expectations = [
+    ['tina', '/de/mileage/?user=' + created.user, 200],
+    ['tina', '/de/mileage/?user=1', 403],
+    ['tina', '/de/mileage/trip/create?user=' + created.user, 403],
+    ['hans', '/de/mileage/2026/8', 200],
+    ['hans', '/de/mileage/?user=1', 403],
+    ['hans', '/de/mileage/?user=999', 403],
+    ['hans', `/de/mileage/logbook/${ids.vehicle}/2026`, 403],
+    ['hans', `/de/mileage/rentals/${ids.rental}`, 403],
+    ['hans', `/de/mileage/attachments/${ids.attachment}`, 403],
+    ['hans', `/de/mileage/trip/${ids.trip}/edit`, 403],
+    ['hans', '/de/mileage/team', 403],
+  ];
+  let page = null;
+  let current = null;
+  for (const [user, url, expected] of expectations) {
+    if (current !== user) { if (page) await page.close(); page = await login(browser, user); current = user; }
+    const res = await page.goto(BASE + url);
+    check(res.status() === expected, `${user} ${url} → ${res.status()} (expected ${expected})`);
+  }
+
+  return page;
+}
+
+// hans' July is closed in the seed: what a rental tells about it stays as it is
+async function closedRentals(browser) {
+  section('Rentals of closed months');
+  const page = await login(browser, 'hans');
+  await page.goto(BASE + '/de/mileage/rentals/2026');
+  const rentals = await page.locator('tbody a[href*="/mileage/rentals/"]:not([href*="/edit"]):not([href*="/delete"])').evaluateAll((links) => links.map((a) => [a.textContent.trim(), a.getAttribute('href')]));
+  const urls = Object.fromEntries(rentals.filter(([name]) => name.endsWith(' Rent')));
+
+  for (const [name, expected] of [['Closed Rent', 403], ['Linked Rent', 403], ['Open Rent', 200]]) {
+    for (const action of ['edit', 'delete']) {
+      const status = action === 'edit' ? 200 : expected;
+      const res = await page.goto(BASE + `${urls[name]}/${action}`);
+      check(res.status() === status, `${name}: ${action} → ${res.status()} (expected ${status})`);
+    }
+    await page.goto(BASE + urls[name]);
+    const buttons = await page.locator(`a[href$="${urls[name]}/delete"]`).count();
+    check((buttons > 0) === (expected === 200), `${name}: delete offered only in open months (${buttons})`);
+  }
+
+  await page.goto(BASE + `${urls['Closed Rent']}/edit`);
+  check(await page.isDisabled('#rental_form_rentalCosts') && await page.isDisabled('#rental_form_endDate'), 'costs and period of a closed rental are fixed');
+  await page.fill('#rental_form_comment', 'Vertrag im Ordner');
+  await submit(page, 'form[name=rental_form] [type=submit]');
+  check((await page.locator('body').innerText()).includes('Vertrag im Ordner'), 'its comment can be changed');
+
+  await page.goto(BASE + `${urls['Open Rent']}/edit`);
+  await page.fill('#rental_form_startDate', '10.07.2026');
+  await page.fill('#rental_form_endDate', '12.07.2026');
+  await page.click('form[name=rental_form] [type=submit]');
+  await page.waitForSelector('.invalid-feedback');
+  check((await page.locator('form[name=rental_form]').innerText()).includes('Dieser Monat ist abgeschlossen'), 'moving a rental into a closed month is a form error');
+  await page.close();
+}
+
+// The dialog's way out sets the vehicle to inactive, once
+async function retireVehicle(page, url) {
+  check((await page.request.post(url, { form: { _token: 'wrong' } })).status() === 403, 'retire needs the token');
+  // seeded as inactive
+  await page.locator('tbody tr', { hasText: 'Closed Car' }).click();
+  await page.check('#vehicle_form_active');
+  await submit(page, '#remote_form_modal.show [type=submit]');
+  const state = () => page.locator('tbody tr', { hasText: 'Closed Car' }).innerText();
+  check((await state()).includes('Ja'), 'vehicle is active again');
+
+  await (await rowAction(page, 'Closed Car', 'Löschen')).click();
+  await submit(page, '#remote_form_modal.show [type=submit]');
+  check((await state()).includes('Nein'), 'retired vehicle is inactive');
+  await (await rowAction(page, 'Closed Car', 'Löschen')).click();
+  await page.waitForSelector('#remote_form_modal.show');
+  check(await page.locator('#remote_form_modal [type=submit]').count() === 0, 'nothing left to retire');
+}
+
+// A vehicle of a closed month stays: deleting it would clear it from those trips, for everybody
+async function closedVehicles(browser) {
+  section('Vehicles of closed months');
+  for (const user of ['hans', 'admin']) {
+    const page = await login(browser, user);
+    const list = BASE + '/de/mileage/vehicles' + (user === 'hans' ? '' : '?user=2');
+    await page.goto(list);
+    await (await rowAction(page, 'Closed Car', 'Löschen')).click();
+    await page.waitForSelector('#remote_form_modal.show');
+    check((await page.locator('#remote_form_modal').innerText()).includes('inaktiv'), `${user}: dialog names the way out`);
+    const { url, token } = await page.locator('#remote_form_modal form').evaluate((f) => ({ url: f.action, token: f.elements._token?.value }));
+    const post = await page.request.post(url.replace('/retire', '/delete'), { form: { _token: token } });
+    check(post.status() === 403, `${user}: delete → ${post.status()} (expected 403)`);
+    await page.goto(list);
+    check((await texts(page, 'tbody tr')).some((r) => r.startsWith('Closed Car')), `${user}: vehicle still there`);
+    if (user === 'hans') { await retireVehicle(page, url); }
+    await page.close();
+  }
+  const page = await login(browser, 'hans');
+  await page.goto(BASE + '/de/mileage/vehicles');
+  await (await rowAction(page, 'Open Car', 'Löschen')).click();
+  await submit(page, '#remote_form_modal.show [type=submit]');
+  check(!(await texts(page, 'tbody tr')).some((r) => r.startsWith('Open Car')), 'vehicle of open months can be deleted');
+  await page.goto(BASE + '/de/mileage/history');
+  check((await texts(page, 'tbody tr')).some((r) => /Open Car.*→\s*–/s.test(r)), 'its trip has an entry in the history');
+  await page.close();
+}
+
+// Amounts of closed months come from vehicles and places, too: hans may not change them, the admin may, with an entry in the history
+async function closedAmounts(browser) {
+  section('Amounts of closed months');
+  const refused = 'Das würde Beträge abgeschlossener Monate ändern';
+  const page = await login(browser, 'hans');
+  const dialog = page.locator('#remote_form_modal.show');
+  await page.goto(BASE + '/de/mileage/vehicles');
+  await page.locator('tbody tr', { hasText: 'Closed Car' }).click();
+  await page.check('#vehicle_form_businessAsset');
+  await dialog.locator('[type=submit]').click();
+  await dialog.getByText(refused).waitFor();
+  check(true, 'business asset refused in the dialog');
+  await page.screenshot({ path: SHOTS + '/closed-amounts.png' });
+  await page.uncheck('#vehicle_form_businessAsset');
+  await page.fill('#vehicle_form_holder', 'Hans');
+  await submit(page, '#remote_form_modal.show [type=submit]');
+
+  const home = (await (await api('hans', '/api/mileage/places')).json()).find((place) => place.type === 'home');
+  const patch = (user, data) => api(user, `/api/mileage/places/${home.id}`, { method: 'PATCH', body: JSON.stringify(data) });
+  check((await patch('hans', { radius: home.radius + 50 })).status === 403, 'API: radius of the home → 403');
+  check((await patch('hans', { name: home.name })).ok, 'API: saving without a change is fine');
+  await page.goto(BASE + '/de/mileage/places');
+  await (await rowAction(page, 'Zuhause', 'Löschen')).click();
+  await submit(page, '#remote_form_modal.show [type=submit]');
+  check((await page.locator('body').innerText()).includes(refused) && (await texts(page, 'tbody tr')).some((r) => r.startsWith('Zuhause')), 'home cannot be deleted');
+
+  const placed = await (await api('hans', '/api/mileage/places', { method: 'POST', body: JSON.stringify({ name: 'Lager', type: 'other', latitude: 52.4, longitude: 13.2 }) })).json();
+  const typed = await api('hans', `/api/mileage/places/${placed.id}`, { method: 'PATCH', body: JSON.stringify({ type: 'customer' }) });
+  check(typed.ok && (await remove('hans', placed)) === 204, `another place can change its type (${typed.status})`);
+  const trip = await (await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date: '2026-10-15', distanceKm: 3, purpose: 'private', destination: 'Lager' }) })).json();
+  const moved = await api('hans', `/api/mileage/trips/${trip.id}`, { method: 'PATCH', body: JSON.stringify({ purpose: 'business' }) });
+  check(moved.ok && (await api('hans', `/api/mileage/trips/${trip.id}`, { method: 'DELETE' })).ok, `a trip of an open month can change its type (${moved.status})`);
+
+  check((await patch('admin', { radius: home.radius + 50 })).ok, 'API: with the permission it can');
+  await page.goto(BASE + '/de/mileage/history');
+  const entry = (await texts(page, 'tbody tr')).find((r) => r.includes('Ort Zuhause')) ?? '';
+  check(entry.includes('Gesperrt') && entry.includes('Radius') && entry.includes(String(home.radius + 50)), `the history says so (${entry})`);
+  await page.screenshot({ path: SHOTS + '/closed-history.png' });
+  await patch('admin', { radius: home.radius });
+  await page.close();
+}
+
+const remove = async (user, place) => (await api(user, `/api/mileage/places/${place.id}`, { method: 'DELETE' })).status;
+
+async function newYearRental(browser) {
+  section('Rental over New Year');
+  const page = await login(browser, 'tina');
+  for (const year of [2025, 2026]) {
+    await page.goto(BASE + `/de/mileage/tax/${year}`);
+    const text = await page.locator('body').innerText();
+    check(/Mietwagen über Silvester[^\n]*\s+-50,00/.test(text) && text.includes('Ein Mietvorgang geht über Silvester'), `${year}: half of the costs, with the difference and a note`);
+  }
+  await page.screenshot({ path: SHOTS + '/new-year-rental.png', fullPage: true });
+  await page.goto(BASE + '/de/mileage/overview?daterange=01.12.2025+-+31.12.2025');
+  check((await page.locator('body').innerText()).includes('50,00'), 'overview of December: half of the costs');
+  await page.close();
+}
+
+async function closedMonths(browser) {
+  await newYearRental(browser);
+  await closedRentals(browser);
+  await closedVehicles(browser);
+  await closedAmounts(browser);
+}
+
+// Only admins get the note on a new version, and nothing is fetched once the setting is off
+async function updateHint(browser) {
+  section('Note on a new version');
+  const page = await login(browser, 'admin');
+  let requests = 0;
+  const answer = { format: 1, projects: { 'kimai-anfahrten': { version: '99.0.0', date: '2026-12-22', url: 'https://example.com/release' } } };
+  await page.route('https://shrippen.github.io/**', (route) => { requests++; return route.fulfill({ json: answer, headers: { 'Access-Control-Allow-Origin': '*' } }); });
+  const forget = () => page.evaluate(() => localStorage.clear());
+  const hint = page.locator('[data-kpu-update="kimai-anfahrten"]');
+  await page.goto(BASE + '/de/mileage/');
+  await hint.waitFor({ state: 'visible', timeout: 5000 });
+  check(requests === 1 && (await hint.innerText()).includes('99.0.0'), 'admin sees the new version');
+  await page.screenshot({ path: SHOTS + '/update-hint.png' });
+  await page.goto(BASE + '/de/admin/system-config/');
+  const setting = page.locator('form', { hasText: 'Nach Updates suchen' });
+  await setting.getByLabel('Nach Updates suchen').uncheck();
+  await Promise.all([page.waitForNavigation(), setting.locator('[type=submit]').first().click()]);
+  await forget();
+  await page.goto(BASE + '/de/mileage/', { waitUntil: 'networkidle' });
+  check(requests === 1 && await hint.count() === 0, 'setting off: no note, no request');
+  await page.close();
+  const user = await login(browser, 'hans');
+  await user.goto(BASE + '/de/mileage/');
+  check(await user.locator('[data-kpu-update]').count() === 0, 'no note for users without the right "plugins"');
+  await user.close();
+}
+
+// The year before beside the year: the same numbers as in its own report
+async function yearComparison(browser) {
+  section('Comparison with the year before');
+  const page = await login(browser, 'hans');
+  const report = async (year) => { await page.goto(`${BASE}/de/mileage/tax/${year}`); return page.locator('#mileage-comparison'); };
+  check(await (await report(2026)).count() === 0, 'no comparison without trips in the year before');
+  const post = (date, purpose, distanceKm) => api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date, purpose, distanceKm, vehicle: 'own_car', start: 'Wohnung', destination: 'Kunde' }) });
+  const ids = [];
+  for (const trip of [['2025-02-03', 'commute', 30], ['2025-03-04', 'business', 200], ['2025-10-07', 'business', 120]]) { ids.push((await (await post(...trip)).json()).id); }
+  const { total } = await (await api('hans', '/api/mileage/tax/2025')).json();
+  const card = await report(2026);
+  const row = (await card.locator('tr.fw-bold td').allInnerTexts()).map((text) => text.replace(/[^\d,-]/g, ''));
+  check(row[2] === total.toFixed(2).replace('.', ','), `year before is the total of its report (${row[2]})`);
+  await page.waitForFunction(() => window.Chart && Chart.getChart('mileage-year-chart'), null, { timeout: 5000 });
+  const chart = await page.evaluate(() => { const { data, options, legend } = Chart.getChart('mileage-year-chart'); return [legend.legendItems.map((item) => item.text), data.datasets[0].data[2], options.scales.y.title.text]; });
+  check(JSON.stringify(chart) === '[["2025","2026"],200,"km"]', 'chart with legend and axis title');
+  await page.goto(BASE + '/de_CH/mileage/tax/2026');
+  check(await page.waitForFunction(() => window.Chart && Chart.getChart('mileage-year-chart'), null, { timeout: 5000 }).then(() => true, () => false), 'chart in a regional language (de_CH)');
+  await page.goto(BASE + '/de/mileage/tax/2027');
+  check(await page.locator('#mileage-comparison').count() === 0, 'no comparison for a year to come');
+  await report(2026);
+  await page.locator('#mileage-comparison canvas').hover({ position: { x: 300, y: 120 } });
+  await page.screenshot({ path: SHOTS + '/year-comparison.png', fullPage: true });
+  await page.goto(`${BASE}/de/mileage/tax/2026?format=print`);
+  check(await page.locator('#mileage-comparison').count() === 0, 'not in print');
+  await page.close();
+  for (const id of ids) { await api('hans', `/api/mileage/trips/${id}`, { method: 'DELETE' }); }
+}
+
+// Two trips of one week: the tax report counts one
+async function familyTrips(browser) {
+  section('Trips home to the family');
+  const ids = [];
+  for (const date of ['2026-10-09', '2026-10-11']) {
+    ids.push((await (await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date, purpose: 'family', vehicle: 'own_car', distanceKm: 300, roundTrip: true, start: 'Zweitwohnung', destination: 'Familie' }) })).json()).id);
+  }
+  ids.push((await (await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date: '2026-10-19', purpose: 'family_back', vehicle: 'own_car', distanceKm: 300, start: 'Familie', destination: 'Zweitwohnung' }) })).json()).id);
+  const { family } = await (await api('hans', '/api/mileage/tax/2026')).json();
+  check([family.trips, family.weeks, family.amount].join() === '2,1,114', 'one trip a week counts, a way back does not');
+  const page = await login(browser, 'hans');
+  await page.goto(BASE + '/de/mileage/tax/2026');
+  const card = await page.locator('.card', { hasText: 'Entfernungspauschale Familienheimfahrten' }).innerText();
+  check(card.includes('114,00') && card.includes('nicht gezählt: '), 'tax report shows them and the day that does not count');
+  await page.screenshot({ path: SHOTS + '/family-trips.png', fullPage: true });
+  await page.goto(BASE + '/de/mileage/2026/10');
+  check((await texts(page, 'tbody tr')).filter((row) => row.includes('Familienheimfahrt') && row.includes('600')).length === 2, 'trips listed there and back');
+  check((await page.locator('.kpu-kpis').innerText()).replace(/\s+/g, ' ').includes('Familienheimfahrt 1.500 km'), 'km of both ways together');
+  await page.close();
+  for (const id of ids) { await api('hans', `/api/mileage/trips/${id}`, { method: 'DELETE' }); }
+}
+
+// A flight to work counted until 0.11.0: the report of that year says by how much it was too high
+async function taxCorrections(browser) {
+  section('Corrections of the tax report');
+  const { id } = await (await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date: '2024-03-04', purpose: 'commute', vehicle: 'other', distanceKm: 500, start: 'Wohnung', destination: 'Büro' }) })).json();
+  const { commute, corrections } = await (await api('hans', '/api/mileage/tax/2024')).json();
+  check(commute.amount === 0 && corrections.flight === 188.4, 'no allowance for it, the API names the difference');
+  const page = await login(browser, 'hans');
+  await page.goto(BASE + '/de/mileage/tax/2024');
+  check((await page.locator('#mileage-corrections').innerText()).includes('-188,40'), 'the report names it, too');
+  await page.screenshot({ path: SHOTS + '/tax-corrections.png', fullPage: true });
+  await page.goto(BASE + '/de/mileage/tax/2024?format=print');
+  check(await page.locator('#mileage-corrections').count() === 1, 'also in print');
+  await page.close();
+  await api('hans', `/api/mileage/trips/${id}`, { method: 'DELETE' });
+}
+
+async function providedMeals(browser) {
+  section('Provided meals');
+  const report = BASE + '/de/mileage/tax/2026';
+  const url = report + '?profile=employee';
+  await api('hans', '/api/mileage/trips', { method: 'POST', body: JSON.stringify({ date: '2026-11-10', distanceKm: 80, destination: 'Kunde Fern', departure: '08:00', arrival: '17:15' }) });
+  const page = await login(browser, 'hans');
+  await page.goto(url);
+  await page.locator('details:has(#mileage-meals) summary').click();
+  const row = page.locator('#mileage-meals tbody tr', { hasText: 'Kunde Fern' });
+  check((await row.innerText()).includes('14,00'), 'a day away gives 14 €');
+  await row.getByLabel('Frühstück').check();
+  await page.screenshot({ path: SHOTS + '/meals.png', fullPage: true });
+  await page.getByRole('button', { name: 'Mahlzeiten speichern' }).click();
+  await page.getByText('Gestellte Mahlzeiten gespeichert.').first().waitFor();
+  check(await row.isVisible() && (await row.innerText()).includes('8,40') && await row.getByLabel('Frühstück').isChecked(), 'breakfast cuts it to 8.40 €');
+  check((await page.locator('.card', { has: page.locator('#mileage-meals') }).innerText()).includes('5,60'), 'the cut is shown');
+
+  // July of hans is closed
+  const token = await page.locator('#mileage-meals-form [name=_token]').inputValue();
+  const closed = await page.request.post(report + '/meals', { form: { _token: token, days: '2026-07-10', 'meals[2026-07-10][]': 'lunch' }, maxRedirects: 0 });
+  check(closed.status() === 403, 'closed month → 403');
+
+  await page.goto(url + '&format=print');
+  check((await row.innerText()).includes('Frühstück') && await page.locator('#mileage-meals input').count() === 0, 'print names the meal');
+  await page.goto(report + '?profile=self_employed');
+  check((await page.locator('#mileage-meals').textContent()).includes('14,00') && await page.locator('#mileage-meals input').count() === 0, 'no cut for the self-employed');
+  await page.close();
+}
+
+// seed.php: "Büro" and "Zuhause" of an earlier import, the trip to the latter in a closed month
+async function duplicatePlaces(browser) {
+  section('Duplicate places of earlier imports');
+  const users = await (await api('admin', '/api/users')).json();
+  const id = users.find((user) => user.username === 'hans').id;
+  const source = [{ name: 'mileage_dawarich_url', value: 'http://127.0.0.1:8002' }, { name: 'mileage_dawarich_api_key', value: 'test-key' }];
+  check((await api('admin', `/api/users/${id}/preferences`, { method: 'PATCH', body: JSON.stringify(source) })).ok, 'hans has a Dawarich now');
+  const page = await login(browser, 'hans');
+  await page.goto(BASE + '/de/mileage/places');
+  await submit(page, '.pa-desktop [data-kpu-post*="places/import"]');
+  await page.locator('.kpu-toast').waitFor();
+  const shown = (await texts(page, '.kpu-toast')).join();
+  check(shown.includes('Ein doppelter Ort zusammengeführt.') && shown.includes('Ein Ort bleibt doppelt'), `result names both (${shown})`);
+  const names = (await texts(page, 'tbody tr td:first-child')).map((name) => name.split(' ')[0]);
+  check(names.filter((name) => name === 'Büro').length === 1 && names.filter((name) => name === 'Zuhause').length === 2, `one pair merged, one left (${names})`);
+  await page.goto(BASE + '/de/mileage/history');
+  check((await texts(page, '.mileage-changes')).some((change) => /Ort am Ziel: Büro \(#\d+\) → Büro \(#\d+\)/.test(change)), 'the trip has an entry in its history');
+  await page.screenshot({ path: SHOTS + '/duplicate-places.png' });
+  await page.close();
+}
+
+async function addressSearch(browser) {
+  section('Address search for places');
+  const page = await login(browser, 'admin');
+  await page.goto(BASE + '/de/mileage/places');
+  await page.click('.pa-desktop .action-create, .pa-desktop .modal-ajax-form');
+  const dialog = page.locator('#remote_form_modal.show');
+  const field = dialog.getByLabel('Adresse suchen', { exact: true });
+  await field.fill('Nirgendwo');
+  await field.press('Enter');
+  await dialog.getByText('Nichts gefunden.').waitFor();
+  check(await dialog.isVisible(), 'Enter searches and does not save');
+
+  await field.fill('hardenberg');
+  await dialog.getByRole('button', { name: 'Suchen', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Hardenbergstraße 32, 10623 Berlin' }).click();
+  check(await dialog.locator('[name$="[latitude]"]').inputValue() === '52.500000' && await dialog.locator('[name$="[name]"]').inputValue() === 'Hardenbergstraße 32, 10623 Berlin', 'a hit fills address and coordinates');
+
+  await dialog.getByRole('button', { name: 'Adresse des gewählten Kunden suchen' }).click();
+  await dialog.getByText('Wähle zuerst unten einen Kunden.').waitFor();
+  await dialog.locator('[name$="[customer]"]').evaluate((select) => {
+    const option = [...select.options].find((o) => o.text.includes('ACME'));
+    select.tomselect ? select.tomselect.setValue(option.value) : (select.value = option.value);
+  });
+  await dialog.getByRole('button', { name: 'Adresse des gewählten Kunden suchen' }).click();
+  await dialog.getByRole('button', { name: 'Kundenweg 1, 14467 Potsdam' }).waitFor();
+  await page.screenshot({ path: SHOTS + '/address-search.png' });
+  await dialog.getByRole('button', { name: 'Kundenweg 1, 14467 Potsdam' }).click();
+  await dialog.locator('[name$="[name]"]').fill('ACME');
+  await submit(page, '#remote_form_modal.show [type=submit]');
+  check((await texts(page, 'tbody tr')).some((t) => t.startsWith('ACME') && t.includes('Kundenweg 1, 14467 Potsdam')), 'place saved with the address of the customer');
+
+  await page.goto(BASE + '/de/mileage/places/create');
+  await page.getByLabel('Adresse suchen', { exact: true }).fill('hardenberg');
+  await page.getByRole('button', { name: 'Suchen', exact: true }).click();
+  await page.getByRole('button', { name: 'Hardenbergstraße 32, 10623 Berlin' }).waitFor();
+  check(true, 'search works in the form as a page of its own, too');
+
+  // hans has no Dawarich: no search in the dialog; and customers are not his to see
+  const hans = await login(browser, 'hans');
+  await hans.goto(BASE + '/de/mileage/places/create');
+  check(await hans.locator('[data-mileage-search]').count() === 0, 'no search without a source');
+  check((await hans.request.get(BASE + '/de/mileage/places/search?customer=1')).status() === 403, 'customer address needs the right to see customers');
+  await hans.close();
+  await page.close();
+}
+
+/** Steps with their own login and data. */
+async function separateSteps(browser) {
+  await closedMonths(browser);
+  await placesMap(browser, { BASE, SHOTS, api, check, login, section, texts });
+  await familyTrips(browser);
+  await yearComparison(browser);
+  await taxCorrections(browser);
+  await updateHint(browser);
+  await providedMeals(browser);
+  await addressSearch(browser);
+  await duplicatePlaces(browser);
+}
+
 (async () => {
   const browser = await chromium.launch();
   const ids = {};
@@ -48,7 +425,7 @@ const api = (user, url, options = {}) => fetch(BASE + url, { ...options, headers
     check(r.status() === 200, `${url} → ${r.status()}`);
   }
   await page.goto(BASE + '/de/profile/admin/prefs');
-  check((await page.content()).includes('mileage_tax_profile'), 'tax profile preference rendered');
+  check((await page.locator('body').innerText()).split('für alle Jahre').length === 4, 'tax profile and both addresses say that they count for all years');
 
   section('Sidebar');
   await page.goto(BASE + '/de/mileage/');
@@ -181,10 +558,10 @@ const api = (user, url, options = {}) => fetch(BASE + url, { ...options, headers
   r = await api('hans', '/api/mileage/trips?from=2026-08-14&to=2026-08-14');
   check(r.status === 200 && (await r.json()).some((t) => t.id === created.id), 'trips by date range');
   check((await api('hans', '/api/mileage/trips?from=2026-08-14&to=2026-08-01')).status === 400, 'reversed date range → 400');
-  r = await api('hans', '/api/mileage/places', { method: 'POST', body: JSON.stringify({ name: 'Ort API', type: 'other', latitude: 52.52, longitude: 13.405 }) });
-  check(r.status === 201, 'create place → 201');
+  r = await api('hans', '/api/mileage/places', { method: 'POST', body: JSON.stringify({ name: 'Ort API', type: 'assembly', latitude: 52.52, longitude: 13.405 }) });
   const place = await r.json();
-  check((await api('hans', `/api/mileage/places/${place.id}`, { method: 'DELETE' })).status === 204, 'delete place → 204');
+  check([r.status, place.type].join() === '201,assembly', 'create place (Sammelpunkt) → 201');
+  check([await remove('hans', place), await remove('admin', place)].join() === '403,204', 'delete place, which decides over nights of closed months: only with the permission');
   r = await api('hans', '/api/mileage/places');
   check(r.ok && !(await r.json()).some((p) => p.id === place.id), 'deleted place gone');
   check((await api('hans', `/api/mileage/places/${place.id}`, { method: 'DELETE' })).status === 404, 'delete missing place → 404');
@@ -228,26 +605,7 @@ const api = (user, url, options = {}) => fetch(BASE + url, { ...options, headers
   await page.screenshot({ path: SHOTS + '/team.png', fullPage: true });
   await page.close();
 
-  section('Authorization');
-  const expectations = [
-    ['tina', '/de/mileage/?user=' + created.user, 200],
-    ['tina', '/de/mileage/?user=1', 403],
-    ['tina', '/de/mileage/trip/create?user=' + created.user, 403],
-    ['hans', '/de/mileage/2026/8', 200],
-    ['hans', '/de/mileage/?user=1', 403],
-    ['hans', '/de/mileage/?user=999', 403],
-    ['hans', `/de/mileage/logbook/${ids.vehicle}/2026`, 403],
-    ['hans', `/de/mileage/rentals/${ids.rental}`, 403],
-    ['hans', `/de/mileage/attachments/${ids.attachment}`, 403],
-    ['hans', `/de/mileage/trip/${ids.trip}/edit`, 403],
-    ['hans', '/de/mileage/team', 403],
-  ];
-  let current = null;
-  for (const [user, url, expected] of expectations) {
-    if (current !== user) { if (page) await page.close(); page = await login(browser, user); current = user; }
-    const res = await page.goto(BASE + url);
-    check(res.status() === expected, `${user} ${url} → ${res.status()} (expected ${expected})`);
-  }
+  page = await authorization(browser, ids, created);
   // approved month is locked for hans: no edit, only the read-only trip page for receipts
   await page.goto(BASE + '/de/mileage/2026/8');
   const tripPages = page.locator('a[href*="/mileage/trip/"][href$="/edit"]');
@@ -255,6 +613,8 @@ const api = (user, url, options = {}) => fetch(BASE + url, { ...options, headers
   check(await tripPages.filter({ hasText: 'Belege' }).count() > 0, 'receipts can still be handed in');
 
   await page.close();
+
+  await separateSteps(browser);
 
   section('Automatic detection');
   page = await login(browser, 'admin');
@@ -278,4 +638,4 @@ const api = (user, url, options = {}) => fetch(BASE + url, { ...options, headers
   await browser.close();
   console.log(failures === 0 ? '\nAll end-to-end checks passed.' : `\n${failures} end-to-end check(s) FAILED.`);
   process.exit(failures === 0 ? 0 : 1);
-})().catch((e) => { console.error(e); process.exit(2); });
+})().catch((e) => { console.error(e); annotate(String(e.stack)); process.exit(2); });

@@ -4,11 +4,24 @@ namespace KimaiPlugin\MileageBundle\Controller;
 
 use App\Entity\User;
 use App\Repository\UserRepository;
+use KimaiPlugin\MileageBundle\Service\TeamService;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Contracts\Service\Attribute\Required;
 
+/**
+ * The user a page or API call is about. What the current user may do there, TeamService decides.
+ */
 trait TargetUserTrait
 {
+    private TeamService $rights;
+
+    #[Required]
+    public function setRights(TeamService $rights): void
+    {
+        $this->rights = $rights;
+    }
+
     protected function getTargetUser(Request $request, UserRepository $userRepository): User
     {
         /** @var User $current */
@@ -28,37 +41,18 @@ trait TargetUserTrait
         return $user;
     }
 
-    /**
-     * Own trips; everybody with view_other/edit_other; team leads (view_team_mileage) their members.
-     */
     protected function canViewTripsOf(?User $user): bool
     {
-        $current = $this->getUser();
-        if ($user === null || !$current instanceof User) {
-            return false;
-        }
-        if ($user === $current || $this->isGranted('view_other_mileage') || $this->isGranted('edit_other_mileage')) {
-            return true;
-        }
-
-        return $this->isGranted('view_team_mileage') && $current->isTeamleadOfUser($user);
+        return $this->rights->canView($this->getUser(), $user);
     }
 
     protected function canEditTripsOf(?User $user): bool
     {
-        if ($user === $this->getUser()) {
-            return $this->isGranted('edit_own_mileage');
-        }
-
-        return $this->isGranted('edit_other_mileage');
+        return $this->rights->canEdit($this->getUser(), $user);
     }
 
     protected function canDeleteTripsOf(?User $user): bool
     {
-        if ($user === $this->getUser()) {
-            return $this->isGranted('delete_own_mileage');
-        }
-
-        return $this->isGranted('delete_other_mileage');
+        return $this->rights->canDelete($this->getUser(), $user);
     }
 }

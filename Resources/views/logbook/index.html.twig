@@ -6,7 +6,7 @@
 {% from '@theme/components/alert.html.twig' import alert %}
 
 {% set km = analysis.km %}
-{% set total = km.business + km.commute + km.private + km.unrecorded %}
+{% set total = km.business + km.commute + km.family + km.private + km.unrecorded %}
 {% set context = [
     vehicle.label,
     'mileage.vehicle.holder'|trans ~ ': ' ~ vehicle.holder|default(target_user.displayName),
@@ -32,7 +32,7 @@
 
 {% block main %}
     {% set tiles = [] %}
-    {% for key in ['business', 'commute', 'private', 'unrecorded'] %}
+    {% for key in ['business', 'commute', 'family', 'private', 'unrecorded']|filter(key => key != 'family' or km.family > 0) %}
         {% set tiles = tiles|merge([{
             label: ('mileage.logbook.km.' ~ key)|trans,
             value: mileage.km(km[key], 0),

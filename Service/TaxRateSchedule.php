@@ -5,7 +5,7 @@ namespace KimaiPlugin\MileageBundle\Service;
 /**
  * German rates per tax year. Always the year of the trip counts.
  *
- * Sources: § 9 Abs. 2 EStG (Entfernungspauschale, incl. Steueränderungsgesetz 2025),
+ * Sources: § 9 Abs. 1 Satz 3 Nr. 4 Satz 2 EStG (Entfernungspauschale, incl. Steueränderungsgesetz 2025),
  * § 9 Abs. 4a EStG (Verpflegungsmehraufwand), BRKG § 5 (Wegstreckenentschädigung).
  * A value set in the system settings overrides the built-in value for all years.
  */
@@ -22,6 +22,9 @@ class TaxRateSchedule
         2024 => [0.30, 0.38],
         2025 => [0.30, 0.38],
         2026 => [0.38, 0.38],
+        // § 9 Abs. 1 Satz 3 Nr. 4 Satz 2 EStG as in force on 2026-12-22, without an end date; the bill for 2027
+        // (BT-Drs. 21/8235, not passed yet) does not touch § 9
+        2027 => [0.38, 0.38],
     ];
 
     public function __construct(private readonly MileageConfiguration $configuration)

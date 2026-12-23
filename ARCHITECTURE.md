@@ -16,16 +16,16 @@ and console commands all work on the same trips.
 | Path | Its one task |
 |---|---|
 | `Enum/` | The fixed choices of the domain (purpose, vehicle type, tax profile, month status, source of a trip). |
-| `Entity/` | What is stored: trip, vehicle, place, rental, receipt, month lock, trip history, suggestion, detection run, the user's Dawarich key. |
+| `Entity/` | What is stored: trip, vehicle, place, rental, receipt, month lock, trip history, suggestion, detection run, provided meals, the user's Dawarich key. |
 | `Repository/` | The queries, one class per entity. |
 | `Migrations/` | One version file per schema change. |
 | `Doctrine/` | The guards on every write, whatever the way in: a closed month stays closed, every change to a trip is recorded (`TripAuditListener`); the Dawarich key is stored apart from the user's preferences (`DawarichKeyListener`). |
 | `Service/` | The work. Today one flat folder; in the target grouped by kind: |
-| – trips | Use cases on trips and their rights: defaults of a new trip, commutes, receipts on disk, month locks, who sees and approves whose trips (`TripService`, `CommuteGenerator`, `AttachmentStorage`, `MonthLockService`, `TeamService`). |
-| – tax | The calculation, pure: rates per year, yearly statement, meal allowances, rental cost shares, logbook checks. Beside it the plausibility check before the tax return, which reads the database. |
+| – trips | Use cases on trips and their rights: defaults of a new trip, commutes, receipts on disk, month locks and what amounts of closed months depend on, who sees and approves whose trips (`TripService`, `CommuteGenerator`, `AttachmentStorage`, `MonthLockService`, `ClosedAmountService`, `TeamService`). |
+| – tax | The calculation, pure: rates per year, yearly statement and its comparison with the year before, meal allowances, rental cost shares, logbook checks. Beside it the plausibility check before the tax return, which reads the database. |
 | – detection | From GPS history to suggestions and from suggestions to trips: tracks, places, timesheets, the daily automatic run. |
-| – outside servers | The only code that talks to another server: `DawarichClient`, `GeocoderClient`; the key in `DawarichKeyStore`. |
-| – import, export | Trips from and to CSV and plain arrays (`TripCsvImporter`, `TripCsvExporter`, `TripMapper`, `CsvSafe`). |
+| – outside servers | The only code that talks to another server: `DawarichClient`, `GeocoderClient`, and `AddressFinder`, which picks one of them for an address; the key in `DawarichKeyStore`. |
+| – import, export | Trips from and to CSV and plain arrays (`TripCsvImporter`, the three `…CsvExporter`, `TripMapper`); `CsvFile` holds the format of every CSV file. |
 | – settings | `MileageConfiguration`: system settings and user preferences with their defaults. |
 | `Controller/` | The pages: trips, logbook, overview, tax report, team, vehicles, places, rentals, suggestions, import, receipts. The two traits hold what pages share: the user whose trips are shown, answers for modals and undo. |
 | `API/` | The REST API for other programs. |
@@ -84,7 +84,7 @@ and console commands all work on the same trips.
 |---|---|
 | A field on a trip | `Entity/Trip.php` and a migration; `Form/TripForm.php` and its template; `Service/TripMapper.php` (API and CSV); the CSV export; texts; a test |
 | A tax rule or a rate of a new year | The tax services (`TaxRateSchedule`, `TaxCalculator`, `MealAllowanceCalculator`); a rate the administrator can set: its default in `MileageConfiguration`; the report template, README; a unit test |
-| A rule on who may do what, or on closed months | The trips services (`TeamService`, `MonthLockService`); a new permission with its roles in `DependencyInjection/MileageExtension.php`; a unit test |
+| A rule on who may do what, or on closed months | The trips services (`TeamService`, `MonthLockService`, `ClosedAmountService`); a new permission with its roles in `DependencyInjection/MileageExtension.php`; a unit test |
 | A use case on trips, rentals or receipts | A function in the trips services; pages and API call it |
 | How trips are detected | The detection services; `tests/Service/` with tracks as fixtures |
 | Something new from Dawarich or another server | The outside-server classes; the stand-in server under `tests/e2e/` |
@@ -101,21 +101,10 @@ and console commands all work on the same trips.
   entity manager (not in `AUDIT.md`).
 - Three services build queries themselves: `CommuteGenerator`, `PlausibilityChecker`
   and `SuggestionService` (not in `AUDIT.md`).
-- Who may see, edit or delete a user's trips is decided in a trait of `Controller/`
-  that pages and API share; the API checks edit and delete itself a second time
-  (`AUDIT.md`, finding 2). The target is a service both ask.
-- "Closed month only with the special permission" is checked anew in nine places
-  (`AUDIT.md`, finding 1).
-- Who may edit, delete or see the team stands twice: pages and API, team service and
-  menu (`AUDIT.md`, finding 2).
-- The defaults of eleven settings stand twice (`AUDIT.md`, finding 3).
-- A new commute is put together in three places (`AUDIT.md`, finding 4); deleting a
-  trip with its receipts stands twice, for rentals a third time
-  (`AUDIT.md`, finding 5).
-- CSV files are written by hand in three places, two of them in pages
-  (`AUDIT.md`, finding 6).
+- Two templates (trips, logbook) decide per row themselves whether the buttons of a
+  closed month show, from the locks of the year and one permission (not in `AUDIT.md`).
 - The target user is written into addresses 27 times (`AUDIT.md`, finding 7).
-- `Service/` is one flat folder of 42 files and also holds the page headers
+- `Service/` is one flat folder of 51 files and also holds the page headers
   (`MileagePages`) and the API's self-description (`ApiInfo`)
   (`AUDIT.md`, finding 8).
 - The stand-in Dawarich server stands twice, for demo and tests

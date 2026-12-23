@@ -38,15 +38,17 @@ class RentalCostAllocator
      * Allocations for many trips, grouped by their rentals.
      *
      * @param Trip[] $trips
+     * @param Trip[] $rentalTrips all trips of these rentals: a rental over the turn of the year or month has some
+     *     outside the period, and they have their share
      * @return array<int, float> keyed by spl_object_id
      */
-    public function allocateAll(array $trips): array
+    public function allocateAll(array $trips, array $rentalTrips = []): array
     {
         $byRental = [];
-        foreach ($trips as $trip) {
+        foreach ([...$trips, ...$rentalTrips] as $trip) {
             if (($rental = $trip->getRental()) !== null) {
                 $byRental[spl_object_id($rental)] ??= ['rental' => $rental, 'trips' => []];
-                $byRental[spl_object_id($rental)]['trips'][] = $trip;
+                $byRental[spl_object_id($rental)]['trips'][spl_object_id($trip)] = $trip;
             }
         }
 

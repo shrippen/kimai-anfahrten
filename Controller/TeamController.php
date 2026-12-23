@@ -9,6 +9,8 @@ use KimaiPlugin\MileageBundle\Entity\MonthLock;
 use KimaiPlugin\MileageBundle\Enum\MonthStatus;
 use KimaiPlugin\MileageBundle\Form\RejectMonthForm;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
+use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
+use KimaiPlugin\MileageBundle\Repository\ProvidedMealsRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
@@ -36,6 +38,8 @@ class TeamController extends AbstractController
     public function __construct(
         private readonly TeamService $teamService,
         private readonly TripRepository $tripRepository,
+        private readonly ProvidedMealsRepository $mealsRepository,
+        private readonly PlaceRepository $placeRepository,
         private readonly MonthLockRepository $lockRepository,
         private readonly MonthLockService $lockService,
         private readonly TaxCalculator $taxCalculator,
@@ -68,11 +72,11 @@ class TeamController extends AbstractController
         $totals = ['submitted' => 0, 'approved' => 0, 'business' => 0.0, 'amount' => 0.0];
         foreach ($users as $user) {
             $trips = $this->tripRepository->findByUserBetween($user, $from, $to);
-            $km = ['business' => 0.0, 'commute' => 0.0, 'private' => 0.0];
+            $km = ['business' => 0.0, 'commute' => 0.0, 'family' => 0.0, 'private' => 0.0];
             foreach ($trips as $trip) {
-                $km[$trip->getPurpose()->value] += $trip->getTotalDistanceKm();
+                $km[$trip->getPurpose()->kmKey()] += $trip->getTotalDistanceKm();
             }
-            $summary = $trips !== [] ? $this->taxCalculator->summarize($trips, $year, $this->configuration->getTaxProfile($user), $user->getDateTimezone()) : null;
+            $summary = $trips !== [] ? $this->taxCalculator->summarize($trips, $year, $this->configuration->getTaxProfile($user), $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year), places: $this->placeRepository->findByUser($user), rentalTrips: $this->tripRepository->findSharingRental($trips), month: $month) : null;
             $lock = $this->lockRepository->findLock($user, $year, $month);
             $canApprove = $lock !== null && $lock->getStatus() === MonthStatus::SUBMITTED && $this->teamService->canApprove($current, $user);
 

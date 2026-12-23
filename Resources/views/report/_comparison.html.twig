@@ -1,0 +1,52 @@
+{#
+    The year beside the one before: table, km per month as bars, the same months as a table. Not in print and PDF,
+    which are for the tax return.
+        comparison: {year, previous_year, rows, months: {current, previous}, running}
+#}
+{% import '@Mileage/_macros.html.twig' as mileage %}
+{% macro change(row) -%}
+    {%- import '@Mileage/_macros.html.twig' as mileage -%}
+    {{ row.change > 0 ? '+' }}{{ row.unit == 'km' ? mileage.km(row.change, 0) : row.change|money('EUR') }}
+{%- endmacro %}
+<div class="card mb-3" id="mileage-comparison">
+    <div class="card-header">
+        <div class="text-break">
+            <h3 class="card-title">{{ 'mileage.tax.compare.title'|trans({'%year%': comparison.previous_year}) }}</h3>
+            {% if comparison.running %}<div class="card-subtitle text-body-secondary small mt-1 mb-0">{{ 'mileage.tax.compare.running'|trans({'%year%': comparison.year, '%previous%': comparison.previous_year}) }}</div>{% endif %}
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table card-table table-vcenter mb-0">
+            <thead><tr><th></th><th class="text-end">{{ comparison.year }}</th><th class="text-end">{{ comparison.previous_year }}</th><th class="text-end">{{ 'mileage.tax.compare.change'|trans }}</th></tr></thead>
+            <tbody>
+                {% for row in comparison.rows %}
+                    <tr{% if row.key == 'total' %} class="fw-bold"{% endif %}>
+                        <td>
+                            {{ ('mileage.tax.compare.' ~ row.key)|trans }}
+                            {% if row.uncounted %}<div class="small text-body-secondary">{{ 'mileage.tax.family.not_proven'|trans }}</div>{% endif %}
+                        </td>
+                        {% for value in [row.current, row.previous] %}<td class="text-end kpu-num">{{ row.unit == 'km' ? mileage.km(value, 0) : value|money('EUR') }}</td>{% endfor %}
+                        <td class="text-end kpu-num">{{ _self.change(row) }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card-body">
+        <h4 class="mb-2">{{ 'mileage.tax.compare.months'|trans }}</h4>
+        <div style="position: relative; height: 16rem;"><canvas id="mileage-year-chart" role="img" aria-label="{{ 'mileage.tax.compare.months'|trans }}"></canvas></div>
+        <details class="mt-2">
+            <summary>{{ 'mileage.tax.compare.as_table'|trans }}</summary>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>{{ 'mileage.tax.compare.month'|trans }}</th><th class="text-end">{{ comparison.year }}</th><th class="text-end">{{ comparison.previous_year }}</th></tr></thead>
+                    <tbody>
+                        {% for month in 1..12 %}
+                            <tr><td>{{ date(comparison.year ~ '-' ~ month ~ '-01')|month_name }}</td><td class="text-end kpu-num">{{ mileage.km(comparison.months.current[month - 1], 0) }}</td><td class="text-end kpu-num">{{ mileage.km(comparison.months.previous[month - 1], 0) }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    </div>
+</div>

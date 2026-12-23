@@ -19,6 +19,7 @@ use KimaiPlugin\MileageBundle\Repository\TripAuditRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
 use KimaiPlugin\MileageBundle\Service\AutoDetector;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\DawarichException;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
@@ -53,6 +54,7 @@ class SuggestionController extends AbstractController
         private readonly MileageConfiguration $configuration,
         private readonly TranslatorInterface $translator,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
         private readonly TripRepository $tripRepository,
         private readonly TripAuditRepository $auditRepository,
         private readonly AttachmentRepository $attachmentRepository,
@@ -85,10 +87,7 @@ class SuggestionController extends AbstractController
                 'class' => 'alwaysVisible multiCheckbox w-min',
                 'orderBy' => false,
                 'title' => false,
-                'html_after' => \sprintf(
-                    '<input type="checkbox" class="form-check-input m-0 align-middle kpu-select-all" data-kpu-form="mileage-suggestions-bulk" aria-label="%1$s" title="%1$s">',
-                    htmlspecialchars($this->translator->trans('kpu.bulk.select_all', [], 'kpu'))
-                ),
+                'html_after' => trim($this->renderView('@Mileage/suggestion/_select_all.html.twig')),
             ]);
         }
         $table->addColumn('date', ['class' => 'alwaysVisible w-min', 'orderBy' => false, 'title' => 'mileage.trip.date']);
@@ -319,7 +318,7 @@ class SuggestionController extends AbstractController
                 // created by the action: remove it again, but only untouched (one audit entry = creation)
                 if (\count($this->auditRepository->findByTrip((int) $trip->getId())) > 1
                     || $this->attachmentRepository->findByTrip($trip) !== []
-                    || ($this->lockService->isTripLocked($trip) && !$this->isGranted('edit_locked_mileage'))) {
+                    || !$this->closedAmounts->mayDelete($trip)) {
                     ++$changed;
                     continue;
                 }
@@ -474,7 +473,7 @@ class SuggestionController extends AbstractController
 
     private function isLockedFor(User $user, TripSuggestion $suggestion): bool
     {
-        return !$this->isGranted('edit_locked_mileage') && $this->lockService->isLocked($user, $suggestion->getDate());
+        return !$this->lockService->mayChangeDay($user, $suggestion->getDate());
     }
 
     private function assertEditable(User $user, Request $request, string $csrfId): void

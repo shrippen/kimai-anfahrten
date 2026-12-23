@@ -13,12 +13,13 @@ use KimaiPlugin\MileageBundle\Form\RentalForm;
 use KimaiPlugin\MileageBundle\Repository\AttachmentRepository;
 use KimaiPlugin\MileageBundle\Repository\RentalRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
-use KimaiPlugin\MileageBundle\Service\AttachmentStorage;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use KimaiPlugin\MileageBundle\Service\RentalCostAllocator;
 use KimaiPlugin\MileageBundle\Service\TripService;
 use Pagerfanta\Adapter\ArrayAdapter;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -44,9 +45,9 @@ class RentalController extends AbstractController
         private readonly TripService $tripService,
         private readonly EntityManagerInterface $entityManager,
         private readonly TranslatorInterface $translator,
-        private readonly AttachmentStorage $attachmentStorage,
         private readonly MileagePages $pages,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
     ) {
     }
 
@@ -82,6 +83,8 @@ class RentalController extends AbstractController
             'total' => array_sum(array_map(static fn (Rental $r) => $r->getTotalCosts(), $rentals)),
             'can_edit' => $canEdit,
             'can_delete' => $this->canDeleteTripsOf($user),
+            // closed months: not to be deleted; the form keeps what amounts are calculated from
+            'read_only' => array_map(static fn (Rental $r) => $r->getId(), array_filter($rentals, fn (Rental $r) => !$this->lockService->mayChange($r))),
             'period' => [
                 'prev' => $this->generateUrl('mileage_rentals', ['year' => $year - 1, 'user' => $userParam]),
                 'next' => $this->generateUrl('mileage_rentals', ['year' => $year + 1, 'user' => $userParam]),
@@ -115,6 +118,7 @@ class RentalController extends AbstractController
 
         $trips = $this->tripRepository->findByRental($rental);
         $canEdit = $this->canEditTripsOf($user);
+        $readOnly = !$this->lockService->mayChange($rental);
         $back = $this->generateUrl('mileage_rentals', ['year' => $rental->getStartDate()?->format('Y')] + $this->listParameters($rental));
 
         return $this->render('@Mileage/rental/show.html.twig', [
@@ -122,7 +126,7 @@ class RentalController extends AbstractController
                 'rental' => $rental,
                 'back' => $back,
                 'can_edit' => $canEdit,
-                'can_delete' => $this->canDeleteTripsOf($user),
+                'can_delete' => $this->canDeleteTripsOf($user) && !$readOnly,
             ]),
             'rental' => $rental,
             'target_user' => $user,
@@ -132,7 +136,8 @@ class RentalController extends AbstractController
             'attachment_form' => $canEdit ? $this->createAttachmentForm($this->generateUrl('mileage_attachment_rental', ['id' => $rental->getId()]))->createView() : null,
             'can_edit' => $canEdit,
             // receipts of a closed month can be added, but not deleted
-            'can_delete_attachments' => $canEdit && ($this->isGranted('edit_locked_mileage') || !$this->lockService->isRentalLocked($rental)),
+            'can_delete_attachments' => $canEdit && !$readOnly,
+            'read_only' => $canEdit && $readOnly,
         ]);
     }
 
@@ -149,7 +154,7 @@ class RentalController extends AbstractController
     #[Route(path: '/{id}/delete', name: 'mileage_rental_delete', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function delete(Request $request, Rental $rental): Response
     {
-        if (!$this->canDeleteTripsOf($rental->getUser())) {
+        if (!$this->canDeleteTripsOf($rental->getUser()) || !$this->lockService->mayChange($rental)) {
             throw $this->createAccessDeniedException();
         }
         $tokenId = 'mileage_rental_delete' . $rental->getId();
@@ -157,11 +162,7 @@ class RentalController extends AbstractController
 
         if ($request->isMethod('POST')) {
             $this->assertCsrf($request, $tokenId);
-            // the rows go with the rental (FK cascade), the files have to be removed here
-            foreach ($this->attachmentRepository->findByRental($rental) as $attachment) {
-                $this->attachmentStorage->delete($attachment);
-            }
-            $this->rentalRepository->remove($rental);
+            $this->tripService->deleteRental($rental);
             $this->flashSuccess('action.delete.success');
 
             return $this->kpuFormSuccess($request, 'mileage_rentals', $list);
@@ -178,8 +179,15 @@ class RentalController extends AbstractController
 
     private function handleForm(Request $request, Rental $rental, string $action): Response
     {
-        $form = $this->createForm(RentalForm::class, $rental, ['action' => $action]);
+        $before = $this->closedAmounts->amounts($rental);
+        $amountsLocked = $rental->getId() !== null && !$this->lockService->mayChange($rental);
+        $form = $this->createForm(RentalForm::class, $rental, ['action' => $action, 'amounts_locked' => $amountsLocked]);
         $form->handleRequest($request);
+
+        // The period may be moved into a closed month. A new rental may lie there: it takes trips of that month only with the permission.
+        if ($form->isSubmitted() && $rental->getId() !== null && !$this->closedAmounts->mayChange($rental, $before)) {
+            $form->get('startDate')->addError(new FormError($this->translator->trans('mileage.logbook.error.locked')));
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             $this->rentalRepository->save($rental);
@@ -204,7 +212,7 @@ class RentalController extends AbstractController
             'page_setup' => $this->pages->create('mileage_form', 'mileage.rental.list', $this->translator->trans($title), ['back' => $back]),
             'form' => $form->createView(),
             'title' => $this->translator->trans($title),
-            'intro' => $rental->getId() === null ? $this->translator->trans('mileage.rental.help') : null,
+            'intro' => $rental->getId() === null || $amountsLocked ? $this->translator->trans($amountsLocked ? 'mileage.rental.locked_readonly' : 'mileage.rental.help') : null,
             'back' => $back,
             'target_user' => $rental->getUser(),
         ]);

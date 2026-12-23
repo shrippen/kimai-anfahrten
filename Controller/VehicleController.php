@@ -10,8 +10,11 @@ use App\Utils\Pagination;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Form\VehicleForm;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
+use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use Pagerfanta\Adapter\ArrayAdapter;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -25,11 +28,15 @@ class VehicleController extends AbstractController
     use TargetUserTrait;
     use MileageUiTrait;
 
+    private const RETIRE_TOKEN = 'mileage_vehicle_retire';
+
     public function __construct(
         private readonly VehicleRepository $vehicleRepository,
         private readonly UserRepository $userRepository,
         private readonly MileagePages $pages,
         private readonly TranslatorInterface $translator,
+        private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
     ) {
     }
 
@@ -95,6 +102,15 @@ class VehicleController extends AbstractController
         $tokenId = 'mileage_vehicle_delete' . $vehicle->getId();
         $list = $this->listParameters($vehicle);
 
+        // Kept for everybody: the closed logbook would lose its vehicle. The dialog offers to retire it instead.
+        if ($this->lockService->isVehicleLocked($vehicle)) {
+            if ($request->isMethod('POST')) {
+                throw $this->createAccessDeniedException();
+            }
+
+            return $this->renderLocked($vehicle);
+        }
+
         if ($request->isMethod('POST')) {
             $this->assertCsrf($request, $tokenId);
             $this->vehicleRepository->remove($vehicle);
@@ -112,13 +128,47 @@ class VehicleController extends AbstractController
         ]);
     }
 
+    #[Route(path: '/{id}/retire', name: 'mileage_vehicle_retire', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function retire(Request $request, Vehicle $vehicle): Response
+    {
+        if (!$this->canEditTripsOf($vehicle->getUser())) {
+            throw $this->createAccessDeniedException();
+        }
+        $this->assertCsrf($request, self::RETIRE_TOKEN . $vehicle->getId());
+
+        $this->vehicleRepository->save($vehicle->setActive(false));
+        $this->flashSuccess('action.update.success');
+
+        return $this->kpuFormSuccess($request, 'mileage_vehicles', $this->listParameters($vehicle), true);
+    }
+
+    /**
+     * Instead of the delete confirmation: why the vehicle stays, and a button that sets it to inactive.
+     */
+    private function renderLocked(Vehicle $vehicle): Response
+    {
+        $back = $this->generateUrl('mileage_vehicles', $this->listParameters($vehicle));
+
+        return $this->render('@Mileage/vehicle/delete_locked.html.twig', [
+            'page_setup' => $this->pages->create('mileage_form', 'mileage.vehicle.list', $this->translator->trans('mileage.vehicle.delete'), ['back' => $back]),
+            'form' => $this->createPlainForm(self::RETIRE_TOKEN . $vehicle->getId(), $this->generateUrl('mileage_vehicle_retire', ['id' => $vehicle->getId()]), true)->createView(),
+            'vehicle' => $vehicle,
+            'can_retire' => $vehicle->isActive() && $this->canEditTripsOf($vehicle->getUser()),
+            'back' => $back,
+        ]);
+    }
+
     private function handleForm(Request $request, Vehicle $vehicle, string $action): Response
     {
+        $before = $this->closedAmounts->amounts($vehicle);
         $form = $this->createForm(VehicleForm::class, $vehicle, [
             'action' => $action,
             'attr' => ['data-form-event' => 'kpu.reload'],
         ]);
         $form->handleRequest($request);
+        if ($form->isSubmitted() && $vehicle->getId() !== null && !$this->closedAmounts->mayChange($vehicle, $before)) {
+            $form->get($this->closedAmounts->changedFields($vehicle, $before)[0])->addError(new FormError($this->translator->trans('mileage.logbook.error.amounts_locked')));
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             $this->vehicleRepository->save($vehicle);

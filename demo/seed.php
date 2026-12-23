@@ -61,6 +61,8 @@ $config = static function (string $name, string $value) use ($em): void {
     $em->persist($entry);
 };
 $config('mileage.approval_enabled', '1');
+// the demo looks the same whatever is released meanwhile
+$config('mileage.update_check', '0');
 $config('mileage.dawarich_user_url', '1');
 
 $pref = static function (User $user, string $name, string $value) use ($em): void {

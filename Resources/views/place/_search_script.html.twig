@@ -1,0 +1,85 @@
+{# Address search in the place dialog (place/_search.html.twig). Delegated: the dialog is loaded later. #}
+<script>
+    (function () {
+        // Fills the form fields of the place, e.g. set(form, 'latitude', 52.5)
+        function set(form, name, value) {
+            const field = form.querySelector('[name$="[' + name + ']"]');
+            field.value = value;
+            field.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function choose(form, match) {
+            set(form, 'address', match.label);
+            set(form, 'latitude', match.latitude.toFixed(6));
+            set(form, 'longitude', match.longitude.toFixed(6));
+            if (form.querySelector('[name$="[name]"]').value === '') {
+                set(form, 'name', match.label.slice(0, 100));
+            }
+        }
+
+        async function search(box, parameters) {
+            const list = box.querySelector('[data-mileage-search-results]');
+            const url = new URL(box.dataset.mileageSearch, window.location.href);
+            Object.entries(parameters).forEach(([key, value]) => url.searchParams.set(key, value));
+            list.textContent = '…';
+            let answer = null;
+            try {
+                const response = await fetch(url, { headers: { Accept: 'application/json' } });
+                answer = response.ok ? await response.json() : null;
+            } catch (e) { /* shown as error below */ }
+
+            if (answer === null) {
+                list.textContent = box.dataset.mileageError;
+                return;
+            }
+            box.querySelector('input').value = answer.query;
+            list.textContent = answer.matches.length === 0 ? box.dataset.mileageEmpty : '';
+            answer.matches.forEach(function (match) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'list-group-item list-group-item-action';
+                button.textContent = match.label;
+                button.addEventListener('click', function () {
+                    choose(box.closest('form'), match);
+                    // after the click has passed: Kimai's own click handlers look at the parent of the target
+                    setTimeout(function () { list.textContent = ''; });
+                    box.closest('form').querySelector('[name$="[name]"]').focus();
+                });
+                list.append(button);
+            });
+        }
+
+        function run(box) {
+            const query = box.querySelector('input').value.trim();
+            if (query !== '') {
+                search(box, { q: query });
+            }
+        }
+
+        document.addEventListener('click', function (event) {
+            const button = event.target.closest('[data-mileage-search-run], [data-mileage-search-customer]');
+            if (button === null) {
+                return;
+            }
+            const box = button.closest('[data-mileage-search]');
+            if (button.matches('[data-mileage-search-run]')) {
+                run(box);
+                return;
+            }
+            const customer = box.closest('form').querySelector('[name$="[customer]"]').value;
+            if (customer === '') {
+                box.querySelector('[data-mileage-search-results]').textContent = {{ 'mileage.place.search.choose_customer'|trans|json_encode|raw }};
+                return;
+            }
+            search(box, { customer: customer });
+        });
+
+        // Enter searches instead of saving the place
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' && event.target.matches('[data-mileage-search] input')) {
+                event.preventDefault();
+                run(event.target.closest('[data-mileage-search]'));
+            }
+        });
+    })();
+</script>

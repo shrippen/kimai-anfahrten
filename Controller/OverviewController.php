@@ -11,7 +11,7 @@ use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Form\OverviewFilterForm;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
-use KimaiPlugin\MileageBundle\Service\CsvSafe;
+use KimaiPlugin\MileageBundle\Service\CustomerCsvExporter;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
 use KimaiPlugin\MileageBundle\Service\RentalCostAllocator;
 use Symfony\Component\HttpFoundation\Request;
@@ -37,6 +37,7 @@ class OverviewController extends AbstractController
         private readonly TranslatorInterface $translator,
         private readonly MileagePages $pages,
         private readonly CustomerRepository $customerRepository,
+        private readonly CustomerCsvExporter $csvExporter,
     ) {
     }
 
@@ -72,11 +73,12 @@ class OverviewController extends AbstractController
         }
         $customerId = $customer?->getId() ?? 0;
 
+        $trips = $this->tripRepository->findByUserBetween($user, $from, $to);
         $all = array_values(array_filter(
-            $this->tripRepository->findByUserBetween($user, $from, $to),
+            $trips,
             static fn (Trip $t) => $t->getPurpose() === TripPurpose::BUSINESS
         ));
-        $allocation = $this->allocator->allocateAll($this->tripRepository->findByUserBetween($user, $from, $to));
+        $allocation = $this->allocator->allocateAll($trips, $this->tripRepository->findSharingRental($trips));
 
         $groups = [];
         foreach ($all as $trip) {
@@ -122,30 +124,7 @@ class OverviewController extends AbstractController
      */
     private function csv(array $groups, \DateTimeImmutable $from, \DateTimeImmutable $to): Response
     {
-        $t = fn (string $key) => $this->translator->trans($key);
-        $handle = fopen('php://temp', 'r+');
-        fwrite($handle, "\xEF\xBB\xBF");
-        fputcsv($handle, [$t('mileage.place.customer'), $t('mileage.trip.project'), $t('mileage.trip.date'), $t('mileage.trip.start_location'), $t('mileage.trip.destination'), 'km', $t('mileage.trip.costs'), $t('mileage.trip.comment')], ';', '"', '');
-        foreach ($groups as $group) {
-            foreach ($group['trips'] as $row) {
-                $trip = $row['trip'];
-                fputcsv($handle, [
-                    CsvSafe::cell($group['name']),
-                    CsvSafe::cell($trip->getProject()?->getName()),
-                    $trip->getDate()?->format('Y-m-d'),
-                    CsvSafe::cell($trip->getStartLocation()),
-                    CsvSafe::cell($trip->getDestination()),
-                    number_format($trip->getTotalDistanceKm(), 1, ',', ''),
-                    number_format($row['costs'], 2, ',', ''),
-                    CsvSafe::cell($trip->getComment()),
-                ], ';', '"', '');
-            }
-        }
-        rewind($handle);
-        $csv = (string) stream_get_contents($handle);
-        fclose($handle);
-
-        return new Response($csv, 200, [
+        return new Response($this->csvExporter->export($groups), 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => \sprintf('attachment; filename="fahrten-kunden-%s-%s.csv"', $from->format('Ymd'), $to->format('Ymd')),
         ]);

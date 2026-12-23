@@ -72,7 +72,7 @@ class ImportController extends AbstractController
             }
 
             $parsed = $this->importer->parse($content);
-            $built = $this->importer->build($user, $parsed['rows'], $this->isGranted('edit_locked_mileage'));
+            $built = $this->importer->build($user, $parsed['rows']);
 
             if ($request->request->get('action') === 'import') {
                 // unchecked checkbox = not sent = import duplicates too

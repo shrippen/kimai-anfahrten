@@ -22,10 +22,20 @@ namespace App\Configuration {
     }
 }
 
+namespace App\Repository {
+    if (!class_exists(UserRepository::class, false)) {
+        class UserRepository
+        {
+        }
+    }
+}
+
 namespace App\Entity {
     if (!class_exists(User::class, false)) {
-        class User
+        class User implements \Symfony\Component\Security\Core\User\UserInterface
         {
+            /** @var User[] */
+            private array $members = [];
             private ?int $id = null;
             /** @var array<string, bool|int|float|string|null> */
             private array $preferences = [];
@@ -43,6 +53,26 @@ namespace App\Entity {
             public function getUserIdentifier(): string
             {
                 return 'user' . $this->id;
+            }
+
+            public function getRoles(): array
+            {
+                return ['ROLE_USER'];
+            }
+
+            public function eraseCredentials(): void
+            {
+            }
+
+            /** Test helper: makes this user the team lead of the given ones. */
+            public function setMembers(User ...$members): void
+            {
+                $this->members = $members;
+            }
+
+            public function isTeamleadOfUser(User $user): bool
+            {
+                return \in_array($user, $this->members, true);
             }
 
             public function getDisplayName(): string
@@ -97,6 +127,40 @@ namespace App\Entity {
             public function getAddress(): ?string
             {
                 return $this->address;
+            }
+
+            private ?string $addressLine1 = null;
+            private ?string $postCode = null;
+            private ?string $city = null;
+
+            public function getAddressLine1(): ?string
+            {
+                return $this->addressLine1;
+            }
+
+            public function setAddressLine1(?string $line): void
+            {
+                $this->addressLine1 = $line;
+            }
+
+            public function getPostCode(): ?string
+            {
+                return $this->postCode;
+            }
+
+            public function setPostCode(?string $postCode): void
+            {
+                $this->postCode = $postCode;
+            }
+
+            public function getCity(): ?string
+            {
+                return $this->city;
+            }
+
+            public function setCity(?string $city): void
+            {
+                $this->city = $city;
             }
         }
     }

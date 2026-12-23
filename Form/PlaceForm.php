@@ -22,6 +22,7 @@ class PlaceForm extends AbstractType
             ->add('type', EnumType::class, [
                 'class' => PlaceType::class,
                 'label' => 'mileage.place.type',
+                'help' => 'mileage.place.type_help',
                 'choice_label' => fn (PlaceType $type) => $type->label(),
             ])
             ->add('address', TextType::class, ['label' => 'mileage.place.address', 'required' => false])

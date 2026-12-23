@@ -31,7 +31,8 @@
     {% elseif column == 'total' %}
         <span class="kpu-num">{{ r.totalCosts|money('EUR') }}</span>
     {% elseif column == 'actions' %}
-        {% set event = actions(app.user, 'mileage_rental', 'index', {rental: r, can_edit: can_edit, can_delete: can_delete}) %}
+        {% set open = r.id not in read_only %}
+        {% set event = actions(app.user, 'mileage_rental', 'index', {rental: r, can_edit: can_edit, can_delete: can_delete and open}) %}
         {{ widgets.table_actions(event.actions) }}
     {% endif %}
 {% endblock %}

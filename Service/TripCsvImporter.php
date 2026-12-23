@@ -31,7 +31,7 @@ class TripCsvImporter
         'entfernungkm' => 'distanceKm', 'entfernung' => 'distanceKm', 'km' => 'distanceKm', 'strecke' => 'distanceKm', 'distance' => 'distanceKm', 'distancekm' => 'distanceKm', 'kilometer' => 'distanceKm', 'gefahrenekm' => 'distanceKm',
         'hinundrück' => 'roundTrip', 'hinundrueck' => 'roundTrip', 'roundtrip' => 'roundTrip',
         'kosten' => 'costs', 'costs' => 'costs', 'betrag' => 'costs',
-        'anlassbemerkung' => 'comment', 'bemerkung' => 'comment', 'kommentar' => 'comment', 'reisezweck' => 'comment', 'anlass' => 'comment', 'comment' => 'comment', 'notiz' => 'comment', 'zweck' => 'comment',
+        'anlassbemerkung' => 'comment', 'bemerkung' => 'comment', 'kommentar' => 'comment', 'reisezweck' => 'comment', 'anlass' => 'comment', 'comment' => 'comment', 'purposecomment' => 'comment', 'notiz' => 'comment', 'zweck' => 'comment',
         'kmstandbeginn' => 'odometerStart', 'kmstandstart' => 'odometerStart', 'odometerstart' => 'odometerStart', 'anfangskm' => 'odometerStart',
         'kmstandende' => 'odometerEnd', 'odometerend' => 'odometerEnd', 'endkm' => 'odometerEnd',
         'übernachtung' => 'overnight', 'auswärtsübernachtet' => 'overnight', 'overnight' => 'overnight',
@@ -105,7 +105,7 @@ class TripCsvImporter
      * @param list<array{line: int, data: array<string, string>, errors: array<string, string>}> $rows
      * @return list<array{line: int, data: array<string, string>, errors: array<string, string>, trip: ?Trip, duplicate: bool}>
      */
-    public function build(User $user, array $rows, bool $mayEditLocked = false): array
+    public function build(User $user, array $rows): array
     {
         $existing = [];
         $result = [];
@@ -129,7 +129,7 @@ class TripCsvImporter
                     $errors[$violation->getPropertyPath() ?: 'trip'] = (string) $violation->getMessage();
                 }
                 // Closed months are refused when saving anyway; report it per row instead of failing the whole import.
-                if ($errors === [] && !$mayEditLocked && $this->lockService?->isTripLocked($trip) === true) {
+                if ($errors === [] && $this->lockService?->mayChange($trip) === false) {
                     $errors['date'] = 'mileage.logbook.error.locked';
                 }
 

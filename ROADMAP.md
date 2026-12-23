@@ -48,9 +48,19 @@ Unit-Tests, PHPStan gegen den Kimai-Quellcode und Browser-Tests gegen ein echtes
 - [x] Test gegen Kimai 2.67: Installation, Migrationen (gegen das Entity-Mapping geprüft), Menü, Rechte,
       Profil-Einstellungen, Projektauswahl — ohne Docker mit MariaDB, als Browser-Tests auch in der CI
 - [ ] **Dawarich-API gegen eine echte Instanz prüfen** (Feldnamen, Seitenaufteilung, Zeitzonen, Rate-Limits).
-      Getestet ist nur gegen einen nachgebauten Server nach der Dawarich-Doku bzw. (Tracks) nach dem Quellcode
-      von Dawarich 1.15.2 (`Tracks::GeojsonSerializer`); bitte mit „Dawarich-Verbindung testen"
-      und einer Erkennung über ein paar Tage gegenprüfen
+      Getestet ist nur gegen einen nachgebauten Server. Am 22.12.2026 mit dem Quellcode von Dawarich 1.26.1
+      verglichen: alle genutzten Felder, Seiten und Zeiten wie erwartet; eigene Instanzen haben kein Rate-Limit; Bereiche stehen
+      seit 1.18 auch unter den Orten (behoben), `/api/v1/areas` gilt dort als veraltet. An der echten Instanz bleibt:
+      1. „Dawarich-Verbindung testen“ auf der Fahrten-Seite: meldet eine Zahl, die zu den letzten 30 Tagen passt?
+      2. „Aus Dawarich übernehmen“ auf der Orte-Seite: jeder Bereich und Ort genau einmal, an der richtigen Stelle?
+      3. Drei bekannte Tage erkennen lassen, darunter ein Tag mit Fußweg oder Fahrrad: stimmen Zahl, Start, Ziel,
+         Uhrzeiten (auch vor und nach einer Zeitumstellung) und Kilometer?
+      4. Eine Fahrt öffnen: Liegt die Linie auf der Karte auf der gefahrenen Strecke?
+      5. Einen Monat auf einmal erkennen lassen: Läuft es ohne Fehler durch (viele Seiten, viele Anfragen)?
+      6. Eine Reise mit Übernachtung im Steuerbericht: Steht dort „bestätigt“ (Aufenthalte aus Dawarich)?
+- [x] Doppelte Orte aus früheren Übernahmen zusammenführen (Fahrten umhängen; in Jahren mit abgeschlossenem Monat bleiben sie)
+- [ ] Radius der Orte aus Dawarich übernehmen: Neuere Versionen liefern ihn (`visit_radius`), das Plugin nimmt den
+      Radius aus den Einstellungen
 - [x] Button „Dawarich-Verbindung testen" (auf der Fahrten-Seite)
 - [x] API-Key als Passwortfeld im Profilformular
 - [x] Unit-Tests (72 Tests), GitHub Actions: `php -l`, PHPStan Level 6, PHP-CS-Fixer, PHPUnit auf PHP 8.1–8.4, E2E
@@ -64,9 +74,7 @@ Unit-Tests, PHPStan gegen den Kimai-Quellcode und Browser-Tests gegen ein echtes
 - [x] **Vorschlagsliste** mit Art und Fahrzeug pro Vorschlag, übernehmen / bearbeiten / verwerfen, „alle
       geschäftlichen übernehmen"; zweiter Arbeitsweg am selben Tag wird zusammengeführt
 - [x] **Orte**: eigene Orte und Import der Dawarich-*Areas*; Zuordnung über den Mittelpunkt des Stopps
-- [ ] Kundenadresse aus Kimai automatisch als Ort vorschlagen — *teilweise*: Orte können einem Kunden zugeordnet
-      werden, beim Erfassen aus einem Zeiteintrag wird der Kunde als Ziel übernommen; Kimai-Kundenadressen werden
-      nicht geokodiert
+- [x] Kundenadresse aus Kimai als Ort vorschlagen: im Ort-Dialog „Adresse des gewählten Kunden suchen“
 - [x] **Abgleich mit Zeiteinträgen**: Fahrt vor/nach einem Zeiteintrag bekommt Projekt und Kunde
 - [x] Rückwärts-Geokodierung (Nominatim/Photon, abschaltbar)
 - [x] Kartenvorschau (Leaflet wird mit dem Plugin ausgeliefert, Kachelserver einstellbar/abschaltbar)
@@ -93,9 +101,15 @@ Unit-Tests, PHPStan gegen den Kimai-Quellcode und Browser-Tests gegen ein echtes
       Privatanteil nach Fahrtenbuch
 - [x] **Sätze nach Jahr** (2020–2026 hinterlegt, Einstellung überschreibt nur bei Bedarf)
 - [x] Verpflegungsmehraufwand (14 €/28 €), mehrtägige Reisen, Dreimonatsfrist mit 4-Wochen-Unterbrechung.
-      *Vereinfacht*: keine Kürzung für gestellte Mahlzeiten, Reiseziele werden über den Namen verglichen
-- [ ] Sonderfälle: Sammelpunkt / weiträumiges Tätigkeitsgebiet, Familienheimfahrten (doppelte Haushaltsführung),
-      mehrere Tätigkeitsstätten — *offen*, bei Bedarf als Dienstreise/Arbeitsweg manuell zuordnen
+      *Vereinfacht*: Zuzahlungen zu gestellten Mahlzeiten mindern die Kürzung nicht, Reiseziele werden über den Namen verglichen
+- [x] Sammelpunkt und Zugang zu einem weiträumigen Tätigkeitsgebiet als Art eines Orts; Fahrten von zu Hause dorthin sind
+      Arbeitswege (§ 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG).
+      *Vereinfacht*: Die Abwesenheit für die Verpflegung zählt ab dem Sammelpunkt, nicht ab der Wohnung
+- [x] Familienheimfahrten bei doppelter Haushaltsführung als Fahrtzweck, ab 2026: höchstens eine je Kalenderwoche, eigene
+      Zeile im Bericht (§ 9 Abs. 1 Satz 3 Nr. 5 Satz 5–8, § 4 Abs. 5 Satz 1 Nr. 6 EStG).
+      *Vereinfacht*: höhere Kosten für Bahn und Bus zählen nicht, eine Woche über den Jahreswechsel zählt in beiden Jahren
+- [ ] Familienheimfahrten vor 2026: Satz für diese Jahre an amtlicher Quelle belegen
+- [ ] Sonderfälle: mehrere Tätigkeitsstätten — *offen*, bei Bedarf als Dienstreise/Arbeitsweg manuell zuordnen
 - [x] Plausibilitätsprüfung inkl. Urlaub/Krankheit aus dem HolidayBundle (optional, ohne feste Abhängigkeit)
 - [x] PDF-Bericht — mit Bezeichnungen der Formularabschnitte statt Zeilennummern (die ändern sich jedes Jahr)
 - [x] **Kundenübersicht zur manuellen Übernahme** mit CSV (kein Rechnungsversand)
@@ -118,32 +132,32 @@ unabhängig davon. GUI-Regel beachten: alles Fehlende zuerst in Kante (`kimai/kn
 
 ### A — Seite „Orte“: Layout, Flächen, Hover
 
-- [ ] **Kante zuerst:** Kit-Makro `kpu-split` (Liste + Karte nebeneinander, Karte sticky, Umbruch unter `xl`),
+- [x] **Kante zuerst:** Kit-Makro `kpu-split` (Liste + Karte nebeneinander, Karte sticky, Umbruch unter `xl`),
       `kpu-map-area` (Kartenfläche: normal / hervorgehoben / vorläufig gestrichelt) mit Tokens `--knust-map-area-*`,
       Kit-JS für Kreise und Hover-Verknüpfung; danach `sync.sh` und `check-kit.sh`
-- [ ] **Layout:** ab `xl` Liste links (ca. 600 px) und Karte rechts, darunter Karte oben und Liste darunter
-- [ ] **Karte sticky in beiden Varianten:** breit klebt die Karte oben im Scrollbereich, die Liste scrollt daneben;
+- [x] **Layout:** ab `xl` Liste links (ca. 600 px) und Karte rechts, darunter Karte oben und Liste darunter
+- [x] **Karte sticky in beiden Varianten:** breit klebt die Karte oben im Scrollbereich, die Liste scrollt daneben;
       schmal bleibt die Karte oben stehen, die Liste scrollt darunter; Listenkopf klebt ebenfalls; Kartenhöhe unter `xl`
       fest und niedrig, damit die Liste Platz behält
-- [ ] **Spalten:** Name, Art, Adresse, Kunde. *Art* nur als Icon (`PlaceType::icon()`, Typname als Tooltip und
+- [x] **Spalten:** Name, Art, Adresse, Kunde. *Art* nur als Icon (`PlaceType::icon()`, Typname als Tooltip und
       `aria-label`, schmale Spalte); die Spalte *Radius* entfällt, der Radius steht im Popup des Ortes (anzeigen und
       einstellen) und als Fläche auf der Karte
-- [ ] **Orte als Flächen:** `L.circle([lat, lon], {radius})` statt nur Punkten (Dawarich-Areas sind Kreise, kein
+- [x] **Orte als Flächen:** `L.circle([lat, lon], {radius})` statt nur Punkten (Dawarich-Areas sind Kreise, kein
       Polygon nötig); Pin (`kpu-map-pin`) bleibt als Mittelpunkt; Farbe je Ortstyp aus `--knust-*`, zur Laufzeit gelesen;
       vorläufige Orte gestrichelt; `fitBounds` über die Kreisgrenzen (`circle.getBounds()`), nicht nur die Mittelpunkte;
-      `data-markers` wird `[lat, lon, name, radius, type, id]`, die Fahrtenkarte bleibt unverändert
-- [ ] **Hover in beide Richtungen:** Zeile hovern hebt die Fläche auf der Karte hervor (dickerer Rand, stärkere Füllung,
+      `data-areas` wird Objekte des Kits (`MapList`), die Fahrtenkarte bleibt unverändert
+- [x] **Hover in beide Richtungen:** Zeile hovern hebt die Fläche auf der Karte hervor (dickerer Rand, stärkere Füllung,
       größerer Pin, Name als Label); Fläche hovern hebt die Zeile in der Liste hervor (Hintergrund und Streifen in der
       Typfarbe). Zeilen bekommen `data-place-id`; gleiches Verhalten bei Tastaturfokus auf der Zeile
-- [ ] **`scrollIntoView` beim Hover auf der Karte:** liegt die hervorgehobene Zeile außerhalb des sichtbaren Bereichs der
+- [x] **`scrollIntoView` beim Hover auf der Karte:** liegt die hervorgehobene Zeile außerhalb des sichtbaren Bereichs der
       Liste, wird sie mit `scrollIntoView({block: 'nearest'})` in Sicht gebracht (kein Zentrieren, damit nichts springt).
       Nur bei Hover auf der Karte, nicht beim Hover in der Liste selbst; kurze Verzögerung (ca. 150 ms), damit
       Darüberwischen nicht durch die Liste ruckelt; `scroll-margin-top` für den klebenden Listenkopf (und unter `xl`
       für die klebende Karte), `behavior: 'auto'` bei `prefers-reduced-motion`; Zeile ist beim Scrollen nicht verdeckt
-- [ ] **Touch:** ohne Hover hebt ein Tippen auf eine Fläche die Zeile hervor und scrollt sie in Sicht; Tippen auf die
+- [x] **Touch:** ohne Hover hebt ein Tippen auf eine Fläche die Zeile hervor und scrollt sie in Sicht; Tippen auf die
       Zeile hebt die Fläche hervor. Klick auf eine Fläche öffnet wie ein Klick auf die Zeile den Popup des Ortes
-      *(zu bestätigen)*
-- [ ] **Tests und Abschluss:** E2E-Test (Layout ab `xl`, Karte bleibt beim Scrollen sichtbar, Hover in beide
+      (vom Eigentümer bestätigt)
+- [x] **Tests und Abschluss:** E2E-Test (Layout ab `xl`, Karte bleibt beim Scrollen sichtbar, Hover in beide
       Richtungen, `scrollIntoView` bei weggescrollter Zeile), `CHANGELOG.md`; Screenshots erst beim getaggten Release
       neu aufnehmen
 
@@ -165,16 +179,16 @@ unabhängig davon. GUI-Regel beachten: alles Fehlende zuerst in Kante (`kimai/kn
 
 ### C — Dawarich als Geocoding-Server
 
-- [ ] **Ist-Stand:** Rückwärts-Geokodierung läuft schon über Dawarich (`/api/v1/places/nearby`), erst danach über das
+- [x] **Ist-Stand:** Rückwärts-Geokodierung läuft schon über Dawarich (`/api/v1/places/nearby`), erst danach über das
       optionale Nominatim/Photon (`GeocoderClient`)
-- [ ] **Zuerst klären:** welche Dawarich-API (Version der eigenen Instanz) die Vorwärts-Suche (Adresse → Koordinaten)
-      anbietet oder ob nur der dort konfigurierte Photon/Nominatim erreichbar ist; nichts annehmen, was die API nicht
-      hergibt
-- [ ] Einstellung **Geocoding-Server**: Dawarich (Standard, wenn verbunden), eigene Nominatim/Photon-URL oder aus;
+- [x] Vorwärts-Suche in Dawarich: `/api/v1/locations/suggestions` (Quellcode 1.15.2 und 1.26.1; an der echten Instanz
+      noch nicht geprüft)
+- [x] Einstellung **Geocoding-Server**: Dawarich (Standard, wenn verbunden), eigene Nominatim/Photon-URL oder aus;
       Fehler und Zeitüberschreitung fallen auf die nächste Quelle zurück
-- [ ] **Vorwärts-Geokodierung** im Ort-Popup (Adresse suchen, Koordinaten und Radius übernehmen, Fläche in der Vorschau)
-      und für **Kundenadressen aus Kimai als Ortsvorschlag** (schließt den offenen Punkt aus 0.3)
-- [ ] Zugriff mit dem Dawarich-Schlüssel des jeweiligen Nutzers, Ratenbegrenzung beachten, nur Adresse speichern;
+- [x] **Vorwärts-Geokodierung** im Ort-Popup (Adresse suchen, Koordinaten übernehmen) und für **Kundenadressen aus
+      Kimai**; einen Radius liefern die Server nicht
+- [ ] Fläche des Orts als Vorschau im Ort-Popup
+- [x] Zugriff mit dem Dawarich-Schlüssel des jeweiligen Nutzers, Ratenbegrenzung beachten, nur Adresse speichern;
       Tests mit gemocktem `DawarichClient`
 
 ### Reihenfolge
@@ -206,8 +220,8 @@ unabhängig davon. GUI-Regel beachten: alles Fehlende zuerst in Kante (`kimai/kn
 Ein Hinweis für Admins, wenn es ein neueres Release gibt, weil Kimai-Plugins von Hand kopiert werden und sonst niemand davon erfährt.
 Format und Regeln: `shrippen.github.io/overview/VERSIONS.md`.
 
-- [ ] Kit auf 0.8 bringen: `../Kante/kimai/kit/bin/sync.sh .`
-- [ ] `{{ kit.update_hint('kimai-anfahrten', <version>, {enabled: …}) }}` auf der Einstellungs- oder Übersichtsseite; Version aus `composer.json` (`version`)
-- [ ] Einstellung „Nach Updates suchen“ (Standard an); im Demo-Modus immer aus
-- [ ] README: was abgerufen wird (`https://shrippen.github.io/versions.json` ohne Parameter, höchstens einmal am Tag, nur im Browser von Nutzern mit dem Recht `plugins`)
+- [x] Kit auf 0.8 oder neuer bringen: `../Kante/kimai/kit/bin/sync.sh .`
+- [x] `{{ kit.update_hint('kimai-anfahrten', <version>, {enabled: …}) }}` auf der Einstellungs- oder Übersichtsseite; Version aus `composer.json` (`version`)
+- [x] Einstellung „Nach Updates suchen“ (Standard an); im Demo-Modus immer aus
+- [x] README: was abgerufen wird (`https://shrippen.github.io/versions.json` ohne Parameter, höchstens einmal am Tag, nur im Browser von Nutzern mit dem Recht `plugins`)
 - [ ] Nach jedem Release `python3 ../shrippen.github.io/overview/tools/build-versions.py` und `docs/versions.json` dort committen

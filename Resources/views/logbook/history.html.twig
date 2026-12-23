@@ -11,7 +11,12 @@
     overnight: 'mileage.trip.overnight', costs: 'mileage.trip.costs', licensePlate: 'mileage.trip.license_plate',
     comment: 'mileage.trip.comment', project: 'mileage.trip.project', odometerStart: 'mileage.odometer.start',
     odometerEnd: 'mileage.odometer.end', assignedVehicle: 'mileage.vehicle.assigned', rental: 'mileage.rental.label',
-    receipt: 'mileage.attachment.label',
+    receipt: 'mileage.attachment.label', startPlace: 'mileage.trip.start_place', endPlace: 'mileage.trip.end_place',
+    businessAsset: 'mileage.vehicle.business_asset', privateUse: 'mileage.vehicle.private_use', listPrice: 'mileage.vehicle.list_price',
+    listPriceFactor: 'mileage.vehicle.list_price_factor', validFrom: 'mileage.vehicle.valid_from', validTo: 'mileage.vehicle.valid_to',
+    type: 'mileage.place.type', latitude: 'mileage.place.latitude', longitude: 'mileage.place.longitude', radius: 'mileage.place.radius',
+    name: 'mileage.place.name', address: 'mileage.place.address', rentalCosts: 'mileage.rental.costs', fuelCosts: 'mileage.rental.fuel_costs',
+    startDate: 'mileage.rental.start', endDate: 'mileage.rental.end',
 } %}
 
 {# stored values are normalised strings (ISO dates, enum values, numbers): shown with Kimai's formatters #}
@@ -19,13 +24,20 @@
     {%- import 'macros/widgets.html.twig' as widgets -%}
     {%- if v is same as(true) or v is same as(false) %}{{ widgets.label_boolean(v) }}
     {%- elseif v is null or v is same as('') %}–
-    {%- elseif field == 'date' %}{{ v|date_short }}
+    {%- elseif field in ['date', 'validFrom', 'validTo', 'startDate', 'endDate'] %}{{ v|date_short }}
     {%- elseif field in ['departureAt', 'arrivalAt'] %}{{ v|date_time }}
     {%- elseif field == 'purpose' %}{{ ('mileage.trip.purpose.' ~ v)|trans }}
     {%- elseif field == 'vehicle' %}{{ ('mileage.trip.vehicle.' ~ v)|trans }}
+    {%- elseif field == 'type' %}{{ ('mileage.place.type.' ~ v)|trans }}
+    {%- elseif field == 'privateUse' %}{{ ('mileage.vehicle.private_use.' ~ v)|trans }}
     {%- elseif field in ['distanceKm', 'odometerStart', 'odometerEnd'] and (v ~ '') matches '/^-?[0-9.]+$/' %}{{ (v + 0)|amount }}
-    {%- elseif field == 'costs' and (v ~ '') matches '/^-?[0-9.]+$/' %}{{ (v + 0)|money('EUR') }}
+    {%- elseif field in ['costs', 'rentalCosts', 'fuelCosts', 'listPrice'] and (v ~ '') matches '/^-?[0-9.]+$/' %}{{ (v + 0)|money('EUR') }}
     {%- else %}{{ v }}{% endif -%}
+{%- endmacro %}
+
+{# what else than a trip was changed: "Ort Zuhause" #}
+{% macro subject(e) -%}
+    {{ {vehicle: 'mileage.trip.vehicle', place: 'mileage.place.label', rental: 'mileage.rental.label'}[e.subject.value]|trans }} {{ e.subjectName }}
 {%- endmacro %}
 
 {% block stylesheets %}{{ parent() }}{% include '@Mileage/_assets.html.twig' with {part: 'css'} %}{% endblock %}
@@ -54,8 +66,9 @@
                         <span class="text-nowrap kpu-num">{{ e.changedAt|date_time }}</span>
                         {% if e.lockedMonth %}<div>{{ kit.status_badge('locked', 'mileage.logbook.month_locked'|trans) }}</div>{% endif %}
                         <div class="d-md-none text-body-secondary small">{{ ('mileage.logbook.action.' ~ e.action)|trans }}</div>
+                        {% if e.subject.value != 'trip' %}<div class="d-sm-none small">{{ _self.subject(e) }}</div>{% endif %}
                     </td>
-                    <td class="{{ datatable_column_class('mileage_history', 'trip') }}"><a href="{{ path('mileage_history', {user: user_param, trip: e.tripId}) }}">#{{ e.tripId }}</a></td>
+                    <td class="{{ datatable_column_class('mileage_history', 'trip') }}">{% if e.subject.value == 'trip' %}<a href="{{ path('mileage_history', {user: user_param, trip: e.tripId}) }}">#{{ e.tripId }}</a>{% else %}{{ _self.subject(e) }}{% endif %}</td>
                     <td class="{{ datatable_column_class('mileage_history', 'action') }}">{{ ('mileage.logbook.action.' ~ e.action)|trans }}</td>
                     <td class="{{ datatable_column_class('mileage_history', 'changed_by') }}">{{ e.changedBy ? e.changedBy.displayName : '–' }}</td>
                     <td class="{{ datatable_column_class('mileage_history', 'changes') }} small mileage-changes">

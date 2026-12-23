@@ -3,6 +3,7 @@
 namespace KimaiPlugin\MileageBundle\Controller;
 
 use App\Controller\AbstractController;
+use App\Repository\CustomerRepository;
 use App\Repository\Query\BaseQuery;
 use App\Repository\UserRepository;
 use App\Utils\DataTable;
@@ -10,11 +11,15 @@ use App\Utils\Pagination;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Form\PlaceForm;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
+use KimaiPlugin\MileageBundle\Service\AddressFinder;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\DawarichException;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
 use KimaiPlugin\MileageBundle\Service\SuggestionService;
 use Pagerfanta\Adapter\ArrayAdapter;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -31,6 +36,10 @@ class PlaceController extends AbstractController
     use TargetUserTrait;
     use MileageUiTrait;
 
+    /** Length of a search text Dawarich accepts. */
+    private const MIN_QUERY = 2;
+    private const MAX_QUERY = 200;
+
     public function __construct(
         private readonly PlaceRepository $placeRepository,
         private readonly UserRepository $userRepository,
@@ -38,6 +47,8 @@ class PlaceController extends AbstractController
         private readonly TranslatorInterface $translator,
         private readonly MileagePages $pages,
         private readonly MileageConfiguration $configuration,
+        private readonly AddressFinder $addressFinder,
+        private readonly ClosedAmountService $closedAmounts,
     ) {
     }
 
@@ -53,9 +64,8 @@ class PlaceController extends AbstractController
         $table->setPagination(new Pagination(new ArrayAdapter($places)));
         $table->setSticky(false);
         $table->addColumn('name', ['class' => 'alwaysVisible', 'orderBy' => false, 'title' => 'mileage.place.name']);
-        $table->addColumn('type', ['class' => 'd-none d-sm-table-cell', 'orderBy' => false, 'title' => 'mileage.place.type']);
+        $table->addColumn('type', ['class' => 'alwaysVisible w-min text-center', 'orderBy' => false, 'title' => 'mileage.place.type']);
         $table->addColumn('address', ['class' => 'd-none d-lg-table-cell', 'orderBy' => false, 'title' => 'mileage.place.address']);
-        $table->addColumn('radius', ['class' => 'd-none d-md-table-cell text-end w-min text-nowrap', 'orderBy' => false, 'title' => 'mileage.place.radius']);
         $table->addColumn('customer', ['class' => 'd-none d-md-table-cell', 'orderBy' => false, 'title' => 'mileage.place.customer']);
         $table->addColumn('actions', ['class' => 'actions alwaysVisible']);
 
@@ -120,6 +130,11 @@ class PlaceController extends AbstractController
 
         if ($request->isMethod('POST')) {
             $this->assertCsrf($request, $tokenId);
+            if (!$this->closedAmounts->mayDelete($place)) {
+                $this->flashError($this->translator->trans('mileage.logbook.error.amounts_locked'));
+
+                return $this->kpuFormSuccess($request, 'mileage_places', $list, true);
+            }
             $this->placeRepository->remove($place);
             $this->flashSuccess('action.delete.success');
 
@@ -146,21 +161,55 @@ class PlaceController extends AbstractController
         $list = ['user' => $user === $this->getUser() ? null : $user->getId()];
 
         try {
-            $count = $this->suggestionService->importAreas($user);
+            $result = $this->suggestionService->importAreas($user);
+            $messages = [$this->translator->trans('mileage.place.imported', ['%count%' => $result['imported']])];
+            foreach (['merged', 'kept', 'locked'] as $kind) {
+                if ($result[$kind] > 0) {
+                    $messages[] = $this->translator->trans('mileage.place.' . $kind, ['%count%' => $result[$kind]]);
+                }
+            }
 
-            return $this->actionResult($request, $this->translator->trans('mileage.place.imported', ['%count%' => $count]), null, 'mileage_places', $list);
+            return $this->actionResult($request, implode(' ', $messages), null, 'mileage_places', $list);
         } catch (DawarichException $e) {
             return $this->actionResult($request, $this->translator->trans($e->getMessage(), $e->getParameters()), null, 'mileage_places', $list, 502);
         }
     }
 
+    /**
+     * Address search of the place dialog: ?q= a text, or ?customer= the address stored at a Kimai customer.
+     */
+    #[Route(path: '/search', name: 'mileage_place_search', methods: ['GET'])]
+    public function search(Request $request, CustomerRepository $customerRepository): JsonResponse
+    {
+        $user = $this->getTargetUser($request, $this->userRepository);
+        // asks the user's Dawarich with their key, so only with the right to edit
+        if (!$this->canEditTripsOf($user)) {
+            throw $this->createAccessDeniedException();
+        }
+
+        $query = trim((string) $request->query->get('q'));
+        $customerId = $request->query->getInt('customer');
+        if ($customerId > 0) {
+            $customer = $customerRepository->find($customerId) ?? throw $this->createNotFoundException();
+            $this->denyAccessUnlessGranted('view', $customer);
+            $query = AddressFinder::customerQuery($customer);
+        }
+        $query = mb_substr($query, 0, self::MAX_QUERY);
+
+        return $this->json(['query' => $query, 'matches' => mb_strlen($query) < self::MIN_QUERY ? [] : $this->addressFinder->search($user, $query)]);
+    }
+
     private function handleForm(Request $request, Place $place, string $action): Response
     {
+        $before = $this->closedAmounts->amounts($place);
         $form = $this->createForm(PlaceForm::class, $place, [
             'action' => $action,
             'attr' => ['data-form-event' => 'kpu.reload'],
         ]);
         $form->handleRequest($request);
+        if ($form->isSubmitted() && $place->getId() !== null && !$this->closedAmounts->mayChange($place, $before)) {
+            $form->get($this->closedAmounts->changedFields($place, $before)[0])->addError(new FormError($this->translator->trans('mileage.logbook.error.amounts_locked') . ' ' . $this->translator->trans('mileage.place.moved_help')));
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             // a place the user saved is no longer a temporary one
@@ -172,6 +221,7 @@ class PlaceController extends AbstractController
             return $this->kpuFormSuccess($request, 'mileage_places', $this->listParameters($place), true);
         }
 
+        $user = $place->getUser();
         $title = $place->getId() === null ? 'mileage.place.create' : 'mileage.place.edit';
         $back = $this->generateUrl('mileage_places', $this->listParameters($place));
 
@@ -182,6 +232,8 @@ class PlaceController extends AbstractController
             'intro' => $this->translator->trans('mileage.place.map_help'),
             'back' => $back,
             'target_user' => $place->getUser(),
+            'top' => $user !== null && $this->addressFinder->isAvailable($user) ? '@Mileage/place/_search.html.twig' : null,
+            'search_url' => $this->generateUrl('mileage_place_search', $this->listParameters($place)),
         ]);
     }
 

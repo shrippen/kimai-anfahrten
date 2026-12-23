@@ -17,11 +17,13 @@ use KimaiPlugin\MileageBundle\Form\CommuteForm;
 use KimaiPlugin\MileageBundle\Form\TripForm;
 use KimaiPlugin\MileageBundle\Repository\AttachmentRepository;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
+use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
+use KimaiPlugin\MileageBundle\Repository\ProvidedMealsRepository;
 use KimaiPlugin\MileageBundle\Repository\RentalRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
-use KimaiPlugin\MileageBundle\Service\AttachmentStorage;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\CommuteGenerator;
 use KimaiPlugin\MileageBundle\Service\DawarichClient;
 use KimaiPlugin\MileageBundle\Service\DawarichException;
@@ -35,6 +37,7 @@ use KimaiPlugin\MileageBundle\Service\TripService;
 use Pagerfanta\Adapter\ArrayAdapter;
 use Symfony\Component\Form\ClickableInterface;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -50,6 +53,8 @@ class TripController extends AbstractController
 
     public function __construct(
         private readonly TripRepository $tripRepository,
+        private readonly ProvidedMealsRepository $mealsRepository,
+        private readonly PlaceRepository $placeRepository,
         private readonly UserRepository $userRepository,
         private readonly MileageConfiguration $configuration,
         private readonly DawarichClient $dawarichClient,
@@ -63,8 +68,8 @@ class TripController extends AbstractController
         private readonly VehicleRepository $vehicleRepository,
         private readonly RentalRepository $rentalRepository,
         private readonly AttachmentRepository $attachmentRepository,
-        private readonly AttachmentStorage $attachmentStorage,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
         private readonly MonthLockRepository $lockRepository,
         private readonly MileagePages $pages,
     ) {
@@ -87,9 +92,9 @@ class TripController extends AbstractController
             $trips = $this->tripRepository->findByUserBetween($user, $from, $from->modify('last day of this month'));
         }
 
-        $km = ['business' => 0.0, 'commute' => 0.0, 'private' => 0.0];
+        $km = ['business' => 0.0, 'commute' => 0.0, 'family' => 0.0, 'private' => 0.0];
         foreach ($trips as $trip) {
-            $km[$trip->getPurpose()->value] += $trip->getTotalDistanceKm();
+            $km[$trip->getPurpose()->kmKey()] += $trip->getTotalDistanceKm();
         }
 
         $canEdit = $this->canEditTripsOf($user);
@@ -137,13 +142,13 @@ class TripController extends AbstractController
             'target_user' => $user,
             'user_param' => $userParam,
             'km' => $km,
-            'summary' => $this->taxCalculator->summarize($trips, $year, $this->configuration->getTaxProfile($user), $user->getDateTimezone()),
+            'summary' => $this->taxCalculator->summarize($trips, $year, $this->configuration->getTaxProfile($user), $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year), places: $this->placeRepository->findByUser($user), rentalTrips: $this->tripRepository->findSharingRental($trips), month: $month),
             'can_edit' => $canEdit,
             'can_delete' => $this->canDeleteTripsOf($user),
             'dawarich_configured' => $this->configuration->isDawarichConfigured($user),
             'open_suggestions' => $this->suggestionRepository->countOpen($user),
             'locks' => $this->lockRepository->findByUserAndYear($user, $year),
-            'edit_locked' => $this->isGranted('edit_locked_mileage'),
+            'edit_locked' => $this->lockService->mayEditLocked(),
             'period' => [
                 'unit' => $month !== null ? 'month' : 'year',
                 'label' => $label,
@@ -216,15 +221,12 @@ class TripController extends AbstractController
 
         if ($request->isMethod('POST')) {
             $this->assertCsrf($request, 'mileage_trip_delete' . $trip->getId());
-            if (!$this->mayChangeLocked($trip)) {
-                $this->flashError($this->translator->trans('mileage.logbook.error.locked'));
+            if (!$this->closedAmounts->mayDelete($trip)) {
+                $this->flashError($this->translator->trans($this->lockService->mayChange($trip) ? 'mileage.logbook.error.share_locked' : 'mileage.logbook.error.locked'));
 
                 return $this->kpuFormSuccess($request, 'mileage_trips', $redirect);
             }
-            foreach ($this->attachmentRepository->findByTrip($trip) as $attachment) {
-                $this->attachmentStorage->delete($attachment);
-            }
-            $this->tripRepository->remove($trip);
+            $this->tripService->delete($trip);
             $this->flashSuccess('action.delete.success');
 
             return $this->kpuFormSuccess($request, 'mileage_trips', $redirect);
@@ -267,7 +269,7 @@ class TripController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             /** @var array{distance: float, dates: list<string>} $data */
             $data = $form->getData();
-            $result = $this->commuteGenerator->create($user, $data['dates'], (float) $data['distance'], $year, $month, $this->isGranted('edit_locked_mileage'));
+            $result = $this->commuteGenerator->create($user, $data['dates'], (float) $data['distance'], $year, $month);
             $this->addFlash('kpu_result', $this->translator->trans('mileage.commute.created', ['%count%' => $result['created']]));
             if ($result['locked'] > 0) {
                 $this->flashWarning($this->translator->trans('mileage.logbook.error.locked'));
@@ -364,7 +366,7 @@ class TripController extends AbstractController
         $dawarich = $this->configuration->isDawarichConfigured($owner);
 
         // Closed month without "edit_locked_mileage": the trip is shown read-only, receipts can still be added.
-        $readOnly = $trip->getId() !== null && !$this->mayChangeLocked($trip);
+        $readOnly = $trip->getId() !== null && !$this->lockService->mayChange($trip);
         if ($readOnly && $request->isMethod('POST')) {
             $this->flashError($this->translator->trans('mileage.logbook.error.locked'));
 
@@ -379,6 +381,7 @@ class TripController extends AbstractController
             'disabled' => $readOnly,
         ];
 
+        $before = $this->closedAmounts->amounts($trip);
         $form = $this->createForm(TripForm::class, $trip, $options);
         if ($dawarich) {
             [$from, $to] = $this->measureWindow($trip, $owner);
@@ -399,12 +402,10 @@ class TripController extends AbstractController
             $form->get('measureFrom')->setData($from);
             $form->get('measureTo')->setData($to);
         } elseif ($form->isSubmitted() && $form->isValid()) {
-            if (!$this->mayChangeLocked($trip)) {
-                $form->get('date')->addError(new FormError($this->translator->trans('mileage.logbook.error.locked')));
-            } else {
-                // Take over tax category and plate when a concrete vehicle was picked.
-                $trip->setAssignedVehicle($trip->getAssignedVehicle());
-                $this->tripService->prepare($trip);
+            // Take over tax category and plate when a concrete vehicle was picked.
+            $trip->setAssignedVehicle($trip->getAssignedVehicle());
+            $this->tripService->prepare($trip);
+            if ($this->isLockRespected($form, $trip, $before)) {
                 $this->tripRepository->save($trip);
                 $this->flashSuccess('action.update.success');
 
@@ -438,9 +439,22 @@ class TripController extends AbstractController
         ]);
     }
 
-    private function mayChangeLocked(Trip $trip): bool
+    /**
+     * @param array<string, mixed> $before {@see ClosedAmountService::amounts()}
+     */
+    private function isLockRespected(FormInterface $form, Trip $trip, array $before): bool
     {
-        return !$this->lockService->isTripLocked($trip) || $this->isGranted('edit_locked_mileage');
+        [$field, $error] = match (true) {
+            !$this->lockService->mayChange($trip) => ['date', 'mileage.logbook.error.locked'],
+            !$this->closedAmounts->mayChange($trip, $before) => ['rental', 'mileage.logbook.error.share_locked'],
+            default => [null, null],
+        };
+        if ($field === null) {
+            return true;
+        }
+        $form->get($field)->addError(new FormError($this->translator->trans($error)));
+
+        return false;
     }
 
     /**
@@ -501,22 +515,17 @@ class TripController extends AbstractController
 
     private function prefill(Request $request, User $user): Trip
     {
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $request->query->get('date'));
-        $trip = $this->tripService->createTrip($user, $date !== false ? $date : new \DateTimeImmutable('today'))
-            ->setStartLocation($this->configuration->getHomeAddress($user));
-
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $request->query->get('date')) ?: new \DateTimeImmutable('today');
         $purpose = TripPurpose::tryFrom((string) $request->query->get('purpose'));
-        if ($purpose !== null) {
-            $trip->setPurpose($purpose);
-        }
 
-        if ($trip->getPurpose() === TripPurpose::COMMUTE) {
-            $trip->setDestination($this->configuration->getWorkAddress($user));
-            $commuteKm = $this->configuration->getCommuteKm($user);
-            $trip->setDistanceKm($commuteKm);
-            if ($commuteKm === null && $request->isMethod('GET')) {
+        if ($purpose === TripPurpose::COMMUTE) {
+            $trip = $this->tripService->createCommute($user, $date);
+            if ($this->configuration->getCommuteKm($user) === null && $request->isMethod('GET')) {
                 $this->flashWarning($this->translator->trans('mileage.commute.error.no_distance'));
             }
+        } else {
+            $trip = $this->tripService->createTrip($user, $date)->setStartLocation($this->configuration->getHomeAddress($user));
+            $trip->setPurpose($purpose ?? $trip->getPurpose());
         }
 
         $timesheetId = $request->query->getInt('timesheet');

@@ -6,6 +6,7 @@ use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use KimaiPlugin\MileageBundle\Entity\TripAudit;
+use KimaiPlugin\MileageBundle\Enum\AuditSubject;
 
 /**
  * @extends ServiceEntityRepository<TripAudit>
@@ -22,7 +23,7 @@ class TripAuditRepository extends ServiceEntityRepository
      */
     public function findByTrip(int $tripId): array
     {
-        return $this->findBy(['tripId' => $tripId], ['changedAt' => 'DESC', 'id' => 'DESC']);
+        return $this->findBy(['tripId' => $tripId, 'subject' => AuditSubject::TRIP], ['changedAt' => 'DESC', 'id' => 'DESC']);
     }
 
     /**

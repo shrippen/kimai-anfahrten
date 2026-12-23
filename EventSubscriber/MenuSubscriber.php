@@ -4,6 +4,7 @@ namespace KimaiPlugin\MileageBundle\EventSubscriber;
 
 use App\Event\ConfigureMainMenuEvent;
 use App\Utils\MenuItemModel;
+use KimaiPlugin\MileageBundle\Service\TeamService;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
@@ -12,8 +13,10 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
  */
 class MenuSubscriber implements EventSubscriberInterface
 {
-    public function __construct(private readonly AuthorizationCheckerInterface $security)
-    {
+    public function __construct(
+        private readonly AuthorizationCheckerInterface $security,
+        private readonly TeamService $teamService,
+    ) {
     }
 
     public static function getSubscribedEvents(): array
@@ -49,9 +52,7 @@ class MenuSubscriber implements EventSubscriberInterface
             ['mileage_tax_report', 'mileage.menu.tax', 'money', []],
         ];
 
-        $teamAccess = $this->security->isGranted('approve_mileage') || $this->security->isGranted('approve_other_mileage')
-            || $this->security->isGranted('view_other_mileage') || $this->security->isGranted('view_team_mileage');
-        if ($teamAccess) {
+        if ($this->teamService->canSeeTeam()) {
             $items[] = ['mileage_team', 'mileage.approval.team', 'team', ['mileage_team_reject']];
         }
 

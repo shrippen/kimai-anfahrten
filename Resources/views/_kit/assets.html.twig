@@ -1,5 +1,5 @@
 {#
-    kimai-plugin-ui kit 0.7.1 – GENERIERT von bin/build-assets.sh aus kit/css/kit.css und kit/js/kit.js.
+    kimai-plugin-ui kit 0.10.0 – GENERIERT von bin/build-assets.sh aus kit/css und kit/js.
     Nicht von Hand ändern.
 
     Einbinden (einmal pro Seite, CSS im Kopf, JS am Seitenende):
@@ -8,7 +8,7 @@
 #}
 {% set kpu_part = kpu_part ?? 'all' %}
 {% if kpu_part == 'all' or kpu_part == 'css' %}
-<style data-kpu-version="0.7.1">
+<style data-kpu-version="0.10.0">
 {% verbatim %}
 /*
  * kimai-plugin-ui kit – CSS
@@ -18,6 +18,7 @@
  * Kennzeichnungen (seit 0.4): .kpu-num, .kpu-tier[data-kpu-tier], .kpu-mark sagen, WAS ein Element ist.
  * Das Kit gibt ihnen nur eine neutrale Grundform; ein Theme (z. B. Knust) gestaltet sie weiter.
  * Theme-Variablen (seit 0.6) nur mit Rückfallwert: var(--knust-focus, var(--tblr-primary)).
+ * Seit 0.10: .kpu-split (Liste neben Karte), .kpu-map-area (Fläche auf einer Karte).
  * Seit 0.7: .kpu-day (Kalendertag), .kpu-field-group, .kpu-map-pin, data-kpu-good an .kpu-delta, data-kpu-status an .kpu-status.
  */
 
@@ -709,9 +710,90 @@ a.kpu-hint-card-title:hover {
     box-sizing: border-box;
     width: 14px;
     height: 14px;
-    background: var(--kpu-pin-color, var(--knust-map-marker, var(--tblr-primary)));
+    background: var(--kpu-pin-color, var(--kpu-area-color, var(--knust-map-marker, var(--tblr-primary))));
     border: 2px solid var(--tblr-bg-surface);
     vertical-align: middle;
+}
+
+/* Fläche auf einer Karte (Leaflet: L.circle(…, {className: 'kpu-map-area'})); CSS schlägt Leaflets SVG-Attribute */
+.kpu-map-area {
+    stroke: var(--kpu-area-color, var(--knust-map-marker, var(--tblr-primary)));
+    stroke-width: 2;
+    stroke-opacity: 1;
+    fill: var(--kpu-area-color, var(--knust-map-marker, var(--tblr-primary)));
+    fill-opacity: var(--knust-map-area-fill, .16);
+}
+.kpu-map-area[data-kpu-provisional] {
+    stroke-dasharray: 6 5;
+}
+.kpu-map-area[data-kpu-active] {
+    stroke-width: 4;
+    fill-opacity: var(--knust-map-area-fill-active, .38);
+}
+.kpu-map-pin[data-kpu-active] {
+    outline: 3px solid var(--kpu-area-color, var(--knust-map-marker, var(--tblr-primary)));
+}
+
+/* Liste neben Karte (kit.split): ab 1200 px (xl) nebeneinander, darunter die Karte über der Liste. Die Karte und der
+   Tabellenkopf bleiben beim Scrollen stehen, in beiden Fällen scrollt die Seite. */
+.kpu-split {
+    --kpu-split-map-height: min(15rem, 36vh);
+    --kpu-split-head-top: var(--kpu-split-map-height); /* der Kopf klebt unter der Karte */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+.kpu-split-map {
+    position: sticky;
+    top: 0;
+    z-index: 3; /* über dem Tabellenkopf und den Zeilen */
+    order: -1;
+    height: var(--kpu-split-map-height);
+    overflow: hidden;
+    isolation: isolate; /* Leaflets hohe z-index bleiben darin */
+}
+.kpu-split-map .leaflet-container {
+    width: 100%;
+    height: 100%;
+}
+/* Ein Rollbereich hielte den klebenden Kopf fest; data-kpu-fits setzt MapList, wenn die Tabelle in die Spalte passt */
+.kpu-split-list {
+    overflow-x: auto;
+}
+.kpu-split-list[data-kpu-fits],
+.kpu-split-list[data-kpu-fits] .table-responsive {
+    overflow: visible;
+}
+.kpu-split-list[data-kpu-fits] thead th {
+    position: sticky;
+    top: var(--kpu-split-head-top);
+    z-index: 2;
+    background-color: var(--tblr-bg-surface);
+}
+/* auch für Fokussierbares darin: Der Browser holt den Knopf in Sicht, nicht die Zeile */
+.kpu-split-list [data-kpu-map-id],
+.kpu-split-list [data-kpu-map-id] :is(a, button, input, select) {
+    scroll-margin-top: calc(var(--kpu-split-head-top) + 3rem); /* 3rem: Tabellenkopf */
+    scroll-margin-bottom: 1rem;
+}
+.kpu-split-list [data-kpu-map-id][data-kpu-active] > * {
+    background-color: var(--knust-tint-hl, var(--tblr-active-bg));
+    box-shadow: none; /* Tablers Hover-Tönung liegt als Schatten darauf; der Balken unten ersetzt sie sonst nur in einer Zelle */
+}
+.kpu-split-list [data-kpu-map-id][data-kpu-active] > :first-child {
+    box-shadow: inset 4px 0 var(--kpu-area-color, var(--knust-map-marker, var(--tblr-primary)));
+}
+@media (min-width: 1200px) {
+    .kpu-split {
+        --kpu-split-map-height: calc(100vh - 2rem);
+        --kpu-split-head-top: 0px;
+        grid-template-columns: minmax(0, 37.5rem) minmax(0, 1fr);
+        gap: 1rem;
+        align-items: start;
+    }
+    .kpu-split-map {
+        top: 1rem;
+        order: 0;
+    }
 }
 
 @media (max-width: 575.98px) {
@@ -756,7 +838,7 @@ a.kpu-hint-card-title:hover {
 </style>
 {% endif %}
 {% if kpu_part == 'all' or kpu_part == 'js' %}
-<script data-kpu-version="0.7.1">
+<script data-kpu-version="0.10.0">
 {% verbatim %}
 /*
  * kimai-plugin-ui kit – JavaScript (ohne Abhängigkeiten)
@@ -771,6 +853,8 @@ a.kpu-hint-card-title:hover {
  *   KimaiPluginUi.reloadWithToast(message, undo?)  – Seite neu laden und danach den Hinweis zeigen
  *   KimaiPluginUi.post(url, token, ids, params?)   – POST (FormData: _token, ids[], params) und JSON-Antwort
  *   KimaiPluginUi.setTranslations({...})           – Texte (setzt assets.html.twig aus der Domain "kpu")
+ *   KimaiPluginUi.compareVersions(a, b)            – (seit 0.8) Versionen vergleichen: -1, 0, 1
+ *   KimaiPluginUi.checkUpdates()                   – (seit 0.8) neue [data-kpu-update] prüfen (läuft beim Start)
  *   KimaiPluginUi.escapeHtml(text)                 – (seit 0.3) Text für HTML maskieren, z. B. vor eigenen Aufrufen von
  *                                                    kimai.getPlugin('alert').question()/error()/…, die HTML einsetzen
  *
@@ -787,6 +871,10 @@ a.kpu-hint-card-title:hover {
  *        – Sofort-Aktion per Klick (z. B. Eintrag im "…"-Menü): POST mit _token, ids[], params; Accept: application/json.
  *          JSON {message, undo?} -> Seite neu laden + Hinweis (mit "Rückgängig"); andere Antwort -> Seite neu laden;
  *          Fehler -> Kimai-Alert. data-kpu-question nur für Endgültiges (Kimai-Bestätigungsmodal vorher; reiner Text).
+ *   [data-kpu-update="<projekt>"][data-kpu-version="<installiert>"][data-kpu-update-url] (kit.update_hint, seit 0.8)
+ *        – fragt höchstens einmal am Tag versions.json (Standard https://shrippen.github.io/versions.json) mit
+ *          ohne Parameter, Cookies und Referrer; ist dort eine höhere Version, wird der Hinweis
+ *          sichtbar (Link, Version, "Ausblenden" bis zur nächsten Version). Fehler bleiben still.
  *   Event "kpu.reload" auf document (z. B. data-form-event eines Modal-Formulars) -> Seite neu laden
  *
  * Events (bubbles):
@@ -803,12 +891,15 @@ a.kpu-hint-card-title:hover {
 (function (window, document) {
     'use strict';
 
-    var VERSION = '0.7.1';
+    var VERSION = '0.10.0';
     if (window.KimaiPluginUi && window.KimaiPluginUi.version) {
         return; // bereits von einem anderen Plugin auf dieser Seite geladen
     }
 
     var STORAGE_KEY = 'kpu.pendingToast';
+    var UPDATE_URL = 'https://shrippen.github.io/versions.json';
+    var UPDATE_STORAGE = 'kpu.update.';
+    var UPDATE_INTERVAL = 24 * 60 * 60 * 1000;
     var TOAST_DELAY = 10000;
     var bound = false;
     var kimai = null;
@@ -930,6 +1021,16 @@ a.kpu-hint-card-title:hover {
 
     function updateAll() {
         toArray(document.querySelectorAll('form[data-kpu-bulk]')).forEach(update);
+    }
+
+    /**
+     * Auswahl wie im Markup (defaultChecked). Nach dem Neuladen (reloadWithToast, F5) setzt Firefox die Haken nach ihrer
+     * Position wieder; fehlen dann Zeilen (gerade abgerechnet, gelöscht), landen sie auf anderen Zeilen.
+     */
+    function resetSelection() {
+        toArray(document.querySelectorAll('form[data-kpu-bulk]')).forEach(function (form) {
+            boxesFor(form.id).forEach(function (box) { box.checked = box.defaultChecked; });
+        });
     }
 
     function formById(id) {
@@ -1313,6 +1414,89 @@ a.kpu-hint-card-title:hover {
         }
     }
 
+    /* ---------- Update-Hinweis (seit 0.8) ---------- */
+
+    /** Versionen vergleichen: Teile an "." als Zahlen, fehlende = 0, alles ab "-" oder "+" ignoriert. -1, 0, 1 */
+    function compareVersions(a, b) {
+        function parts(v) {
+            return String(v).replace(/^v/, '').split(/[-+]/)[0].split('.').map(function (p) { return parseInt(p, 10) || 0; });
+        }
+        var x = parts(a);
+        var y = parts(b);
+        for (var i = 0; i < Math.max(x.length, y.length); i++) {
+            var d = (x[i] || 0) - (y[i] || 0);
+            if (d !== 0) { return d < 0 ? -1 : 1; }
+        }
+        return 0;
+    }
+
+    function storageGet(key) {
+        try {
+            var raw = window.localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function storageSet(key, value) {
+        try {
+            window.localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+            // privates Fenster, Speicher gesperrt: dann eben ohne Zwischenspeicher
+        }
+    }
+
+    /** neueste Version {version, date, url} oder null; höchstens eine Anfrage pro Projekt und Tag, vorab gemerkt: auch gescheitert oder abgebrochen zählt sie */
+    function latestVersion(project, current, url) {
+        var key = UPDATE_STORAGE + project;
+        var cached = storageGet(key) || { latest: null };
+        if (cached.from === current && Date.now() - cached.at < UPDATE_INTERVAL) {
+            return Promise.resolve(cached.latest);
+        }
+        if (typeof window.fetch !== 'function') {
+            return Promise.resolve(null);
+        }
+        storageSet(key, { at: Date.now(), from: current, latest: cached.latest });
+        return window.fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (response) {
+            return response.ok ? response.json() : Promise.reject(response);
+        }).then(function (data) {
+            var entry = data && data.format === 1 && data.projects ? data.projects[project] : null;
+            var latest = entry && entry.version && /^https:\/\//.test(entry.url || '') ? { version: String(entry.version), date: String(entry.date || ''), url: entry.url } : null;
+            storageSet(key, { at: Date.now(), from: current, latest: latest });
+            return latest;
+        }).catch(function () {
+            return cached.latest; // offline, gesperrt, kaputte Datei: was schon bekannt war, kein Fehler
+        });
+    }
+
+    function checkUpdate(box) {
+        box.setAttribute('data-kpu-update-done', '');
+        var project = box.getAttribute('data-kpu-update');
+        var current = box.getAttribute('data-kpu-version');
+        if (!project || !current) { return Promise.resolve(); }
+        return latestVersion(project, current, box.getAttribute('data-kpu-update-url') || UPDATE_URL).then(function (latest) {
+            if (!latest || compareVersions(latest.version, current) <= 0) { return; }
+            if (storageGet(UPDATE_STORAGE + project + '.dismissed') === latest.version) { return; }
+            var link = box.querySelector('[data-kpu-update-link]');
+            var label = box.querySelector('[data-kpu-update-latest]');
+            var dismiss = box.querySelector('[data-kpu-update-dismiss]');
+            if (link) { link.href = latest.url; }
+            if (label) { label.textContent = latest.version + (latest.date ? ' · ' + latest.date : ''); }
+            if (dismiss) {
+                dismiss.addEventListener('click', function () {
+                    storageSet(UPDATE_STORAGE + project + '.dismissed', latest.version);
+                    box.hidden = true;
+                });
+            }
+            box.hidden = false;
+        });
+    }
+
+    function checkUpdates() {
+        toArray(document.querySelectorAll('[data-kpu-update]:not([data-kpu-update-done])')).forEach(checkUpdate);
+    }
+
     /* ---------- Start ---------- */
 
     function init() {
@@ -1322,9 +1506,11 @@ a.kpu-hint-card-title:hover {
             document.addEventListener('change', onChange);
             document.addEventListener('click', onClick);
             document.addEventListener('submit', onSubmit);
+            resetSelection();
             showPending();
         }
         updateAll();
+        checkUpdates();
     }
 
     function setTranslations(map) {
@@ -1346,6 +1532,8 @@ a.kpu-hint-card-title:hover {
         undoToast: undoToast,
         reloadWithToast: reloadWithToast,
         escapeHtml: escapeHtml,
+        compareVersions: compareVersions,
+        checkUpdates: checkUpdates,
         setTranslations: setTranslations
     };
 
@@ -1366,6 +1554,191 @@ a.kpu-hint-card-title:hover {
         init();
     }
 })(window, document);
+/*
+ * kimai-plugin-ui kit – Liste mit Karte (seit 0.10, kit.split)
+ *
+ * new KimaiPluginUi.MapList(map, items)
+ *   map    Leaflet-Karte in .kpu-split-map; ihr Ausschnitt muss gesetzt sein (setView oder
+ *          map.fitBounds(KimaiPluginUi.MapList.bounds(items))), sonst zeichnet Leaflet nichts
+ *   items  [{id, lat, lng, radius?, label?, color?, provisional?}]
+ *          radius in Metern (ohne: nur der Pin), color z. B. 'var(--knust-d3, var(--tblr-purple))'
+ *
+ * Zeichnet je Eintrag eine Fläche (.kpu-map-area) mit Pin und verknüpft sie mit der Zeile
+ * [data-kpu-map-id="<id>"] in .kpu-split-list: Maus oder Fokus auf der Zeile hebt die Fläche hervor, Maus auf der
+ * Fläche die Zeile und holt sie in Sicht. Klick auf die Fläche = Klick auf die Zeile; beim Tippen hebt der erste Tipp
+ * hervor, der zweite öffnet. Hervorgehobenes trägt data-kpu-active.
+ *
+ * Die Pins sind keine Tabstopps: Die Liste daneben enthält dasselbe und ist mit der Tastatur bedienbar.
+ */
+window.KimaiPluginUi.MapList = window.KimaiPluginUi.MapList || class {
+    static bounds(items) {
+        const bounds = window.L.latLngBounds([]);
+        // toBounds() nimmt die Kantenlänge, nicht den Radius
+        items.forEach((item) => bounds.extend(window.L.latLng(item.lat, item.lng).toBounds(2 * (item.radius || 1))));
+
+        return bounds;
+    }
+
+    constructor(map, items) {
+        this.scrollDelay = 150; // ms: Darüberwischen soll die Liste nicht ruckeln lassen
+        this.map = map;
+        this.list = map.getContainer().closest('.kpu-split').querySelector('.kpu-split-list');
+        this.shapes = new Map();
+        this.active = null;
+        this.touch = false;
+        this.timer = null;
+        this.held = false; // eine Fläche hat die Liste gescrollt, die Maus stand seither still
+
+        // große Flächen zuerst, damit kleine darüber liegen und erreichbar bleiben
+        [...items].sort((a, b) => (b.radius || 0) - (a.radius || 0)).forEach((item) => this.draw(item));
+        this.bindList();
+        this.bindMap();
+        this.watchWidth();
+    }
+
+    draw(item) {
+        const id = String(item.id);
+        const at = [item.lat, item.lng];
+        const icon = window.L.divIcon({ className: 'kpu-map-pin', iconSize: [14, 14] });
+        const pin = window.L.marker(at, { icon, keyboard: false });
+        // Beschriftung ist Nutzertext: als Textknoten, Leaflet setzt Strings als HTML ein
+        const label = document.createElement('span');
+        label.textContent = item.label || '';
+        pin.bindTooltip(label);
+
+        const layers = [pin];
+        if (item.radius > 0) {
+            layers.unshift(window.L.circle(at, { radius: item.radius, className: 'kpu-map-area', bubblingMouseEvents: false }));
+        }
+        window.L.featureGroup(layers)
+            .on('mouseover', () => this.fromArea(id))
+            .on('mouseout', () => this.leaveArea())
+            .on('click', () => this.clickArea(id))
+            .addTo(this.map);
+
+        const elements = layers.map((layer) => layer.getElement()).filter(Boolean);
+        elements.forEach((element) => element.toggleAttribute('data-kpu-provisional', Boolean(item.provisional)));
+        this.shapes.set(id, { pin, elements });
+        [...elements, this.row(id)].filter(Boolean).forEach((element) => {
+            if (item.color) { element.style.setProperty('--kpu-area-color', item.color); }
+        });
+        // Knust bis 1.5 färbt Pins nur über --kpu-pin-color
+        const mark = pin.getElement();
+        if (item.color && mark) { mark.style.setProperty('--kpu-pin-color', item.color); }
+    }
+
+    bindList() {
+        const enter = (event) => {
+            const row = event.target.closest('[data-kpu-map-id]');
+            this.activate(row ? row.getAttribute('data-kpu-map-id') : null);
+        };
+        this.list.addEventListener('mouseover', enter);
+        this.list.addEventListener('focusin', (event) => {
+            enter(event);
+            // nicht jeder Browser holt den Fokus hinter der klebenden Karte hervor, siehe show()
+            if (event.target.matches(':focus-visible')) { this.show(event.target); }
+        });
+        this.list.addEventListener('mouseleave', () => this.activate(null));
+        this.list.addEventListener('focusout', (event) => {
+            if (!this.list.contains(event.relatedTarget)) { this.activate(null); }
+        });
+    }
+
+    bindMap() {
+        const pointer = (event) => { this.touch = event.pointerType === 'touch'; };
+        // vor dem Klick bekannt; Browser ahmen beim Tippen auch mouseover nach
+        this.map.getContainer().addEventListener('pointerdown', pointer, true);
+        this.map.getContainer().addEventListener('pointerover', pointer, true);
+        this.map.on('click', () => this.activate(null));
+    }
+
+    // Eine zu breite Tabelle braucht ihren waagerechten Rollbalken; nur ohne ihn kann der Tabellenkopf an der Seite kleben.
+    watchWidth() {
+        const table = this.list.querySelector('table');
+        if (!table) { return; }
+        const measure = () => this.list.toggleAttribute('data-kpu-fits', table.offsetWidth <= this.list.clientWidth);
+        const observer = new ResizeObserver(measure);
+        observer.observe(this.list);
+        observer.observe(table);
+        measure();
+    }
+
+    fromArea(id) {
+        if (this.touch || this.held) { return; }
+        this.activate(id);
+        this.timer = setTimeout(() => {
+            this.hold();
+            this.reveal(id);
+        }, this.scrollDelay);
+    }
+
+    // Klebt die Karte noch nicht, scrollt sie mit der Liste unter der stehenden Maus weg. Das ist kein Verlassen der
+    // Fläche: Erst die nächste Bewegung zählt wieder.
+    hold() {
+        this.held = true;
+        const release = (event) => {
+            if (!event.movementX && !event.movementY) { return; } // vom Scrollen ausgelöst
+            document.removeEventListener('mousemove', release);
+            this.held = false;
+            if (this.list.contains(event.target)) { return; } // die Zeile hat sich schon gemeldet
+            const under = [...this.shapes].find(([, shape]) => shape.elements.some((element) => element.contains(event.target)));
+            if (!under) {
+                this.activate(null);
+            } else if (under[0] !== this.active) {
+                this.fromArea(under[0]);
+            }
+        };
+        document.addEventListener('mousemove', release);
+    }
+
+    leaveArea() {
+        if (!this.touch && !this.held) { this.activate(null); }
+    }
+
+    clickArea(id) {
+        if (this.touch && this.active !== id) {
+            this.activate(id);
+            this.reveal(id);
+
+            return;
+        }
+        const row = this.row(id);
+        if (row) { row.click(); }
+    }
+
+    row(id) {
+        return this.list.querySelector('[data-kpu-map-id="' + CSS.escape(id) + '"]');
+    }
+
+    reveal(id) {
+        const row = this.row(id);
+        if (row) { this.show(row); }
+    }
+
+    show(element) {
+        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // nearest: was sichtbar ist, bleibt, wo es ist. Was hinter der klebenden Karte liegt, gilt älteren
+        // Chromium-Versionen (z. B. 141) als sichtbar; start beachtet scroll-margin auch dort.
+        const covered = element.getBoundingClientRect().top < parseFloat(window.getComputedStyle(element).scrollMarginTop);
+        element.scrollIntoView({ block: covered ? 'start' : 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    }
+
+    activate(id) {
+        clearTimeout(this.timer);
+        if (id === this.active) { return; }
+        this.mark(this.active, false);
+        this.active = this.shapes.has(id) ? id : null;
+        this.mark(this.active, true);
+    }
+
+    mark(id, on) {
+        const shape = this.shapes.get(id);
+        if (!shape) { return; }
+        [...shape.elements, this.row(id)].filter(Boolean).forEach((element) => element.toggleAttribute('data-kpu-active', on));
+        shape.pin.setZIndexOffset(on ? 1000 : 0);
+        shape.pin[on ? 'openTooltip' : 'closeTooltip']();
+    }
+};
 {% endverbatim %}
 </script>
 <script>

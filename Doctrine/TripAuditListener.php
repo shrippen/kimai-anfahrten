@@ -7,12 +7,18 @@ use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Events;
+use Doctrine\ORM\UnitOfWork;
 use KimaiPlugin\MileageBundle\Entity\Attachment;
+use KimaiPlugin\MileageBundle\Entity\Place;
+use KimaiPlugin\MileageBundle\Entity\ProvidedMeals;
+use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\TripAudit;
+use KimaiPlugin\MileageBundle\Entity\Vehicle;
+use KimaiPlugin\MileageBundle\Enum\AuditSubject;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\MonthLockService;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
-use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 /**
@@ -22,6 +28,15 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  *
  * Receipts: adding one to a closed month is allowed (handing in later), changing or deleting needs
  * "edit_locked_mileage". Receipts of trips are listed in the trip's audit log.
+ *
+ * Rentals, places, vehicles: amounts of closed months are calculated from them, so a change that alters one needs
+ * "edit_locked_mileage" and is logged, too; the same for a trip of an open month that shares a rental with a closed
+ * one ({@see ClosedAmountService}).
+ *
+ * Provided meals: they cut the meal allowance of their day, so in a closed month they need "edit_locked_mileage".
+ *
+ * Vehicles: one that a trip of a closed month has cannot be deleted, whatever the permission. The database
+ * would clear it from the trip without an entry in the audit log. Trips of open months get that entry.
  */
 #[AsDoctrineListener(event: Events::onFlush, priority: 50)]
 #[AsDoctrineListener(event: Events::postFlush)]
@@ -35,8 +50,8 @@ class TripAuditListener
 
     public function __construct(
         private readonly MonthLockService $lockService,
-        private readonly AuthorizationCheckerInterface $authorizationChecker,
         private readonly TokenStorageInterface $tokenStorage,
+        private readonly ClosedAmountService $closedAmounts,
     ) {
     }
 
@@ -50,9 +65,13 @@ class TripAuditListener
         $uow = $em->getUnitOfWork();
         $auditMeta = $em->getClassMetadata(TripAudit::class);
 
+        $this->guardVehicles($args);
+        $this->guardAmounts($args);
+        $this->guardProvidedMeals($uow);
+
         foreach ($uow->getScheduledEntityInsertions() as $entity) {
             if ($entity instanceof Trip) {
-                $this->assertWritable($entity);
+                $this->assertMayChange($entity);
                 $this->inserted[] = $entity;
             } elseif ($entity instanceof Attachment && $entity->getTrip()?->getId() !== null) {
                 $this->auditReceipt($args, $entity, TripAudit::RECEIPT_ADD);
@@ -63,9 +82,7 @@ class TripAuditListener
             if (!$entity instanceof Attachment) {
                 continue;
             }
-            if ($this->lockService->isAttachmentLocked($entity)) {
-                $this->assertMayEditLocked();
-            }
+            $this->assertMayChange($entity);
             if ($uow->isScheduledForDelete($entity) && $entity->getTrip()?->getId() !== null && !$uow->isScheduledForDelete($entity->getTrip())) {
                 $this->auditReceipt($args, $entity, TripAudit::RECEIPT_DELETE);
             }
@@ -90,11 +107,7 @@ class TripAuditListener
                 continue;
             }
 
-            // Moving a trip out of a closed month is a change of that month, too.
-            $locked = $this->lockService->isTripLocked($entity);
-            if (isset($changes['date'][0]) && $entity->getUser() !== null && \is_string($changes['date'][0])) {
-                $locked = $locked || $this->lockService->isLocked($entity->getUser(), new \DateTimeImmutable($changes['date'][0]));
-            }
+            $locked = $this->tripTouchesClosed($uow, $entity, $changes['date'][0] ?? null);
             if ($locked) {
                 $this->assertMayEditLocked();
             }
@@ -108,7 +121,7 @@ class TripAuditListener
             if (!$entity instanceof Trip) {
                 continue;
             }
-            $locked = $this->lockService->isTripLocked($entity);
+            $locked = $this->closedAmounts->deleteTouchesClosed($entity);
             if ($locked) {
                 $this->assertMayEditLocked();
             }
@@ -142,6 +155,115 @@ class TripAuditListener
         }
     }
 
+    private function tripTouchesClosed(UnitOfWork $uow, Trip $trip, mixed $oldDate): bool
+    {
+        // Moving a trip out of a closed month is a change of that month, too.
+        $user = $trip->getUser();
+        if ($user !== null && \is_string($oldDate) && $this->lockService->isLocked($user, new \DateTimeImmutable($oldDate))) {
+            return true;
+        }
+
+        return $this->lockService->isTripLocked($trip) || $this->closedAmounts->touchesClosed($trip, $this->before($uow, $trip));
+    }
+
+    private function guardVehicles(OnFlushEventArgs $args): void
+    {
+        $em = $args->getObjectManager();
+        $uow = $em->getUnitOfWork();
+        foreach ($uow->getScheduledEntityDeletions() as $entity) {
+            if (!$entity instanceof Vehicle) {
+                continue;
+            }
+            if ($this->lockService->isVehicleLocked($entity)) {
+                throw new AccessDeniedException('A closed month of the logbook has this vehicle.');
+            }
+
+            // the database clears it from these trips
+            foreach ($this->closedAmounts->tripsWith($entity) as $trip) {
+                $audit = new TripAudit((int) $trip->getId(), $trip->getUser(), $this->currentUser(), TripAudit::UPDATE, ['assignedVehicle' => [self::normalize($entity), null]], false);
+                $em->persist($audit);
+                $uow->computeChangeSet($em->getClassMetadata(TripAudit::class), $audit);
+            }
+        }
+    }
+
+    private function guardProvidedMeals(UnitOfWork $uow): void
+    {
+        foreach ([...$uow->getScheduledEntityInsertions(), ...$uow->getScheduledEntityUpdates(), ...$uow->getScheduledEntityDeletions()] as $entity) {
+            if ($entity instanceof ProvidedMeals && !$this->lockService->mayChangeDay($entity->getUser(), $entity->getDate())) {
+                $this->refuse();
+            }
+        }
+    }
+
+    /**
+     * Vehicles, places and rentals: a change of amounts of a closed month is refused or logged.
+     */
+    private function guardAmounts(OnFlushEventArgs $args): void
+    {
+        $uow = $args->getObjectManager()->getUnitOfWork();
+        foreach ($uow->getScheduledEntityUpdates() as $entity) {
+            if (!$entity instanceof Vehicle && !$entity instanceof Place && !$entity instanceof Rental) {
+                continue;
+            }
+            $before = $this->before($uow, $entity);
+            if (!$this->closedAmounts->touchesClosed($entity, $before)) {
+                continue;
+            }
+            $this->assertMayEditLocked();
+
+            $changes = [];
+            foreach ($this->closedAmounts->amounts($entity) as $field => $value) {
+                $change = [self::normalize($before[$field]), self::normalize($value)];
+                if ($change[0] !== $change[1]) {
+                    $changes[$field] = $change;
+                }
+            }
+            $this->auditSubject($args, $entity, TripAudit::UPDATE, $changes);
+        }
+
+        foreach ($uow->getScheduledEntityDeletions() as $entity) {
+            if ((!$entity instanceof Place && !$entity instanceof Rental) || !$this->closedAmounts->deleteTouchesClosed($entity)) {
+                continue;
+            }
+            $this->assertMayEditLocked();
+            $values = array_filter(array_map(self::normalize(...), $this->closedAmounts->amounts($entity)), static fn (mixed $value) => $value !== null);
+            $this->auditSubject($args, $entity, TripAudit::DELETE, array_map(static fn (mixed $value) => [null, $value], $values));
+        }
+    }
+
+    /**
+     * @return array<string, mixed> the amounts before the change
+     */
+    private function before(UnitOfWork $uow, Vehicle|Place|Rental|Trip $entity): array
+    {
+        $before = $this->closedAmounts->amounts($entity);
+        foreach ($uow->getEntityChangeSet($entity) as $field => $change) {
+            if (\array_key_exists($field, $before) && \is_array($change)) {
+                // Doctrine gives the old value of an enum as its text
+                $before[$field] = $before[$field] instanceof \BackedEnum && \is_scalar($change[0]) ? $before[$field]::from($change[0]) : $change[0];
+            }
+        }
+
+        return $before;
+    }
+
+    /**
+     * @param array<string, array{0: mixed, 1: mixed}> $changes
+     */
+    private function auditSubject(OnFlushEventArgs $args, Vehicle|Place|Rental $record, string $action, array $changes): void
+    {
+        $em = $args->getObjectManager();
+        [$subject, $name] = match (true) {
+            $record instanceof Vehicle => [AuditSubject::VEHICLE, $record->getLabel()],
+            $record instanceof Place => [AuditSubject::PLACE, $record->getName()],
+            $record instanceof Rental => [AuditSubject::RENTAL, $record->getProvider()],
+        };
+        $audit = new TripAudit((int) $record->getId(), $record->getUser(), $this->currentUser(), $action, $changes, true, $subject, $name);
+        $em->persist($audit);
+        $em->getUnitOfWork()->computeChangeSet($em->getClassMetadata(TripAudit::class), $audit);
+    }
+
     private function auditReceipt(OnFlushEventArgs $args, Attachment $attachment, string $action): void
     {
         $em = $args->getObjectManager();
@@ -152,19 +274,24 @@ class TripAuditListener
         $em->getUnitOfWork()->computeChangeSet($em->getClassMetadata(TripAudit::class), $audit);
     }
 
-    private function assertWritable(Trip $trip): void
+    private function assertMayChange(Trip|Attachment $record): void
     {
-        if ($this->lockService->isTripLocked($trip)) {
-            $this->assertMayEditLocked();
+        $rental = $record instanceof Trip ? $record->getRental() : null;
+        if (!$this->lockService->mayChange($record) || ($rental !== null && !$this->closedAmounts->mayJoin($rental))) {
+            $this->refuse();
         }
     }
 
     private function assertMayEditLocked(): void
     {
-        // Without a logged-in user (console) there is nobody who could have the permission.
-        if ($this->tokenStorage->getToken() === null || !$this->authorizationChecker->isGranted('edit_locked_mileage')) {
-            throw new AccessDeniedException('This month of the logbook is closed.');
+        if (!$this->lockService->mayEditLocked()) {
+            $this->refuse();
         }
+    }
+
+    private function refuse(): never
+    {
+        throw new AccessDeniedException('This month of the logbook is closed.');
     }
 
     private function currentUser(): ?User
@@ -213,6 +340,9 @@ class TripAuditListener
             $value === null, \is_scalar($value) => $value,
             $value instanceof \DateTimeInterface => $value->format(\DateTimeInterface::ATOM),
             $value instanceof \BackedEnum => $value->value,
+            // with the name: it may be gone later
+            $value instanceof Vehicle => \sprintf('%s (#%d)', $value->getLabel(), $value->getId()),
+            $value instanceof Place => \sprintf('%s (#%d)', $value->getName(), $value->getId()),
             \is_object($value) && method_exists($value, 'getId') => $value->getId(),
             default => get_debug_type($value),
         };

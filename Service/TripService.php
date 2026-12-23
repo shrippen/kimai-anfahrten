@@ -3,15 +3,19 @@
 namespace KimaiPlugin\MileageBundle\Service;
 
 use App\Entity\User;
+use KimaiPlugin\MileageBundle\Entity\Attachment;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Enum\VehicleType;
+use KimaiPlugin\MileageBundle\Repository\AttachmentRepository;
 use KimaiPlugin\MileageBundle\Repository\RentalRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
 
 /**
- * Defaults and links that every newly created trip gets, no matter where it comes from.
+ * New trips with the defaults and links they get no matter where they come from; deletes trips and rentals
+ * together with their receipt files.
  */
 class TripService
 {
@@ -22,6 +26,9 @@ class TripService
         private readonly LogbookService $logbookService,
         private readonly MileageConfiguration $configuration,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
+        private readonly AttachmentRepository $attachmentRepository,
+        private readonly AttachmentStorage $attachmentStorage,
     ) {
     }
 
@@ -45,6 +52,39 @@ class TripService
     }
 
     /**
+     * New commute from home to work with addresses and distance from the preferences (distance null when not set there).
+     */
+    public function createCommute(User $user, \DateTimeImmutable $date): Trip
+    {
+        return $this->createTrip($user, $date)
+            ->setPurpose(TripPurpose::COMMUTE)
+            ->setStartLocation($this->configuration->getHomeAddress($user))
+            ->setDestination($this->configuration->getWorkAddress($user))
+            ->setDistanceKm($this->configuration->getCommuteKm($user));
+    }
+
+    /**
+     * Deletes a trip and the files of its receipts; the receipts' rows go with the trip (FK cascade).
+     */
+    public function delete(Trip $trip): void
+    {
+        $receipts = $this->attachmentRepository->findByTrip($trip);
+        // the database first: the files stay when the delete is refused
+        $this->tripRepository->remove($trip);
+        $this->deleteFiles($receipts);
+    }
+
+    /**
+     * The same for a rental; its trips stay.
+     */
+    public function deleteRental(Rental $rental): void
+    {
+        $receipts = $this->attachmentRepository->findByRental($rental);
+        $this->rentalRepository->remove($rental);
+        $this->deleteFiles($receipts);
+    }
+
+    /**
      * Fills what can be derived before saving: rental link and odometer start.
      */
     public function prepare(Trip $trip): void
@@ -56,7 +96,7 @@ class TripService
         }
 
         if ($trip->getVehicle() === VehicleType::RENTAL_CAR && $trip->getRental() === null) {
-            $trip->setRental($this->rentalRepository->findCovering($user, $date));
+            $trip->setRental($this->rentalToJoin($user, $date));
         }
         if ($trip->getVehicle() !== VehicleType::RENTAL_CAR) {
             $trip->setRental(null);
@@ -79,6 +119,17 @@ class TripService
     }
 
     /**
+     * Not a rental with trips of a closed month: their shares would change. The trip is then listed as one without
+     * costs on the overview.
+     */
+    private function rentalToJoin(User $user, \DateTimeImmutable $date): ?Rental
+    {
+        $rental = $this->rentalRepository->findCovering($user, $date);
+
+        return $rental !== null && $this->closedAmounts->mayJoin($rental) ? $rental : null;
+    }
+
+    /**
      * Links all rental-car trips in the rental period that have no rental yet.
      *
      * @return int number of linked trips
@@ -86,14 +137,14 @@ class TripService
     public function linkRentalTrips(Rental $rental): int
     {
         $user = $rental->getUser();
-        if ($user === null || $rental->getStartDate() === null || $rental->getEndDate() === null) {
+        if ($user === null || $rental->getStartDate() === null || $rental->getEndDate() === null || !$this->closedAmounts->mayJoin($rental)) {
             return 0;
         }
 
-        // Trips of closed months stay as they are (changing them would be refused when saving).
+        // Without the permission trips of closed months stay as they are (saving them would be refused).
         $trips = array_values(array_filter(
             $this->tripRepository->findUnlinkedRentalTrips($user, $rental->getStartDate(), $rental->getEndDate()),
-            fn (Trip $trip) => !$this->lockService->isTripLocked($trip)
+            fn (Trip $trip) => $this->lockService->mayChange($trip)
         ));
         foreach ($trips as $trip) {
             $trip->setRental($rental);
@@ -103,5 +154,15 @@ class TripService
         }
 
         return \count($trips);
+    }
+
+    /**
+     * @param Attachment[] $receipts
+     */
+    private function deleteFiles(array $receipts): void
+    {
+        foreach ($receipts as $receipt) {
+            $this->attachmentStorage->delete($receipt);
+        }
     }
 }

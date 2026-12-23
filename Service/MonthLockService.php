@@ -7,16 +7,56 @@ use KimaiPlugin\MileageBundle\Entity\Attachment;
 use KimaiPlugin\MileageBundle\Entity\MonthLock;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Entity\Vehicle;
 use KimaiPlugin\MileageBundle\Enum\MonthStatus;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
+use KimaiPlugin\MileageBundle\Repository\TripRepository;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
+/**
+ * Which months are closed, and what the current user may change in them. Pages, API, import and the guard on
+ * every write ask here.
+ */
 class MonthLockService
 {
     /** @var array<string, bool> */
     private array $cache = [];
 
-    public function __construct(private readonly MonthLockRepository $repository)
+    public function __construct(
+        private readonly MonthLockRepository $repository,
+        private readonly TripRepository $tripRepository,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly AuthorizationCheckerInterface $authorizationChecker,
+    ) {
+    }
+
+    /**
+     * May the current user change or delete this? Yes in open months, in closed ones only with "edit_locked_mileage".
+     */
+    public function mayChange(Trip|Rental|Attachment $record): bool
     {
+        $locked = match (true) {
+            $record instanceof Trip => $this->isTripLocked($record),
+            $record instanceof Rental => $this->isRentalLocked($record),
+            $record instanceof Attachment => $this->isAttachmentLocked($record),
+        };
+
+        return !$locked || $this->mayEditLocked();
+    }
+
+    /**
+     * The same for a day of a user without a trip yet, e.g. a suggestion or a commute to create.
+     */
+    public function mayChangeDay(User $user, \DateTimeInterface $day): bool
+    {
+        return !$this->isLocked($user, $day) || $this->mayEditLocked();
+    }
+
+    public function mayEditLocked(): bool
+    {
+        // Without a logged-in user (console) there is nobody who could have the permission.
+        return $this->tokenStorage->getToken() !== null && $this->authorizationChecker->isGranted('edit_locked_mileage');
     }
 
     public function isLocked(User $user, \DateTimeInterface $date): bool
@@ -35,16 +75,48 @@ class MonthLockService
     }
 
     /**
-     * A rental belongs to every month of its period (its costs are spread over the trips of that time).
+     * A rental belongs to every month of its period and of its trips (its costs are spread over them).
      */
     public function isRentalLocked(Rental $rental): bool
     {
         $user = $rental->getUser();
         $start = $rental->getStartDate();
-        if ($user === null || $start === null) {
+        if ($user !== null && $start !== null && $this->isPeriodLocked($user, $start, $rental->getEndDate() ?? $start)) {
+            return true;
+        }
+        if ($rental->getId() === null) {
             return false;
         }
-        $end = $rental->getEndDate() ?? $start;
+
+        // a trip can be linked by hand to a rental outside its period
+        foreach ($this->tripRepository->findByRental($rental) as $trip) {
+            if ($this->isTripLocked($trip)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Has a trip of a closed month this vehicle?
+     */
+    public function isVehicleLocked(Vehicle $vehicle): bool
+    {
+        foreach ($this->tripRepository->findByVehicle($vehicle) as $trip) {
+            if ($this->isTripLocked($trip)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Is any month from $start to $end closed?
+     */
+    public function isPeriodLocked(User $user, \DateTimeImmutable $start, \DateTimeImmutable $end): bool
+    {
         for ($month = $start->modify('first day of this month'); $month <= $end; $month = $month->modify('+1 month')) {
             if ($this->isLocked($user, $month)) {
                 return true;

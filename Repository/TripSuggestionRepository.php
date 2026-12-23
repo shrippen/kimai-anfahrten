@@ -5,6 +5,7 @@ namespace KimaiPlugin\MileageBundle\Repository;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\TripSuggestion;
 use KimaiPlugin\MileageBundle\Enum\SuggestionStatus;
 
@@ -43,6 +44,20 @@ class TripSuggestionRepository extends ServiceEntityRepository
             ->setParameter('from', $from)
             ->setParameter('until', $until)
             ->orderBy('s.startAt', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * Suggestions of any status that start or end at the place.
+     *
+     * @return list<TripSuggestion>
+     */
+    public function findByPlace(Place $place): array
+    {
+        return $this->createQueryBuilder('s')
+            ->andWhere('s.startPlace = :place OR s.endPlace = :place')
+            ->setParameter('place', $place)
             ->getQuery()
             ->getResult();
     }

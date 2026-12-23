@@ -6,7 +6,10 @@ use App\Configuration\SystemConfiguration;
 use App\Entity\User;
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Enum\MealRules;
+use KimaiPlugin\MileageBundle\Enum\OvernightCheck;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
+use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Service\MealAllowanceCalculator;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
@@ -39,6 +42,24 @@ class MealAllowanceCalculatorTest extends TestCase
             ->setDepartureAt(new \DateTimeImmutable($from, $this->tz))
             // Kimai hands out UTC objects — the calculator must not depend on the object timezone
             ->setArrivalAt((new \DateTimeImmutable($to, $this->tz))->setTimezone(new \DateTimeZone('UTC')));
+    }
+
+    public function testProvidedMealsCutTheAllowance(): void
+    {
+        // three days: 14 + 28 + 14 €
+        $trips = [$this->trip('2026-03-02 08:00', '2026-03-04 18:00')];
+        $meals = [
+            '2026-03-02' => [ProvidedMeal::DINNER],                          // 14 - 11.20
+            '2026-03-03' => [ProvidedMeal::BREAKFAST, ProvidedMeal::LUNCH],  // 28 - 5.60 - 11.20
+            '2026-03-04' => ProvidedMeal::cases(),                           // 14 - 28, not below zero
+            '2026-03-05' => ProvidedMeal::cases(),                           // no journey, no cut
+        ];
+        $result = (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz, null, $meals);
+
+        self::assertSame([2.8, 11.2, 0.0], array_column($result['days'], 'amount'));
+        self::assertEqualsWithDelta(14.0, $result['amount'], 0.001);
+        self::assertEqualsWithDelta(42.0, $result['cut'], 0.001);
+        self::assertSame([2, 1], [$result['partial_days'], $result['full_days']]);
     }
 
     public function testOneDayOverEightHours(): void
@@ -243,6 +264,24 @@ class MealAllowanceCalculatorTest extends TestCase
             ->setStartCoordinates($start->getLatitude(), $start->getLongitude())->setEndCoordinates($end->getLatitude(), $end->getLongitude());
     }
 
+    public function testNightAfterTheAssemblyPointIsNoJourney(): void
+    {
+        [$home, $site] = $this->homeAndHamburg();
+        $depot = (new Place())->setName('Depot')->setType(PlaceType::ASSEMBLY)->setLatitude(52.4)->setLongitude(13.2);
+        $trips = [
+            $this->leg('2026-03-02 07:00', '2026-03-02 07:30', $home, $depot)->setPurpose(TripPurpose::COMMUTE),
+            $this->leg('2026-03-02 08:00', '2026-03-02 09:00', $depot, $site),
+            $this->leg('2026-03-02 16:00', '2026-03-02 17:30', $site, $depot),
+            $this->leg('2026-03-03 08:00', '2026-03-03 09:00', $depot, $site),
+            $this->leg('2026-03-03 16:00', '2026-03-03 17:30', $site, $depot),
+        ];
+
+        $result = (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz);
+
+        self::assertSame(['2026-03-02' => 'absence', '2026-03-03' => 'absence'], array_column($result['days'], 'kind', 'date'));
+        self::assertSame([], $result['review']);
+    }
+
     public function testReturnOnALaterDayIsAMultiDayJourney(): void
     {
         [$home, $hamburg] = $this->homeAndHamburg();
@@ -319,10 +358,10 @@ class MealAllowanceCalculatorTest extends TestCase
             $this->leg('2026-03-03 14:00', '2026-03-03 19:00', $hamburg, $home),
         ];
         $asked = [];
-        $confirm = static function (Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure) use (&$asked): bool {
+        $confirm = static function (Trip $leg, \DateTimeImmutable $arrival, \DateTimeImmutable $departure) use (&$asked): OvernightCheck {
             $asked[] = [$leg->getDestination(), $arrival->format('H:i'), $departure->format('d.')];
 
-            return true;
+            return OvernightCheck::CONFIRMED;
         };
 
         $result = (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz, $confirm);
@@ -330,12 +369,45 @@ class MealAllowanceCalculatorTest extends TestCase
         self::assertSame('confirmed', $result['days'][0]['overnight']);
         self::assertSame([['Hamburg, Hafenstraße 1', '11:00', '03.']], $asked);
 
-        $result = (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz, static fn () => false);
+        $result = (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz, static fn () => OvernightCheck::CONTRADICTED);
         self::assertSame(0.0, $result['amount']);
         self::assertSame('visit', $result['review'][0]['reason']);
 
         // unknown: the places decide
-        self::assertSame(28.0, (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz, static fn () => null)['amount']);
+        self::assertSame(28.0, (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz, static fn () => OvernightCheck::UNKNOWN)['amount']);
+
+        // Dawarich did not answer: the night may have been at home
+        $result = (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz, static fn () => OvernightCheck::UNAVAILABLE);
+        self::assertSame([0.0, 'unavailable'], [$result['amount'], $result['review'][0]['reason']]);
+    }
+
+    /**
+     * Two one-day trips; the night between them was at home, which only the user's places know.
+     */
+    public function testTheNightAtHomeIsNoJourney(): void
+    {
+        $user = new User(1);
+        $work = (new Place())->setName('Praxis')->setType(PlaceType::WORK)->setLatitude(52.0)->setLongitude(13.0);
+        $trips = [
+            $this->trip('2026-03-02 08:00', '2026-03-02 10:00', 'Kunde', false, TripPurpose::BUSINESS, 'Daheim'),
+            $this->trip('2026-03-02 16:00', '2026-03-02 18:00', 'Daheim', false, TripPurpose::BUSINESS, 'Kunde'),
+            $this->trip('2026-03-04 07:00', '2026-03-04 09:00', 'Kunde', false, TripPurpose::BUSINESS, 'Daheim'),
+            $this->trip('2026-03-04 16:00', '2026-03-04 18:00', 'Daheim', false, TripPurpose::BUSINESS, 'Kunde'),
+            $this->trip('2026-03-05 08:00', '2026-03-05 08:20', 'Praxis', false, TripPurpose::COMMUTE)->setEndPlace($work),
+        ];
+        array_map(static fn (Trip $trip) => $trip->setUser($user), $trips);
+
+        // 14 + 28 + 14 € when the home is taken for a customer
+        self::assertSame(56.0, (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz, rules: MealRules::UNTIL_0_11)['amount']);
+
+        // only the workplace is known: not counted, but listed
+        $result = (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz);
+        self::assertSame([28.0, ['no_home'], true], [$result['amount'], array_column($result['review'], 'reason'), $result['hint_home_work']]);
+
+        // the home is a place of the user that no trip is linked to
+        $places = [$work, (new Place())->setName('Daheim')->setType(PlaceType::HOME)->setLatitude(52.1)->setLongitude(13.0)];
+        $result = (new MealAllowanceCalculator())->calculate($trips, $this->rates(), $this->tz, userPlaces: $places);
+        self::assertSame([28.0, []], [$result['amount'], $result['review']]);
     }
 
     public function testTripsEnteredByHandUseTheProfileAddresses(): void

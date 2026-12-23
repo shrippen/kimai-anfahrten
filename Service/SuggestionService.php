@@ -27,13 +27,15 @@ class SuggestionService
         private readonly TrackAnalyzer $trackAnalyzer,
         private readonly PlaceMatcher $placeMatcher,
         private readonly TimesheetMatcher $timesheetMatcher,
-        private readonly GeocoderClient $geocoder,
+        private readonly AddressFinder $addressFinder,
         private readonly MileageConfiguration $configuration,
         private readonly PlaceRepository $placeRepository,
         private readonly TripSuggestionRepository $suggestionRepository,
         private readonly TripRepository $tripRepository,
         private readonly EntityManagerInterface $entityManager,
         private readonly TripService $tripService,
+        private readonly PlaceMerger $placeMerger,
+        private readonly ClosedAmountService $closedAmounts,
     ) {
     }
 
@@ -147,12 +149,13 @@ class SuggestionService
     public static function guessPurpose(?Place $start, ?Place $end, bool $hasTimesheet): TripPurpose
     {
         $types = [$start?->getType(), $end?->getType()];
+        $toWork = $start?->getType()->isCommuteGoal() === true || $end?->getType()->isCommuteGoal() === true;
 
-        if (\in_array(PlaceType::HOME, $types, true) && \in_array(PlaceType::WORK, $types, true)) {
+        if ($toWork && \in_array(PlaceType::HOME, $types, true)) {
             return TripPurpose::COMMUTE;
         }
 
-        if ($hasTimesheet || \in_array(PlaceType::CUSTOMER, $types, true) || \in_array(PlaceType::WORK, $types, true)) {
+        if ($hasTimesheet || \in_array(PlaceType::CUSTOMER, $types, true) || $toWork) {
             return TripPurpose::BUSINESS;
         }
 
@@ -199,9 +202,13 @@ class SuggestionService
         }
 
         $trip = $this->tripService->createTrip($user, $suggestion->getDate());
-        if ($trip->getAssignedVehicle()?->getType() !== $vehicle) {
-            // The user picked another kind of vehicle than the default one.
+        $detectedOther = $vehicle === VehicleType::OTHER && $suggestion->getVehicle() === VehicleType::OTHER;
+        if ($detectedOther || $trip->getAssignedVehicle()?->getType() !== $vehicle) {
+            // The user picked another kind of vehicle than the default one, or it was a plane or a boat.
             $trip->setAssignedVehicle(null);
+            // the plate of the settings belongs to the kind of vehicle there
+            $isDefault = !$detectedOther && $vehicle === $this->configuration->getDefaultVehicle($user);
+            $trip->setLicensePlate($isDefault ? $this->configuration->getLicensePlate($user) : null);
             $trip->setVehicle($vehicle);
         }
 
@@ -249,48 +256,91 @@ class SuggestionService
     }
 
     /**
-     * Imports Dawarich areas and places as places (existing imports are updated). Places have no radius in
-     * Dawarich, they get the radius from the settings.
+     * Imports Dawarich areas and places as places (existing imports are updated). Places get the radius
+     * from the settings: older Dawarich versions send none.
      *
-     * @return int number of imported or updated places
+     * @return array{imported: int, merged: int, kept: int, locked: int} places imported or updated; duplicates of earlier imports merged or left; places closed months need
      * @throws DawarichException
      */
-    public function importAreas(User $user): int
+    public function importAreas(User $user): array
     {
-        $count = 0;
+        $result = ['imported' => 0, 'merged' => 0, 'kept' => 0, 'locked' => 0];
+        $rows = $this->dawarichClient->fetchPlaces($user);
+        $known = [];
+        $types = [];
+        foreach ($rows as $row) {
+            $known[$row['id']] = $this->placeRepository->findOneByDawarichPlace($user, $row['id']);
+            $types[self::positionKey($row)] = $known[$row['id']]?->getType();
+        }
+        $areas = [];
         foreach ($this->dawarichClient->fetchAreas($user) as $area) {
+            // the type of a new place is only a guess, the one of its duplicate is not
             $place = $this->placeRepository->findOneByDawarichArea($user, $area['id']) ?? (new Place())
                 ->setUser($user)
                 ->setDawarichAreaId($area['id'])
-                ->setType(self::guessPlaceType($area['name']));
+                ->setType($types[self::positionKey($area)] ?? self::guessPlaceType($area['name']));
 
-            $place->setName(mb_substr($area['name'], 0, 100))
-                ->setLatitude($area['latitude'])
-                ->setLongitude($area['longitude'])
-                ->setRadius(max(10, min(5000, $area['radius'])))
-                ->setTemporary(false);
-
-            $this->placeRepository->save($place, false);
-            $count++;
+            $result[$this->takeOver($place, $area, max(10, min(5000, $area['radius'])))]++;
+            $areas[self::positionKey($area)] = $place;
         }
-        foreach ($this->dawarichClient->fetchPlaces($user) as $row) {
-            $place = $this->placeRepository->findOneByDawarichPlace($user, $row['id']) ?? (new Place())
+        // the merge looks up trips by place, so a new one needs its id
+        $this->entityManager->flush();
+
+        foreach ($rows as $row) {
+            $place = $known[$row['id']];
+            // newer Dawarich versions keep every area as a place too, with the same name and position
+            $area = $areas[self::positionKey($row)] ?? null;
+            if ($area !== null) {
+                // imported twice by an earlier version of the plugin; the API can give one place both ids
+                if ($place !== null && $place !== $area) {
+                    $result[$this->placeMerger->merge($place, $area) ? 'merged' : 'kept']++;
+                }
+                continue;
+            }
+            $place ??= (new Place())
                 ->setUser($user)
                 ->setDawarichPlaceId($row['id'])
                 ->setType(self::guessPlaceType($row['name']))
                 ->setRadius($this->configuration->getPlaceRadius());
 
-            $place->setName(mb_substr($row['name'], 0, 100))
-                ->setLatitude($row['latitude'])
-                ->setLongitude($row['longitude'])
-                ->setTemporary(false);
-
-            $this->placeRepository->save($place, false);
-            $count++;
+            $result[$this->takeOver($place, $row, $place->getRadius())]++;
         }
         $this->entityManager->flush();
 
-        return $count;
+        return $result;
+    }
+
+    /**
+     * Name, position and radius from Dawarich. A place that amounts of closed months depend on stays as it is.
+     *
+     * @param array{name: string, latitude: float, longitude: float} $row
+     * @return string what to count it as in the result
+     */
+    private function takeOver(Place $place, array $row, int $radius): string
+    {
+        $before = $this->closedAmounts->amounts($place);
+        $place->setName(mb_substr($row['name'], 0, 100))
+            ->setLatitude($row['latitude'])
+            ->setLongitude($row['longitude'])
+            ->setRadius($radius);
+
+        if ($place->getId() !== null && !$this->closedAmounts->mayChange($place, $before)) {
+            $place->setName($before['name'])->setLatitude($before['latitude'])->setLongitude($before['longitude'])->setRadius($before['radius']);
+
+            return 'locked';
+        }
+        $this->placeRepository->save($place->setTemporary(false), false);
+
+        return 'imported';
+    }
+
+    /**
+     * @param array{name: string, latitude: float, longitude: float} $row
+     */
+    private static function positionKey(array $row): string
+    {
+        // 5 decimals: about a metre
+        return \sprintf('%.5f,%.5f,%s', $row['latitude'], $row['longitude'], trim($row['name']));
     }
 
     public static function guessPlaceType(string $name): PlaceType
@@ -305,13 +355,11 @@ class SuggestionService
     }
 
     /**
-     * Address of a position: Dawarich's reverse geocoder first, then the geocoding server of the plugin settings,
-     * otherwise the coordinates. Only called when a place is created, the result is kept as the place name.
+     * Address of a position, otherwise the coordinates. Only called when a place is created, the result is kept as the place name.
      */
     private function label(User $user, GpsPoint $point): string
     {
-        return $this->dawarichClient->reverseGeocode($user, $point->latitude, $point->longitude)
-            ?? $this->geocoder->reverse($point->latitude, $point->longitude)
+        return $this->addressFinder->reverse($user, $point->latitude, $point->longitude)
             ?? \sprintf('%.5f, %.5f', $point->latitude, $point->longitude);
     }
 

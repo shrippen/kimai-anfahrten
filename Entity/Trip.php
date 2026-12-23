@@ -447,6 +447,15 @@ class Trip
         return $this;
     }
 
+    /**
+     * A detected flight is a trip with "other" and none of the user's vehicles. The same goes for a trip by boat or
+     * with a vehicle nobody listed, so the tax report leaves these out and says so.
+     */
+    public function mayBeFlight(): bool
+    {
+        return $this->vehicle === VehicleType::OTHER && $this->assignedVehicle === null;
+    }
+
     public function getAssignedVehicle(): ?Vehicle
     {
         return $this->assignedVehicle;

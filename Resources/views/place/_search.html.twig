@@ -1,0 +1,17 @@
+{#
+    Address search above the fields of the place dialog; script: place/_search_script.html.twig.
+    Params: search_url. The field has no name, so it is not sent with the form.
+#}
+<div class="mb-3" data-mileage-search="{{ search_url }}" data-mileage-empty="{{ 'mileage.place.search.empty'|trans }}" data-mileage-error="{{ 'mileage.place.search.error'|trans }}">
+    <label class="form-label" for="mileage-place-search">{{ 'mileage.place.search'|trans }}</label>
+    <div class="input-group">
+        <input type="search" class="form-control" id="mileage-place-search" maxlength="200" autocomplete="off" placeholder="{{ 'mileage.place.search.placeholder'|trans }}">
+        <button type="button" class="btn" data-mileage-search-run>{{ 'mileage.place.search.run'|trans }}</button>
+    </div>
+    {% if is_granted('listing', 'customer') %}
+        <button type="button" class="btn btn-link btn-sm px-0" data-mileage-search-customer>{{ 'mileage.place.search.customer'|trans }}</button>
+    {% endif %}
+    <div class="list-group mt-2" role="status" data-mileage-search-results></div>
+</div>
+{# the page around a dialog has the script already; opened as a page of its own, the form brings it #}
+{% if not kimai_context.modalRequest %}{% include '@Mileage/place/_search_script.html.twig' %}{% endif %}

@@ -42,8 +42,8 @@ enum VehicleType: string
 
     /**
      * Commute: the 4,500 € annual cap of the Entfernungspauschale does not apply
-     * to an own or provided car (§ 9 Abs. 2 Satz 2 Nr. 4 EStG); a rental car is
-     * treated as a car provided for use.
+     * to an own or provided car (§ 9 Abs. 1 Satz 3 Nr. 4 Satz 2 EStG); a rental
+     * car is treated as a car provided for use.
      */
     public function isCarForCommuteCap(): bool
     {

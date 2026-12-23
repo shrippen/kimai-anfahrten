@@ -4,7 +4,10 @@ namespace KimaiPlugin\MileageBundle\Service;
 
 use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Trip;
+use KimaiPlugin\MileageBundle\Enum\MealRules;
+use KimaiPlugin\MileageBundle\Enum\OvernightCheck;
 use KimaiPlugin\MileageBundle\Enum\PlaceType;
+use KimaiPlugin\MileageBundle\Enum\ProvidedMeal;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 
 /**
@@ -19,14 +22,18 @@ use KimaiPlugin\MileageBundle\Enum\TripPurpose;
  *   trips entered by hand compare the names
  * - multi-day journey: partial rate on the days of departure and return, full rate in between. A journey stays
  *   open over night when the last leg of a day ends away from home and the regular workplace (places of type
- *   home/work, or the home/work address of the profile) and a later leg starts at that same place; the
+ *   home/work/assembly, or the home/work address of the profile) and a later leg starts at that same place; the
  *   "overnight" checkbox of a trip forces it. Unclear cases are not counted but listed for review (`review`):
- *   home/workplace unknown, a gap of more than {@see MileageConfiguration::getJourneyMaxGapDays()} days, or
- *   Dawarich visits showing the night at home (optional $confirmOvernight)
+ *   home unknown, a gap of more than {@see MileageConfiguration::getJourneyMaxGapDays()} days, or
+ *   Dawarich visits showing the night at home or no answer from Dawarich (optional $confirmOvernight)
  * - three-month rule: at the same destination place (per name for trips entered by hand) the allowance ends after
  *   three months, a break of at least four weeks starts a new period
  *
- * Deliberate simplification: no reduction for meals provided.
+ * - provided meals (from the employer or on their behalf) cut the day's allowance by 20 % (breakfast) and 40 %
+ *   (lunch, dinner) of the rate for a full day, at most down to zero (§ 9 Abs. 4a Satz 8 EStG); employees only,
+ *   {@see TaxCalculator} passes none for the self-employed
+ *
+ * Deliberate simplification: what the traveller paid for a provided meal (Satz 10) does not lower the cut.
  */
 class MealAllowanceCalculator
 {
@@ -43,22 +50,25 @@ class MealAllowanceCalculator
 
     /**
      * @param Trip[] $trips all trips of one user (commutes tell where home and the workplace are)
-     * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): ?bool)|null $confirmOvernight
-     *        whether the traveller stayed at the place $trip arrived at between the two times (null: unknown)
+     * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirmOvernight
+     *        whether the traveller stayed at the place $trip arrived at between the two times
+     * @param array<string, list<ProvidedMeal>> $providedMeals keyed by day ("YYYY-MM-DD")
+     * @param Place[] $userPlaces all places of the user, also those no trip has
      * @return array{
-     *     days: list<array{date: string, hours: float, kind: string, amount: float, destination: ?string, three_month: bool, overnight: ?string}>,
+     *     days: list<array{date: string, hours: float, kind: string, amount: float, destination: ?string, three_month: bool, overnight: ?string, meals: list<ProvidedMeal>}>,
      *     review: list<array{date: string, reason: string, destination: ?string}>,
      *     hint_home_work: bool,
      *     partial_days: int,
      *     full_days: int,
      *     excluded_days: int,
      *     missing_times: int,
+     *     cut: float,
      *     amount: float
      * }
      */
-    public function calculate(array $trips, TaxRates $rates, \DateTimeZone $timezone, ?callable $confirmOvernight = null): array
+    public function calculate(array $trips, TaxRates $rates, \DateTimeZone $timezone, ?callable $confirmOvernight = null, array $providedMeals = [], MealRules $rules = MealRules::CURRENT, array $userPlaces = []): array
     {
-        $anchors = $this->homeAndWork($trips);
+        $anchors = $this->homeAndWork($trips, $rules, $userPlaces);
         $business = [];
         $missing = 0;
         foreach ($trips as $trip) {
@@ -76,6 +86,7 @@ class MealAllowanceCalculator
         /** @var array<string, array{hours: float, kind: ?string, destination: ?string, key: ?string, overnight: ?string}> $days */
         $days = [];
         $review = [];
+        $unchecked = [];
         $journey = null;
 
         $close = function (?array $journey) use (&$days, $timezone): void {
@@ -118,6 +129,7 @@ class MealAllowanceCalculator
             $link = $journey === null ? false : ($journey['open'] ? 'manual' : $this->link($journey, $trip, $timezone, $anchors, $confirmOvernight));
             if (\is_string($link) && str_starts_with($link, 'review:')) {
                 $review[] = ['date' => $dep->setTimezone($timezone)->format('Y-m-d'), 'reason' => substr($link, 7), 'destination' => $trip->getStartLocation()];
+                $unchecked += self::uncheckedDays($journey, $dep, $link, $timezone, $rules);
             } elseif ($journey !== null && $link !== false) {
                 $journey['end'] = max($journey['end'], $arr);
                 $journey['open'] = $trip->isOvernight();
@@ -142,30 +154,24 @@ class MealAllowanceCalculator
         }
         $close($journey);
 
-        ksort($days);
-
         $result = [];
         $streaks = [];
-        $totals = ['partial_days' => 0, 'full_days' => 0, 'excluded_days' => 0, 'amount' => 0.0];
+        $totals = ['partial_days' => 0, 'full_days' => 0, 'excluded_days' => 0];
 
-        foreach ($days as $date => $day) {
+        foreach (self::sortedDates($days + $unchecked) as $date) {
+            if (isset($unchecked[$date])) {
+                self::isBeyondThreeMonths($streaks, $unchecked[$date], $date);
+            }
+            $day = $days[$date] ?? null;
+            if ($day === null) {
+                continue;
+            }
             $kind = $day['kind'] ?? ($day['hours'] > self::MIN_HOURS ? 'absence' : null);
             if ($kind === null) {
                 continue;
             }
 
-            $threeMonth = false;
-            $destination = $day['key'];
-            if ($destination !== null) {
-                $current = new \DateTimeImmutable($date);
-                $streak = $streaks[$destination] ?? null;
-                if ($streak === null || $current > $streak['last']->modify('+' . self::BREAK_DAYS . ' days')) {
-                    $streak = ['start' => $current, 'last' => $current];
-                }
-                $streak['last'] = $current;
-                $streaks[$destination] = $streak;
-                $threeMonth = $current >= $streak['start']->modify('+3 months');
-            }
+            $threeMonth = $day['key'] !== null && self::isBeyondThreeMonths($streaks, $day['key'], $date);
 
             // A journey over New Year belongs to two tax years: only count the days of this one.
             if ((int) substr($date, 0, 4) !== $rates->year) {
@@ -180,7 +186,6 @@ class MealAllowanceCalculator
             } else {
                 $totals['partial_days']++;
             }
-            $totals['amount'] += $amount;
 
             $result[] = [
                 'date' => $date,
@@ -193,12 +198,91 @@ class MealAllowanceCalculator
             ];
         }
 
-        return [
-            'days' => $result,
+        return self::cutMeals($result, $providedMeals, $rates) + [
             'review' => $review,
             'hint_home_work' => \in_array('no_home', array_column($review, 'reason'), true),
             'missing_times' => $missing,
         ] + $totals;
+    }
+
+    /**
+     * @param array<string, mixed> $days keyed by day ("YYYY-MM-DD")
+     * @return list<string>
+     */
+    private static function sortedDates(array $days): array
+    {
+        $dates = array_keys($days);
+        sort($dates);
+
+        return $dates;
+    }
+
+    /**
+     * Adds a day at the destination and tells whether it is after the first three months there; a break of four weeks
+     * starts them again (§ 9 Abs. 4a Satz 6 und 7 EStG).
+     *
+     * @param array<string, array{start: \DateTimeImmutable, last: \DateTimeImmutable}> $streaks by destination
+     */
+    private static function isBeyondThreeMonths(array &$streaks, string $destination, string $date): bool
+    {
+        $current = new \DateTimeImmutable($date);
+        $streak = $streaks[$destination] ?? null;
+        if ($streak === null || $current > $streak['last']->modify('+' . self::BREAK_DAYS . ' days')) {
+            $streak = ['start' => $current, 'last' => $current];
+        }
+        $streak['last'] = $current;
+        $streaks[$destination] = $streak;
+
+        return $current >= $streak['start']->modify('+3 months');
+    }
+
+    /**
+     * Days of a journey away from home that Dawarich did not confirm because it is silent. They get no allowance, but
+     * count for the three months: without them these would start later and the other days get too much.
+     * With an unknown home nobody can tell which nights were away; the report says that the amount is uncertain.
+     *
+     * @param array{start: \DateTimeImmutable, end: \DateTimeImmutable, key: ?string} $journey
+     * @return array<string, string> destination by day
+     */
+    private static function uncheckedDays(array $journey, \DateTimeImmutable $departure, string $link, \DateTimeZone $timezone, MealRules $rules): array
+    {
+        if ($journey['key'] === null || $link !== 'review:unavailable' || $rules === MealRules::UNTIL_0_11) {
+            return [];
+        }
+
+        $last = $departure->setTimezone($timezone)->setTime(0, 0);
+        $days = [];
+        for ($day = $journey['start']->setTimezone($timezone)->setTime(0, 0); $day <= $last; $day = $day->modify('+1 day')) {
+            $days[$day->format('Y-m-d')] = $journey['key'];
+        }
+
+        return $days;
+    }
+
+    /**
+     * Takes the provided meals off the days and adds up, e.g. breakfast on a day of 14 €: 14 € - 20 % of 28 € = 8.40 €.
+     *
+     * @param list<array{date: string, hours: float, kind: string, amount: float, destination: ?string, three_month: bool, overnight: ?string}> $days
+     * @param array<string, list<ProvidedMeal>> $providedMeals keyed by day ("YYYY-MM-DD")
+     * @return array{days: list<array{date: string, hours: float, kind: string, amount: float, destination: ?string, three_month: bool, overnight: ?string, meals: list<ProvidedMeal>}>, cut: float, amount: float}
+     */
+    private static function cutMeals(array $days, array $providedMeals, TaxRates $rates): array
+    {
+        $result = [];
+        $total = 0.0;
+        $amount = 0.0;
+        foreach ($days as $day) {
+            $meals = $providedMeals[$day['date']] ?? [];
+            $share = array_sum(array_map(static fn (ProvidedMeal $meal) => $meal->cutShare(), $meals));
+            $cut = min(round($share * $rates->mealFull, 2), $day['amount']);
+            $day['amount'] = round($day['amount'] - $cut, 2);
+
+            $result[] = $day + ['meals' => $meals];
+            $total += $cut;
+            $amount += $day['amount'];
+        }
+
+        return ['days' => $result, 'cut' => round($total, 2), 'amount' => round($amount, 2)];
     }
 
     /**
@@ -207,8 +291,8 @@ class MealAllowanceCalculator
      * arrived at home or the workplace (false). Unclear cases give "review:<reason>" and are not linked.
      *
      * @param array{end: \DateTimeImmutable, last: Trip} $journey
-     * @param array{known: bool, places: list<Place>, names: list<string>} $anchors
-     * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): ?bool)|null $confirmOvernight
+     * @param array{known: bool, home: bool, places: list<Place>, names: list<string>} $anchors
+     * @param (callable(Trip, \DateTimeImmutable, \DateTimeImmutable): OvernightCheck)|null $confirmOvernight
      */
     private function link(array $journey, Trip $trip, \DateTimeZone $timezone, array $anchors, ?callable $confirmOvernight): bool|string
     {
@@ -234,23 +318,26 @@ class MealAllowanceCalculator
             return 'review:gap';
         }
 
-        $confirmed = $confirmOvernight !== null ? $confirmOvernight($journey['last'], \DateTimeImmutable::createFromInterface($journey['end']), $departure) : null;
-        if ($confirmed === false) {
-            return 'review:visit';
-        }
+        $check = $confirmOvernight !== null ? $confirmOvernight($journey['last'], \DateTimeImmutable::createFromInterface($journey['end']), $departure) : OvernightCheck::UNKNOWN;
 
-        return $confirmed === true ? 'confirmed' : 'inferred';
+        return match ($check) {
+            OvernightCheck::CONFIRMED => 'confirmed',
+            OvernightCheck::UNKNOWN => 'inferred',
+            OvernightCheck::CONTRADICTED => 'review:visit',
+            OvernightCheck::UNAVAILABLE => 'review:unavailable',
+        };
     }
 
     /**
-     * Whether the leg ended at home or the regular workplace; null when neither is known.
+     * Whether the leg ended at home, the regular workplace or the Sammelpunkt; null when that is unclear, e.g. it
+     * is not the workplace, and the home is unknown.
      *
-     * @param array{known: bool, places: list<Place>, names: list<string>} $anchors
+     * @param array{known: bool, home: bool, places: list<Place>, names: list<string>} $anchors
      */
     private function arrivedHome(Trip $leg, array $anchors): ?bool
     {
         $type = $leg->getEndPlace()?->getType();
-        if ($type === PlaceType::HOME || $type === PlaceType::WORK) {
+        if ($type?->isBase() === true) {
             return true;
         }
         if (!$anchors['known']) {
@@ -260,6 +347,7 @@ class MealAllowanceCalculator
             return false;
         }
 
+        $elsewhere = $anchors['home'] ? false : null;
         $end = $leg->getEndCoordinates();
         if ($end !== null) {
             foreach ($anchors['places'] as $place) {
@@ -268,39 +356,49 @@ class MealAllowanceCalculator
                 }
             }
 
-            return false;
+            return $elsewhere;
         }
 
-        return \in_array(self::normalize($leg->getDestination()), $anchors['names'], true);
+        return \in_array(self::normalize($leg->getDestination()), $anchors['names'], true) ? true : $elsewhere;
     }
 
     /**
-     * Home and regular workplace: places of type home/work used by the trips, and the addresses of the profile.
+     * Home, regular workplace and Sammelpunkt: places of these types used by the trips or saved by the user, and
+     * the addresses of the profile.
      *
      * @param Trip[] $trips
-     * @return array{known: bool, places: list<Place>, names: list<string>}
+     * @param Place[] $userPlaces
+     * @return array{known: bool, home: bool, places: list<Place>, names: list<string>} home = the home is known
      */
-    private function homeAndWork(array $trips): array
+    private function homeAndWork(array $trips, MealRules $rules, array $userPlaces): array
     {
+        $user = ($trips[array_key_first($trips) ?? 0] ?? null)?->getUser();
+        $candidates = $rules === MealRules::CURRENT ? $userPlaces : [];
+        foreach ($trips as $trip) {
+            array_push($candidates, $trip->getStartPlace(), $trip->getEndPlace());
+        }
+
         $places = [];
         $names = [];
-        foreach ($trips as $trip) {
-            foreach ([$trip->getStartPlace(), $trip->getEndPlace()] as $place) {
-                if ($place !== null && \in_array($place->getType(), [PlaceType::HOME, PlaceType::WORK], true)) {
-                    $places[spl_object_id($place)] = $place;
-                    $names[] = self::normalize($place->getName());
-                    $names[] = self::normalize($place->getLabel());
-                }
+        $home = $rules === MealRules::UNTIL_0_11;
+        foreach ($candidates as $place) {
+            if ($place === null || !$place->getType()->isBase()) {
+                continue;
             }
+            $places[spl_object_id($place)] = $place;
+            $names[] = self::normalize($place->getName());
+            $names[] = self::normalize($place->getLabel());
+            $home = $home || $place->getType() === PlaceType::HOME;
         }
-        $user = ($trips[array_key_first($trips) ?? 0] ?? null)?->getUser();
         if ($user !== null && $this->configuration !== null) {
-            $names[] = self::normalize($this->configuration->getHomeAddress($user));
+            $address = self::normalize($this->configuration->getHomeAddress($user));
+            $names[] = $address;
+            $home = $home || $address !== null;
             $names[] = self::normalize($this->configuration->getWorkAddress($user));
         }
         $names = array_values(array_unique(array_filter($names, static fn (?string $name) => $name !== null)));
 
-        return ['known' => $places !== [] || $names !== [], 'places' => array_values($places), 'names' => $names];
+        return ['known' => $places !== [] || $names !== [], 'home' => $home, 'places' => array_values($places), 'names' => $names];
     }
 
     /**

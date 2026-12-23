@@ -20,6 +20,9 @@ class PlausibilityChecker
     /** Optional integration with the HolidayBundle (same author); only used when installed. */
     private const ABSENCE_ENTITY = 'KimaiPlugin\HolidayBundle\Entity\Absence';
 
+    private const MAX_DATES = 31;
+    private const BACK_FROM_LAST_YEAR = '01-14';
+
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly MileageConfiguration $configuration,
@@ -54,7 +57,7 @@ class PlausibilityChecker
         $add = static function (string $level, string $key, array $dates = [], ?int $count = null) use (&$findings): void {
             $dates = array_values(array_unique($dates));
             sort($dates);
-            $findings[] = ['level' => $level, 'key' => $key, 'count' => $count ?? \count($dates), 'dates' => \array_slice($dates, 0, 31)];
+            $findings[] = ['level' => $level, 'key' => $key, 'count' => $count ?? \count($dates), 'dates' => \array_slice($dates, 0, self::MAX_DATES)];
         };
 
         $commuteDays = [];
@@ -138,7 +141,65 @@ class PlausibilityChecker
             $add('info', 'mileage.plausibility.no_absence_data', [], 0);
         }
 
-        return $findings;
+        return [...$findings, ...self::missingWaysHome($trips), ...self::rentalsOverNewYear($trips)];
+    }
+
+    /**
+     * The costs are shared by km if there are trips in both years, also one outside the rental period. For the tax they belong to the year of the payment (§ 11 Abs. 2
+     * Satz 1 EStG), which nobody enters here.
+     *
+     * @param Trip[] $trips
+     * @return list<array{level: string, key: string, count: int, dates: list<string>}>
+     */
+    private static function rentalsOverNewYear(array $trips): array
+    {
+        $starts = [];
+        foreach ($trips as $trip) {
+            $rental = $trip->getRental();
+            $years = [$rental?->getStartDate()?->format('Y'), $rental?->getEndDate()?->format('Y'), $trip->getDate()?->format('Y')];
+            if ($trip->getPurpose() === TripPurpose::BUSINESS && $rental !== null && \count(array_unique($years)) > 1) {
+                $starts[spl_object_id($rental)] = (string) $rental->getStartDate()?->format('Y-m-d');
+            }
+        }
+        sort($starts);
+
+        return $starts === [] ? [] : [['level' => 'info', 'key' => 'mileage.plausibility.rental_over_new_year', 'count' => \count($starts), 'dates' => $starts]];
+    }
+
+    /**
+     * A way back from the family counts nothing, the way home before it has the allowance. Each way back needs one,
+     * e.g. home, back, back: the second way home is missing.
+     *
+     * @param Trip[] $trips
+     * @return list<array{level: string, key: string, count: int, dates: list<string>}>
+     */
+    private static function missingWaysHome(array $trips): array
+    {
+        $home = $back = [];
+        foreach ($trips as $trip) {
+            $date = (string) $trip->getDate()?->format('Y-m-d');
+            if ($trip->getPurpose() === TripPurpose::FAMILY) {
+                $home[] = $date;
+            } elseif ($trip->getPurpose() === TripPurpose::FAMILY_BACK) {
+                $back[] = $date;
+            }
+        }
+        sort($home);
+        sort($back);
+
+        $missing = [];
+        foreach ($back as $index => $date) {
+            if ($home !== [] && $home[0] <= $date) {
+                array_shift($home);
+                continue;
+            }
+            // the first one in January: the way home was before the turn of the year
+            if ($index > 0 || substr($date, 5) > self::BACK_FROM_LAST_YEAR) {
+                $missing[] = $date;
+            }
+        }
+
+        return $missing === [] ? [] : [['level' => 'warning', 'key' => 'mileage.plausibility.family_home_missing', 'count' => \count($missing), 'dates' => \array_slice($missing, 0, self::MAX_DATES)]];
     }
 
     /**

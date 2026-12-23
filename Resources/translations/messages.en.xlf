@@ -136,7 +136,7 @@
       </trans-unit>
       <trans-unit id="m035" resname="mileage.trip.purpose_help">
         <source>mileage.trip.purpose_help</source>
-        <target>Commute = home ↔ regular place of work. Business = travel away from the regular place of work, e.g. to a customer.</target>
+        <target>Commute = home ↔ regular place of work or assembly point. Trip home to the family = with a second household for work, from the place of work to your family; its allowance covers the way back. If that is an entry of its own, it is a "Way back from the family". Business = travel away from the regular place of work, e.g. to a customer.</target>
       </trans-unit>
       <trans-unit id="m036" resname="mileage.trip.purpose.commute">
         <source>mileage.trip.purpose.commute</source>
@@ -208,7 +208,7 @@
       </trans-unit>
       <trans-unit id="m053" resname="mileage.trip.distance_help">
         <source>mileage.trip.distance_help</source>
-        <target>Commute: one-way distance. Business trip: driven kilometres (one direction if round trip is ticked).</target>
+        <target>Commute, trip home to the family: one-way distance. Otherwise: driven kilometres (one direction if round trip is ticked).</target>
       </trans-unit>
       <trans-unit id="m054" resname="mileage.trip.round_trip">
         <source>mileage.trip.round_trip</source>
@@ -300,7 +300,7 @@
       </trans-unit>
       <trans-unit id="m076" resname="mileage.commute.generate_help">
         <source>mileage.commute.generate_help</source>
-        <target>All days with recorded times this month. Untick home-office days — only days with a trip to the regular place of work count.</target>
+        <target>All days with recorded times this month. Untick home-office days — only days with a trip to the regular place of work or the assembly point count.</target>
       </trans-unit>
       <trans-unit id="m077" resname="mileage.commute.hours">
         <source>mileage.commute.hours</source>
@@ -956,7 +956,7 @@
       </trans-unit>
       <trans-unit id="m241" resname="mileage.logbook.history_help">
         <source>mileage.logbook.history_help</source>
-        <target>Every creation, change and deletion of a trip is logged.</target>
+        <target>Every creation, change and deletion of a trip is logged; for vehicles, places and rentals, what changes amounts of closed months.</target>
       </trans-unit>
       <trans-unit id="m242" resname="mileage.logbook.history_empty">
         <source>mileage.logbook.history_empty</source>
@@ -1004,7 +1004,7 @@
       </trans-unit>
       <trans-unit id="m253" resname="mileage_tax_profile_help">
         <source>mileage_tax_profile_help</source>
-        <target>Self-employed: business expenses. Employee: income-related expenses.</target>
+        <target>Self-employed: business expenses. Employee: income-related expenses. Counts for all years: a change can also alter amounts of closed months.</target>
       </trans-unit>
       <trans-unit id="m254" resname="mileage.tax.profile.self_employed">
         <source>mileage.tax.profile.self_employed</source>
@@ -1032,7 +1032,7 @@
       </trans-unit>
       <trans-unit id="m260" resname="mileage.tax.emp.commute_hint">
         <source>mileage.tax.emp.commute_hint</source>
-        <target>home ↔ regular place of work</target>
+        <target>home ↔ regular place of work or assembly point</target>
       </trans-unit>
       <trans-unit id="m261" resname="mileage.tax.se.business">
         <source>mileage.tax.se.business</source>
@@ -1084,11 +1084,11 @@
       </trans-unit>
       <trans-unit id="m273" resname="mileage.tax.se.commute_addition">
         <source>mileage.tax.se.commute_addition</source>
-        <target>Non-deductible home–business</target>
+        <target>Non-deductible for commuting</target>
       </trans-unit>
       <trans-unit id="m274" resname="mileage.tax.se.private_use_footer">
         <source>mileage.tax.se.private_use_footer</source>
-        <target>1 % rule: 1 % of the list price (rounded down to 100 €) per month. Home–business: 0.03 % × list price × km × months minus commuting allowance. Logbook method: apply the private share to the total vehicle costs.</target>
+        <target>1 % rule: 1 % of the list price (rounded down to 100 €) per month. Home–business: 0.03 % × list price × km × months minus commuting allowance. Trips home to the family: 0.002 % × list price × km per trip minus the allowance of the counted trips. Logbook method: apply the private share to the total vehicle costs.</target>
       </trans-unit>
       <trans-unit id="m275" resname="mileage.tax.months">
         <source>mileage.tax.months</source>
@@ -1792,11 +1792,11 @@
       </trans-unit>
       <trans-unit id="m450" resname="mileage.meal.review_hint">
         <source>mileage.meal.review_hint</source>
-        <target>Not counted: a multi-day journey might continue here. If so, tick "overnight" on the trip before.</target>
+        <target>Not counted: a multi-day journey might continue here. If so, tick "overnight" on the trip before. Until then the meals can be too low, because of the three-month limit also too high.</target>
       </trans-unit>
       <trans-unit id="m451" resname="mileage.meal.review.no_home">
         <source>mileage.meal.review.no_home</source>
-        <target>home/workplace unknown</target>
+        <target>Home unknown</target>
       </trans-unit>
       <trans-unit id="m452" resname="mileage.meal.review.gap">
         <source>mileage.meal.review.gap</source>
@@ -1808,7 +1808,7 @@
       </trans-unit>
       <trans-unit id="m454" resname="mileage.meal.hint_home_work">
         <source>mileage.meal.hint_home_work</source>
-        <target>Multi-day journeys need to know where home and the regular workplace are: create places of type "Home" and "Work" or enter the addresses in the profile.</target>
+        <target>Multi-day journeys need to know where home and the regular workplace (or the assembly point) are: create places of type "Home" and "Work" (or "Assembly point") or enter the addresses in the profile.</target>
       </trans-unit>
       <trans-unit id="m455" resname="mileage.meal.overnight.manual">
         <source>mileage.meal.overnight.manual</source>
@@ -1849,6 +1849,334 @@
       <trans-unit id="m464" resname="mileage.auto_detect.error.unexpected">
         <source>mileage.auto_detect.error.unexpected</source>
         <target>Unexpected error, details in the Kimai log.</target>
+      </trans-unit>
+      <trans-unit id="m465" resname="mileage.rental.locked_readonly">
+        <source>mileage.rental.locked_readonly</source>
+        <target>The rental touches a closed month. It can no longer be deleted; costs, period and plate stay. You can change provider and comment, and still hand in receipts.</target>
+      </trans-unit>
+      <trans-unit id="m466" resname="mileage.vehicle.delete_locked">
+        <source>mileage.vehicle.delete_locked</source>
+        <target>Trips of closed months have this vehicle, so it stays.</target>
+      </trans-unit>
+      <trans-unit id="m467" resname="mileage.vehicle.retire">
+        <source>mileage.vehicle.retire</source>
+        <target>Retire</target>
+      </trans-unit>
+      <trans-unit id="m468" resname="mileage.vehicle.retire_help">
+        <source>mileage.vehicle.retire_help</source>
+        <target>You can retire it: it is then inactive and no longer preselected for new trips.</target>
+      </trans-unit>
+      <trans-unit id="m469" resname="mileage.vehicle.retired">
+        <source>mileage.vehicle.retired</source>
+        <target>It is already retired (inactive).</target>
+      </trans-unit>
+      <trans-unit id="m470" resname="mileage.meal.provided">
+        <source>mileage.meal.provided</source>
+        <target>Provided</target>
+      </trans-unit>
+      <trans-unit id="m471" resname="mileage.meal.provided.breakfast">
+        <source>mileage.meal.provided.breakfast</source>
+        <target>Breakfast</target>
+      </trans-unit>
+      <trans-unit id="m472" resname="mileage.meal.provided.lunch">
+        <source>mileage.meal.provided.lunch</source>
+        <target>Lunch</target>
+      </trans-unit>
+      <trans-unit id="m473" resname="mileage.meal.provided.dinner">
+        <source>mileage.meal.provided.dinner</source>
+        <target>Dinner</target>
+      </trans-unit>
+      <trans-unit id="m474" resname="mileage.meal.provided.hint">
+        <source>mileage.meal.provided.hint</source>
+        <target>Tick the meals your employer, or someone on their behalf, provided. They cut the day by 20 % (breakfast) and 40 % each (lunch, dinner) of the allowance for a full day, at most down to €0. What you paid towards them is not considered.</target>
+      </trans-unit>
+      <trans-unit id="m475" resname="mileage.meal.provided.cut">
+        <source>mileage.meal.provided.cut</source>
+        <target>Cut for provided meals: −%amount%</target>
+      </trans-unit>
+      <trans-unit id="m476" resname="mileage.meal.provided.save">
+        <source>mileage.meal.provided.save</source>
+        <target>Save meals</target>
+      </trans-unit>
+      <trans-unit id="m477" resname="mileage.meal.provided.saved">
+        <source>mileage.meal.provided.saved</source>
+        <target>Provided meals saved.</target>
+      </trans-unit>
+      <trans-unit id="m478" resname="mileage.geocoder">
+        <source>mileage.geocoder</source>
+        <target>Search addresses with</target>
+      </trans-unit>
+      <trans-unit id="m479" resname="mileage.geocoder_help">
+        <source>mileage.geocoder_help</source>
+        <target>For the address search of places and the names of detected places. Dawarich uses the geocoder of the Dawarich instance; if it finds nothing, the own server follows if one is set.</target>
+      </trans-unit>
+      <trans-unit id="m480" resname="mileage.geocoder.dawarich">
+        <source>mileage.geocoder.dawarich</source>
+        <target>Dawarich, then own server</target>
+      </trans-unit>
+      <trans-unit id="m481" resname="mileage.geocoder.server">
+        <source>mileage.geocoder.server</source>
+        <target>Own server only (Nominatim/Photon)</target>
+      </trans-unit>
+      <trans-unit id="m482" resname="mileage.geocoder.off">
+        <source>mileage.geocoder.off</source>
+        <target>Off (coordinates instead of addresses)</target>
+      </trans-unit>
+      <trans-unit id="m483" resname="mileage.place.search">
+        <source>mileage.place.search</source>
+        <target>Search address</target>
+      </trans-unit>
+      <trans-unit id="m484" resname="mileage.place.search.placeholder">
+        <source>mileage.place.search.placeholder</source>
+        <target>Street, city or name</target>
+      </trans-unit>
+      <trans-unit id="m485" resname="mileage.place.search.run">
+        <source>mileage.place.search.run</source>
+        <target>Search</target>
+      </trans-unit>
+      <trans-unit id="m486" resname="mileage.place.search.customer">
+        <source>mileage.place.search.customer</source>
+        <target>Search the address of the chosen customer</target>
+      </trans-unit>
+      <trans-unit id="m487" resname="mileage.place.search.choose_customer">
+        <source>mileage.place.search.choose_customer</source>
+        <target>Choose a customer below first.</target>
+      </trans-unit>
+      <trans-unit id="m488" resname="mileage.place.search.empty">
+        <source>mileage.place.search.empty</source>
+        <target>Nothing found.</target>
+      </trans-unit>
+      <trans-unit id="m489" resname="mileage.place.search.error">
+        <source>mileage.place.search.error</source>
+        <target>The search failed.</target>
+      </trans-unit>
+      <trans-unit id="m490" resname="mileage.place.type.assembly">
+        <source>mileage.place.type.assembly</source>
+        <target>Assembly point / access to the area of work</target>
+      </trans-unit>
+      <trans-unit id="m491" resname="mileage.place.type_help">
+        <source>mileage.place.type_help</source>
+        <target>Assembly point: where your employer has you start almost every working day for good, or the nearest access to a wide area of work. Only without a regular place of work. Trips from home to it are commutes.</target>
+      </trans-unit>
+      <trans-unit id="m492" resname="mileage.trip.purpose.family">
+        <source>mileage.trip.purpose.family</source>
+        <target>Trip home to the family</target>
+      </trans-unit>
+      <trans-unit id="m493" resname="mileage.suggestion.accept_as.family">
+        <source>mileage.suggestion.accept_as.family</source>
+        <target>Accept as trip home to the family</target>
+      </trans-unit>
+      <trans-unit id="m494" resname="mileage.tax.family.title">
+        <source>mileage.tax.family.title</source>
+        <target>Trips home to the family</target>
+      </trans-unit>
+      <trans-unit id="m495" resname="mileage.tax.emp.family_hint">
+        <source>mileage.tax.emp.family_hint</source>
+        <target>Second household for work (Anlage N-Doppelte Haushaltsführung)</target>
+      </trans-unit>
+      <trans-unit id="m496" resname="mileage.tax.se.family_hint">
+        <source>mileage.tax.se.family_hint</source>
+        <target>Business expenses, second household</target>
+      </trans-unit>
+      <trans-unit id="m497" resname="mileage.tax.family.weeks">
+        <source>mileage.tax.family.weeks</source>
+        <target>Counted trips (at most one per calendar week)</target>
+      </trans-unit>
+      <trans-unit id="m498" resname="mileage.tax.family.extra">
+        <source>mileage.tax.family.extra</source>
+        <target>Further trips in the same week, not counted</target>
+      </trans-unit>
+      <trans-unit id="m499" resname="mileage.tax.family.provided">
+        <source>mileage.tax.family.provided</source>
+        <target>With a company car, not deductible</target>
+      </trans-unit>
+      <trans-unit id="m500" resname="mileage.tax.family.not_proven">
+        <source>mileage.tax.family.not_proven</source>
+        <target>The plugin counts trips home to the family from 2026 on.</target>
+      </trans-unit>
+      <trans-unit id="m501" resname="mileage.tax.family.total">
+        <source>mileage.tax.family.total</source>
+        <target>Distance allowance for trips home</target>
+      </trans-unit>
+      <trans-unit id="m502" resname="mileage.tax.family.footer">
+        <source>mileage.tax.family.footer</source>
+        <target>Distance allowance per kilometre between your own household and the place of work, without the €4,500 cap (§ 9 (1) sentence 3 no. 5 EStG). Higher costs of trains and buses, accommodation and moving are not part of it. The week in which the trip starts counts.</target>
+      </trans-unit>
+      <trans-unit id="m503" resname="mileage.tax.compare.title">
+        <source>mileage.tax.compare.title</source>
+        <target>Compared with %year%</target>
+      </trans-unit>
+      <trans-unit id="m504" resname="mileage.tax.compare.running">
+        <source>mileage.tax.compare.running</source>
+        <target>%year% is still running, %previous% is a full year.</target>
+      </trans-unit>
+      <trans-unit id="m505" resname="mileage.tax.compare.change">
+        <source>mileage.tax.compare.change</source>
+        <target>Change</target>
+      </trans-unit>
+      <trans-unit id="m506" resname="mileage.tax.compare.commute_km">
+        <source>mileage.tax.compare.commute_km</source>
+        <target>Commute, one-way distance</target>
+      </trans-unit>
+      <trans-unit id="m507" resname="mileage.tax.compare.family_km">
+        <source>mileage.tax.compare.family_km</source>
+        <target>Trips home, one-way distance</target>
+      </trans-unit>
+      <trans-unit id="m508" resname="mileage.tax.compare.business_km">
+        <source>mileage.tax.compare.business_km</source>
+        <target>Business trips, km driven</target>
+      </trans-unit>
+      <trans-unit id="m509" resname="mileage.tax.compare.commute">
+        <source>mileage.tax.compare.commute</source>
+        <target>Distance allowance</target>
+      </trans-unit>
+      <trans-unit id="m510" resname="mileage.tax.compare.family">
+        <source>mileage.tax.compare.family</source>
+        <target>Trips home to the family</target>
+      </trans-unit>
+      <trans-unit id="m511" resname="mileage.tax.compare.business">
+        <source>mileage.tax.compare.business</source>
+        <target>Travel costs of business trips</target>
+      </trans-unit>
+      <trans-unit id="m512" resname="mileage.tax.compare.meals">
+        <source>mileage.tax.compare.meals</source>
+        <target>Meal allowances</target>
+      </trans-unit>
+      <trans-unit id="m513" resname="mileage.tax.compare.total">
+        <source>mileage.tax.compare.total</source>
+        <target>Total</target>
+      </trans-unit>
+      <trans-unit id="m514" resname="mileage.tax.compare.months">
+        <source>mileage.tax.compare.months</source>
+        <target>Km driven per month, without private trips</target>
+      </trans-unit>
+      <trans-unit id="m515" resname="mileage.tax.compare.month">
+        <source>mileage.tax.compare.month</source>
+        <target>Month</target>
+      </trans-unit>
+      <trans-unit id="m516" resname="mileage.tax.compare.as_table">
+        <source>mileage.tax.compare.as_table</source>
+        <target>Months as a table</target>
+      </trans-unit>
+      <trans-unit id="m517" resname="mileage.update_check">
+        <source>mileage.update_check</source>
+        <target>Check for updates</target>
+      </trans-unit>
+      <trans-unit id="m518" resname="mileage.update_check_help">
+        <source>mileage.update_check_help</source>
+        <target>Shows system admins a note on "All trips" when there is a new version. Their browser asks shrippen.github.io at most once a day, without any details of this installation. Nothing is installed.</target>
+      </trans-unit>
+      <trans-unit id="m519" resname="mileage.logbook.km.family">
+        <source>mileage.logbook.km.family</source>
+        <target>Trip home to the family</target>
+      </trans-unit>
+      <trans-unit id="m520" resname="mileage.tax.family.business_asset">
+        <source>mileage.tax.family.business_asset</source>
+        <target>Of these with a car of the business, without an allowance of their own: the costs are in the bookkeeping</target>
+      </trans-unit>
+      <trans-unit id="m521" resname="mileage.trip.purpose.family_back">
+        <source>mileage.trip.purpose.family_back</source>
+        <target>Way back from the family</target>
+      </trans-unit>
+      <trans-unit id="m522" resname="mileage.suggestion.accept_as.family_back">
+        <source>mileage.suggestion.accept_as.family_back</source>
+        <target>Accept as way back from the family</target>
+      </trans-unit>
+      <trans-unit id="m523" resname="mileage.place.merged">
+        <source>mileage.place.merged</source>
+        <target>{0}No duplicate place merged.|{1}One duplicate place merged.|]1,Inf[%count% duplicate places merged.</target>
+      </trans-unit>
+      <trans-unit id="m524" resname="mileage.place.kept">
+        <source>mileage.place.kept</source>
+        <target>{0}No place stays twice.|{1}One place stays twice: a month is closed in a year with trips to it, a home, workplace or assembly point also counts for closed months, or type or customer differ.|]1,Inf[%count% places stay twice: a month is closed in a year with trips to them, a home, workplace or assembly point also counts for closed months, or type or customer differ.</target>
+      </trans-unit>
+      <trans-unit id="m525" resname="mileage.trip.start_place">
+        <source>mileage.trip.start_place</source>
+        <target>Place at the start</target>
+      </trans-unit>
+      <trans-unit id="m526" resname="mileage.trip.end_place">
+        <source>mileage.trip.end_place</source>
+        <target>Place at the destination</target>
+      </trans-unit>
+      <trans-unit id="m527" resname="mileage.tax.family.other">
+        <source>mileage.tax.family.other</source>
+        <target>With "Other" and no vehicle of yours, not counted: there is no allowance for flights, and the plugin does not count ticket costs</target>
+      </trans-unit>
+      <trans-unit id="m528" resname="mileage.tax.corrections.title">
+        <source>mileage.tax.corrections.title</source>
+        <target>Changed since version 0.11.0</target>
+      </trans-unit>
+      <trans-unit id="m529" resname="mileage.tax.corrections.hint">
+        <source>mileage.tax.corrections.hint</source>
+        <target>Until version 0.11.0 this year came to another amount, closed months included: too much where there is a minus, too little where there is a plus. If you have an older printout or a tax return made with it, check these amounts. As long as nights are listed under "To review", they are provisional.</target>
+      </trans-unit>
+      <trans-unit id="m530" resname="mileage.tax.corrections.flight">
+        <source>mileage.tax.corrections.flight</source>
+        <target>Allowance for commutes with "Other", e.g. flights</target>
+      </trans-unit>
+      <trans-unit id="m531" resname="mileage.tax.corrections.one_percent">
+        <source>mileage.tax.corrections.one_percent</source>
+        <target>Allowance for commutes with a car under the 1% rule, counted twice</target>
+      </trans-unit>
+      <trans-unit id="m532" resname="mileage.tax.corrections.meals">
+        <source>mileage.tax.corrections.meals</source>
+        <target>Meals for nights at home or without a known home</target>
+      </trans-unit>
+      <trans-unit id="m536" resname="mileage.tax.corrections.meals_low">
+        <source>mileage.tax.corrections.meals_low</source>
+        <target>Meals of journeys that were missing because the home was unknown</target>
+      </trans-unit>
+      <trans-unit id="m537" resname="mileage.tax.corrections.open">
+        <source>mileage.tax.corrections.open</source>
+        <target>Meals: not compared yet, because Dawarich does not answer. Load the report again later; if it stays like this, check the connection in your profile.</target>
+      </trans-unit>
+      <trans-unit id="m533" resname="mileage.tax.corrections.sum">
+        <source>mileage.tax.corrections.sum</source>
+        <target>Together</target>
+      </trans-unit>
+      <trans-unit id="m534" resname="mileage.tax.se.commute_netted">
+        <source>mileage.tax.se.commute_netted</source>
+        <target>Commutes with a car under the 1% rule: the allowance is already taken off the non-deductible part</target>
+      </trans-unit>
+      <trans-unit id="m535" resname="mileage.meal.review.unavailable">
+        <source>mileage.meal.review.unavailable</source>
+        <target>Dawarich did not answer, the night is unchecked. Load the report again later</target>
+      </trans-unit>
+      <trans-unit id="m542" resname="mileage.logbook.error.amounts_locked">
+        <source>mileage.logbook.error.amounts_locked</source>
+        <target>This would change amounts of closed months. Reopen the months first, or ask someone who may change them.</target>
+      </trans-unit>
+      <trans-unit id="m538" resname="mileage.logbook.error.share_locked">
+        <source>mileage.logbook.error.share_locked</source>
+        <target>The costs of this rental are shared with trips of closed months, and their share would change. Reopen the month first, or ask someone who may change it.</target>
+      </trans-unit>
+      <trans-unit id="m539" resname="mileage.place.moved_help">
+        <source>mileage.place.moved_help</source>
+        <target>If you have moved, create a new place.</target>
+      </trans-unit>
+      <trans-unit id="m540" resname="mileage.place.locked">
+        <source>mileage.place.locked</source>
+        <target>{0}No place was left unchanged.|{1}One place was left unchanged because amounts of closed months depend on it.|]1,Inf[%count% places were left unchanged because amounts of closed months depend on them.</target>
+      </trans-unit>
+      <trans-unit id="m541" resname="mileage.place.label">
+        <source>mileage.place.label</source>
+        <target>Place</target>
+      </trans-unit>
+      <trans-unit id="m543" resname="mileage.plausibility.family_home_missing">
+        <source>mileage.plausibility.family_home_missing</source>
+        <target>{1}The trip home before one way back from the family is missing. Only the trip home has the allowance.|[0,Inf[The trip home before %count% ways back from the family is missing. Only the trip home has the allowance.</target>
+      </trans-unit>
+      <trans-unit id="m544" resname="mileage.tax.corrections.rental">
+        <source>mileage.tax.corrections.rental</source>
+        <target>Rental cars over New Year, counted in full in both years. If you paid all of it in this year, the old amount was mostly right</target>
+      </trans-unit>
+      <trans-unit id="m545" resname="mileage.plausibility.rental_over_new_year">
+        <source>mileage.plausibility.rental_over_new_year</source>
+        <target>{1}One rental goes over New Year. If it has trips in both years, its costs are shared by kilometres; for the tax, the year in which you paid usually counts.|[0,Inf[%count% rentals go over New Year. If they have trips in both years, the costs are shared by kilometres; for the tax, the year in which you paid usually counts.</target>
+      </trans-unit>
+      <trans-unit id="m550" resname="mileage_address_help">
+        <source>mileage_address_help</source>
+        <target>Counts for all years: a change can also alter amounts of closed months.</target>
       </trans-unit>
     </body>
   </file>

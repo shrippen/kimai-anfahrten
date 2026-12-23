@@ -5,11 +5,13 @@ namespace KimaiPlugin\MileageBundle\Entity;
 use App\Entity\User;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use KimaiPlugin\MileageBundle\Enum\AuditSubject;
 use KimaiPlugin\MileageBundle\Repository\TripAuditRepository;
 
 /**
- * Change history of trips (required for an electronic logbook: changes must stay visible).
- * The trip id is kept as plain integer so the history survives deletion.
+ * Change history of trips (required for an electronic logbook: changes must stay visible), and of vehicles, places
+ * and rentals where a change altered amounts of a closed month.
+ * The id is kept as plain integer so the history survives deletion.
  */
 #[ORM\Entity(repositoryClass: TripAuditRepository::class)]
 #[ORM\Table(name: 'kimai2_ext_mileage_audit')]
@@ -28,6 +30,7 @@ class TripAudit
     #[ORM\Column(type: Types::INTEGER)]
     private ?int $id = null;
 
+    /** Id of the subject, a trip unless $subject says otherwise. */
     #[ORM\Column(name: 'trip_id', type: Types::INTEGER)]
     private int $tripId;
 
@@ -50,13 +53,20 @@ class TripAudit
     #[ORM\Column(name: 'locked_month', type: Types::BOOLEAN, options: ['default' => false])]
     private bool $lockedMonth;
 
+    #[ORM\Column(type: Types::STRING, length: 16, enumType: AuditSubject::class, options: ['default' => 'trip'])]
+    private AuditSubject $subject;
+
+    /** Name at that time; null for trips. */
+    #[ORM\Column(name: 'subject_name', type: Types::STRING, length: 100, nullable: true)]
+    private ?string $subjectName;
+
     #[ORM\Column(name: 'changed_at', type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $changedAt;
 
     /**
      * @param array<string, array{0: mixed, 1: mixed}> $changes
      */
-    public function __construct(int $tripId, ?User $owner, ?User $changedBy, string $action, array $changes, bool $lockedMonth)
+    public function __construct(int $tripId, ?User $owner, ?User $changedBy, string $action, array $changes, bool $lockedMonth, AuditSubject $subject = AuditSubject::TRIP, ?string $subjectName = null)
     {
         $this->tripId = $tripId;
         $this->owner = $owner;
@@ -64,6 +74,8 @@ class TripAudit
         $this->action = $action;
         $this->changes = $changes;
         $this->lockedMonth = $lockedMonth;
+        $this->subject = $subject;
+        $this->subjectName = $subjectName === null ? null : mb_substr($subjectName, 0, 100);
         $this->changedAt = new \DateTimeImmutable();
     }
 
@@ -75,6 +87,16 @@ class TripAudit
     public function getTripId(): int
     {
         return $this->tripId;
+    }
+
+    public function getSubject(): AuditSubject
+    {
+        return $this->subject;
+    }
+
+    public function getSubjectName(): ?string
+    {
+        return $this->subjectName;
     }
 
     public function getOwner(): ?User

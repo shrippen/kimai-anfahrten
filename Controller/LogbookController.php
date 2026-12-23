@@ -10,7 +10,7 @@ use KimaiPlugin\MileageBundle\Enum\MonthStatus;
 use KimaiPlugin\MileageBundle\Repository\MonthLockRepository;
 use KimaiPlugin\MileageBundle\Repository\TripAuditRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
-use KimaiPlugin\MileageBundle\Service\CsvSafe;
+use KimaiPlugin\MileageBundle\Service\LogbookCsvExporter;
 use KimaiPlugin\MileageBundle\Service\LogbookService;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
 use KimaiPlugin\MileageBundle\Service\MileagePages;
@@ -43,6 +43,7 @@ class LogbookController extends AbstractController
         private readonly MileageConfiguration $configuration,
         private readonly MileagePages $pages,
         private readonly TeamService $teamService,
+        private readonly LogbookCsvExporter $csvExporter,
     ) {
     }
 
@@ -79,7 +80,7 @@ class LogbookController extends AbstractController
             'locks' => $this->lockRepository->findByUserAndYear($user, $year),
             'print' => $request->query->getBoolean('print'),
             'can_edit' => $this->canEditTripsOf($user),
-            'edit_locked' => $this->isGranted('edit_locked_mileage'),
+            'edit_locked' => $this->lockService->mayEditLocked(),
             'period' => [
                 'prev' => $this->generateUrl('mileage_logbook', ['id' => $vehicle->getId(), 'year' => $year - 1]),
                 'next' => $this->generateUrl('mileage_logbook', ['id' => $vehicle->getId(), 'year' => $year + 1]),
@@ -111,7 +112,7 @@ class LogbookController extends AbstractController
             'year' => $year,
             'locks' => $this->lockRepository->findByUserAndYear($user, $year),
             'counts' => $counts,
-            'can_lock' => $this->canLock($user),
+            'can_lock' => $this->teamService->canLock($this->getUser(), $user),
             'can_unlock' => $this->isGranted('unlock_mileage'),
             'approval_enabled' => $this->configuration->isApprovalEnabled(),
             'period' => [
@@ -130,7 +131,7 @@ class LogbookController extends AbstractController
     public function lock(Request $request, int $year, int $month): Response
     {
         $user = $this->getTargetUser($request, $this->userRepository);
-        if (!$this->canLock($user) || $month < 1 || $month > 12) {
+        if (!$this->teamService->canLock($this->getUser(), $user) || $month < 1 || $month > 12) {
             throw $this->createAccessDeniedException();
         }
         $this->assertCsrf($request, 'mileage_month_lock');
@@ -228,11 +229,6 @@ class LogbookController extends AbstractController
         ]);
     }
 
-    private function canLock(User $user): bool
-    {
-        return $this->isGranted('lock_mileage') && ($user === $this->getUser() || $this->isGranted('edit_other_mileage'));
-    }
-
     private function assertCanView(User $user): void
     {
         if (!$this->canViewTripsOf($user)) {
@@ -245,35 +241,9 @@ class LogbookController extends AbstractController
      */
     private function csv(Vehicle $vehicle, int $year, array $rows): Response
     {
-        $handle = fopen('php://temp', 'r+');
-        fwrite($handle, "\xEF\xBB\xBF");
-        $t = fn (string $key) => $this->translator->trans($key);
-        fputcsv($handle, [$t('mileage.trip.date'), $t('mileage.trip.departure'), $t('mileage.trip.arrival'), $t('mileage.odometer.start'), $t('mileage.odometer.end'), 'km', $t('mileage.trip.purpose'), $t('mileage.trip.start_location'), $t('mileage.trip.destination'), $t('mileage.logbook.reason'), $t('mileage.logbook.partner')], ';', '"', '');
-
-        foreach ($rows as $row) {
-            $trip = $row['trip'];
-            $tz = $trip->getUser()?->getDateTimezone() ?? new \DateTimeZone(date_default_timezone_get());
-            fputcsv($handle, [
-                $trip->getDate()?->format('Y-m-d'),
-                $trip->getDepartureAt()?->setTimezone($tz)->format('H:i'),
-                $trip->getArrivalAt()?->setTimezone($tz)->format('H:i'),
-                $trip->getOdometerStart(),
-                $trip->getOdometerEnd(),
-                number_format($trip->getOdometerStart() !== null && $trip->getOdometerEnd() !== null ? $trip->getOdometerEnd() - $trip->getOdometerStart() : $trip->getTotalDistanceKm(), 1, ',', ''),
-                $t($trip->getPurpose()->label()),
-                CsvSafe::cell($trip->getStartLocation()),
-                CsvSafe::cell($trip->getDestination()),
-                CsvSafe::cell($trip->getComment() ?? $trip->getProject()?->getName()),
-                CsvSafe::cell($trip->getProject()?->getCustomer()?->getName()),
-            ], ';', '"', '');
-        }
-        rewind($handle);
-        $csv = (string) stream_get_contents($handle);
-        fclose($handle);
-
         $name = preg_replace('/[^A-Za-z0-9-]+/', '-', (string) ($vehicle->getLicensePlate() ?? $vehicle->getName()));
 
-        return new Response($csv, 200, [
+        return new Response($this->csvExporter->export(array_column($rows, 'trip')), 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => \sprintf('attachment; filename="fahrtenbuch-%s-%d.csv"', trim((string) $name, '-'), $year),
         ]);

@@ -19,7 +19,7 @@ class LogbookService
      * @return array{
      *     rows: list<array{trip: Trip, warnings: list<string>}>,
      *     gaps: list<array{after: ?Trip, before: Trip, km: int}>,
-     *     km: array{business: float, commute: float, private: float, unrecorded: int},
+     *     km: array{business: float, commute: float, family: float, private: float, unrecorded: int},
      *     odometer_start: ?int,
      *     odometer_end: ?int
      * }
@@ -33,7 +33,7 @@ class LogbookService
 
         $rows = [];
         $gaps = [];
-        $km = ['business' => 0.0, 'commute' => 0.0, 'private' => 0.0, 'unrecorded' => 0];
+        $km = ['business' => 0.0, 'commute' => 0.0, 'family' => 0.0, 'private' => 0.0, 'unrecorded' => 0];
         // For a later year the odometer continues from the previous year's last trip.
         $previousEnd = $startOdometer ?? $vehicle->getInitialOdometer();
         $previousTrip = null;
@@ -74,7 +74,7 @@ class LogbookService
             }
 
             $driven = $start !== null && $end !== null ? (float) ($end - $start) : $trip->getTotalDistanceKm();
-            $km[$trip->getPurpose()->value] += $driven;
+            $km[$trip->getPurpose()->kmKey()] += $driven;
 
             $rows[] = ['trip' => $trip, 'warnings' => $warnings];
             $previousTrip = $trip;

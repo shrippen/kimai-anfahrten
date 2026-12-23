@@ -47,6 +47,20 @@ if ($path === '/api/v1/places') {
     return;
 }
 
+// address search (Api::V1::LocationsController#suggestions)
+if ($path === '/api/v1/locations/suggestions') {
+    $found = [];
+    foreach ($day['geocoded'] as $id) {
+        $row = ['name' => $world->t($places[$id]['name']), 'address' => $world->t($places[$id]['address']), 'coordinates' => $at($id), 'type' => 'house'];
+        if (stripos($row['name'] . ' ' . $row['address'], $_GET['q']) !== false) {
+            $found[] = $row;
+        }
+    }
+    echo json_encode(['suggestions' => $found]);
+
+    return;
+}
+
 // reverse geocoding (Places::NearbySearch → Places::PhotonResultFormatter); empty without a geocoder
 if ($path === '/api/v1/places/nearby') {
     $here = [(float) $_GET['latitude'], (float) $_GET['longitude']];

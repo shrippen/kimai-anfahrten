@@ -21,7 +21,7 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 ## Funktionen
 
 **Erfassen**
-- Fahrten mit Art (Arbeitsweg, Dienstreise, Privat), Fahrzeug, Kennzeichen, Start/Ziel, km, Hin- und Rückfahrt,
+- Fahrten mit Art (Arbeitsweg, Dienstreise, Familienheimfahrt und Rückfahrt, Privat), Fahrzeug, Kennzeichen, Start/Ziel, km, Hin- und Rückfahrt,
   Übernachtung, Kosten, Projekt, Anlass
 - „Fahrt erfassen" direkt am Zeiteintrag, Arbeitswege aus Tagen mit Arbeitszeit erzeugen, Fahrten duplizieren
 - CSV-Import (erkennt Trennzeichen, Zeichensatz, deutsche/englische Spalten — auch den eigenen Export), REST-API
@@ -48,7 +48,8 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
   übernommene *Areas* und *Places*, oder **vorläufige Orte**, die automatisch dort angelegt werden, wo eine Fahrt
   außerhalb aller Orte endet (Radius einstellbar, Standard 200 m); die nächste Fahrt, die darin beginnt, startet an
   diesem Ort. Die Adresse kommt vom Geocoder der Dawarich-Instanz (`/api/v1/places/nearby`), sonst vom optional
-  eingestellten Nominatim/Photon, und wird am Ort gespeichert. Nächtlicher Abgleich per Cronjob
+  eingestellten Nominatim/Photon, und wird am Ort gespeichert. Im Ort-Dialog lässt sich eine **Adresse suchen**
+  (oder die des gewählten Kimai-Kunden) statt Koordinaten einzutippen; der Text geht an dieselbe Quelle. Nächtlicher Abgleich per Cronjob
 
 ![Erkannte Fahrten](docs/erkannte-fahrten.png)
 
@@ -57,30 +58,53 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 - **Mietvorgänge**: Miet- und Tankkosten werden auf alle Mietwagen-Fahrten im Zeitraum nach km verteilt —
   abziehbar ist nur der Anteil der Dienstreisen
 - Fahrtenbuch pro Fahrzeug und Jahr mit Prüfung auf km-Stand-Lücken und fehlende Angaben, CSV und Druck/PDF
-- **Monatsabschluss** (danach nur mit Sonderrecht änderbar) und **Änderungsprotokoll** für jede Fahrt
+- **Monatsabschluss** (danach nur mit Sonderrecht änderbar) und **Änderungsprotokoll** für jede Fahrt. Was Beträge
+  abgeschlossener Monate ändert, ist auch bei Fahrzeugen, Orten und Mietvorgängen gesperrt und wird protokolliert;
+  Namen und Notizen bleiben frei (Name und Adresse von Zuhause, Arbeitsstätte und Sammelpunkt nur, solange
+  sie keine von Hand erfasste Fahrt eines abgeschlossenen Monats als Ziel hat)
 - Belege (PDF, Fotos) zu Fahrten und Mietvorgängen — in abgeschlossenen Monaten können Belege nachgereicht, aber
-  nur mit `edit_locked_mileage` gelöscht werden
+  nur mit `edit_locked_mileage` gelöscht werden; dasselbe Recht braucht, wer Kosten, Zeitraum oder Kennzeichen eines
+  Mietvorgangs ändert, der einen abgeschlossenen Monat berührt, oder ihn löscht. Ein Fahrzeug aus abgeschlossenen Monaten lässt sich nicht löschen, nur
+  inaktiv setzen
 
 ![Fahrtenbuch](docs/fahrtenbuch.png)
 
 **Steuer**
 - Steuerprofil pro Nutzer: **Selbstständig** (Betriebsausgaben/EÜR) oder **Arbeitnehmer** (Werbungskosten/Anlage N)
 - Entfernungspauschale mit den **Sätzen des jeweiligen Jahres** (bis 2025: 0,30 € bzw. 0,38 € ab km 21; ab 2026:
-  0,38 € ab km 1), einmal pro Tag, 4.500-€-Deckel ohne PKW, höhere ÖPNV-Kosten
+  0,38 € ab km 1), einmal pro Tag, 4.500-€-Deckel ohne PKW, höhere ÖPNV-Kosten.
+  Nicht für „Sonstiges“ ohne eingetragenes Fahrzeug (z. B. Flüge) und nicht noch einmal für Fahrzeuge mit 1-%-Regel
+- **Geändert seit Version 0.11.0**: Ergab ein Jahr damals zu viel oder zu wenig, zeigt der Bericht oben, wie viel und warum
+- **Sammelpunkt** oder Zugang zu einem weiträumigen Einsatzgebiet (für Arbeitnehmer ohne erste Tätigkeitsstätte) als Art
+  eines Orts: Erkannte Fahrten von zu Hause dorthin sind Arbeitswege, Fahrten von dort zum Einsatz Dienstreisen
+  (§ 9 Abs. 1 Satz 3 Nr. 4a Satz 3 EStG)
+- **Vergleich mit dem Vorjahr**: Kilometer, Kosten und Pauschalen beider Jahre nebeneinander, dazu ein Diagramm der
+  gefahrenen km je Monat. Nur auf der Seite, nicht in Druck und PDF
+- **Familienheimfahrten** bei doppelter Haushaltsführung (ab 2026) als eigener Fahrtzweck: Entfernungspauschale für
+  höchstens eine je Kalenderwoche, ohne 4.500-€-Deckel, nicht mit dem Firmenwagen eines Arbeitgebers; bei betrieblichen
+  Fahrzeugen steht keine Pauschale in der Summe (die Kosten sind in der Buchhaltung), mit 1-%-Regel zeigt der Bericht
+  den nicht abziehbaren Teil (0,002 %). Die Pauschale der
+  Heimfahrt gilt auch für den Rückweg; eine einzeln erkannte Rückfahrt übernimmt man als *Rückfahrt von der Familie*,
+  sie zählt nur als Kilometer. Fahrten
+  mit „Sonstiges“ ohne eingetragenes Fahrzeug, z. B. Flüge, rechnet der Bericht nicht. Höhere Kosten für Bahn und Bus rechnet der Bericht nicht
 - Dienstreisen: eigener PKW 0,30 €/km, Motorrad 0,20 €/km, sonst tatsächliche Kosten; Firmenwagen bzw.
   Betriebsvermögen ohne km-Pauschale
 - **Verpflegungsmehraufwand** (14 €/28 €) inkl. mehrtägiger Reisen und Dreimonatsfrist — nur aus Abfahrt und
   Ankunft der Dienstreisen (ohne Zeiten keine Pauschale; Fahrten, die dort beginnen, wo die vorige endete, bilden
   eine Reise — bei erkannten Fahrten über Ort bzw. Koordinaten, bei von Hand erfassten über den Namen; die
   Dreimonatsfrist zählt pro Ort). **Mehrtägige Reisen werden erkannt**: endet die letzte Fahrt eines Tages nicht
-  zu Hause/an der ersten Tätigkeitsstätte (Orte vom Typ „Zuhause"/„Arbeit" oder Profiladressen) und beginnt eine
-  spätere dort, gilt das als Übernachtung; Dawarich-*Visits* über Mitternacht bestätigen das. Unklare Fälle
-  (Zuhause unbekannt, Lücke über 14 Tage — einstellbar, Visit zu Hause) werden nicht gezählt, sondern als
+  zu Hause/an der ersten Tätigkeitsstätte/am Sammelpunkt (Orte vom Typ „Zuhause", „Arbeit", „Sammelpunkt" oder
+  Profiladressen) und beginnt eine spätere dort, gilt das als Übernachtung; Dawarich-*Visits* über Mitternacht bestätigen das. Unklare Fälle
+  (Zuhause unbekannt, Dawarich antwortet nicht, Lücke über 14 Tage — einstellbar, Visit zu Hause) werden nicht gezählt, sondern als
   „zu prüfen" gezeigt; „Übernachtung" an der Fahrt erzwingt die Reise. Das Zeitfenster für die Dawarich-Messung („Von/Bis") ist davon getrennt.
+  **Vom Arbeitgeber gestellte Mahlzeiten** kreuzt man im Steuerprofil „Arbeitnehmer" im Bericht je Tag an; sie kürzen
+  die Pauschale um 20 % (Frühstück) und je 40 % (Mittag-, Abendessen) von 28 €, höchstens auf 0 € (§ 9 Abs. 4a Satz 8
+  EStG). Zuzahlungen zählen nicht mit.
 - Selbstständige: **Privatnutzung** betrieblicher Fahrzeuge (1-%-Regel inkl. E-Auto/Hybrid-Faktor,
   0,03-%-Zuschlag Wohnung–Betrieb, Privatanteil nach Fahrtenbuch)
 - **Plausibilitätsprüfung**: Arbeitswege ohne Arbeitszeit, am Wochenende, an Urlaubs-/Krankheitstagen
-  (mit dem [HolidayBundle](https://github.com/shrippen/kimai-holiday-bundle)), fehlende Angaben, offene Monate …
+  (mit dem [HolidayBundle](https://github.com/shrippen/kimai-holiday-bundle)), Rückfahrten von der Familie
+  ohne Heimfahrt, fehlende Angaben, offene Monate …
 - Jahresbericht im Browser und als **PDF**
 - **Kundenübersicht**: Dienstreisen je Kunde mit km und Kosten, zum Übertragen in eine Rechnung (z. B. Invoice Ninja)
 
@@ -135,8 +159,12 @@ Danach unter **System → Rollen** (Abschnitt *Fahrten*) die Rechte prüfen.
    ```
 
 **System → Einstellungen** (Abschnitte *Fahrten & Fahrtkosten* und *Fahrten automatisch erkennen*): abweichende
-Sätze, Standard-Dawarich-URL, Geocoding-Server, Kartenkacheln (leer = keine Karten), Genehmigung durch Teamleitung,
-automatische Erkennung an/aus, Empfindlichkeit der Fahrterkennung.
+Sätze, Standard-Dawarich-URL, Adresssuche (Dawarich, eigener Server, aus), Geocoding-Server, Kartenkacheln (leer = keine Karten), Genehmigung durch Teamleitung,
+automatische Erkennung an/aus, Empfindlichkeit der Fahrterkennung, Suche nach Updates.
+
+**Nach Updates suchen** (Standard: an): Gibt es eine neuere Version, sehen Nutzer mit dem Recht `plugins` bei *Alle
+Fahrten* einen Hinweis mit Link. Ihr Browser ruft dafür höchstens einmal am Tag `https://shrippen.github.io/versions.json`
+ab, ohne Parameter und Cookies; der Kimai-Server fragt nichts ab. Geladen oder installiert wird nichts.
 
 Eigene Dawarich-URLs pro Benutzer sind standardmäßig **aus** (*Eigene Dawarich-URL pro Benutzer erlauben*): Die URL
 ruft der Kimai-Server auf, ein Benutzer könnte damit sonst interne Dienste im Netz des Servers ansprechen.
@@ -175,7 +203,7 @@ Authentifizierung mit einem Kimai-API-Token (`Authorization: Bearer …`, *Profi
 | GET | `/api/mileage/suggestions` | offene erkannte Fahrten, optional `?from=…&to=…` wie bei den Fahrten |
 | POST | `/api/mileage/suggestions/{id}/accept` | übernehmen, optional `purpose`, `vehicle`, `project`, `distanceKm`, `comment`, `timesheet` |
 | POST | `/api/mileage/suggestions/{id}/dismiss` | verwerfen |
-| GET | `/api/mileage/tax/2026` | Jahreszusammenfassung |
+| GET | `/api/mileage/tax/2026` | Jahreszusammenfassung (`meals.cut`: Kürzung für gestellte Mahlzeiten) |
 
 Andere Benutzer mit `?user=<id>` (nur mit den passenden Rechten, sonst 403). Ungültige Eingaben ergeben 400 mit
 `{"errors": {"feld": "Meldung"}}`, abgeschlossene Monate ohne `edit_locked_mileage` 403.
@@ -191,7 +219,7 @@ Entfernung eingetragen (oder 0), gibt es ohne `distanceKm` einen Fehler 400 stat
   "installed": true, "pluginVersion": "0.11.0", "apiVersions": ["v1"],
   "permissions": {"view": true, "editOwn": true, "deleteOwn": true, "editLocked": false,
                   "viewTeam": false, "viewOther": false, "editOther": false},
-  "features": ["tripTimesheet", "dateRange", "acceptFields", "commuteCheck", "places", "placesWrite"],
+  "features": ["tripTimesheet", "dateRange", "acceptFields", "commuteCheck", "places", "placesWrite", "mealCut", "familyTrips", "taxCorrections"],
   "profile": {"commuteKm": 12.5, "defaultVehicle": "own_car", "defaultVehicleId": 6, "dawarichConfigured": true},
   "lockedMonths": ["2025-12", "2026-01"]
 }

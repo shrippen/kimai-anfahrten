@@ -188,6 +188,32 @@ class DawarichClient
     }
 
     /**
+     * Places for an address from the geocoder configured in Dawarich (GET /api/v1/locations/suggestions, 2 to 200
+     * characters). Empty when Dawarich has no geocoder, finds nothing or fails.
+     *
+     * @return list<AddressMatch>
+     */
+    public function searchAddress(User $user, string $query): array
+    {
+        try {
+            [$data] = $this->get($user, '/api/v1/locations/suggestions', ['q' => $query]);
+        } catch (DawarichException) {
+            return [];
+        }
+
+        $matches = [];
+        foreach (\is_array($data['suggestions'] ?? null) ? $data['suggestions'] : [] as $row) {
+            $label = $row['address'] ?? $row['name'] ?? null;
+            [$latitude, $longitude] = [$row['coordinates'][0] ?? null, $row['coordinates'][1] ?? null];
+            if (\is_string($label) && $label !== '' && is_numeric($latitude) && is_numeric($longitude)) {
+                $matches[] = new AddressMatch(mb_substr($label, 0, 255), (float) $latitude, (float) $longitude);
+            }
+        }
+
+        return $matches;
+    }
+
+    /**
      * "Street 5, 12345 City", otherwise "Name, City".
      *
      * @param array<mixed> $place

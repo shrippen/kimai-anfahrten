@@ -17,13 +17,13 @@ use KimaiPlugin\MileageBundle\Enum\TaxProfile;
 use KimaiPlugin\MileageBundle\Enum\TripPurpose;
 use KimaiPlugin\MileageBundle\Enum\TripSource;
 use KimaiPlugin\MileageBundle\Enum\VehicleType;
-use KimaiPlugin\MileageBundle\Repository\AttachmentRepository;
 use KimaiPlugin\MileageBundle\Repository\PlaceRepository;
+use KimaiPlugin\MileageBundle\Repository\ProvidedMealsRepository;
 use KimaiPlugin\MileageBundle\Repository\TripRepository;
 use KimaiPlugin\MileageBundle\Repository\TripSuggestionRepository;
 use KimaiPlugin\MileageBundle\Repository\VehicleRepository;
 use KimaiPlugin\MileageBundle\Service\ApiInfo;
-use KimaiPlugin\MileageBundle\Service\AttachmentStorage;
+use KimaiPlugin\MileageBundle\Service\ClosedAmountService;
 use KimaiPlugin\MileageBundle\Service\DateRange;
 use KimaiPlugin\MileageBundle\Service\InvalidInputException;
 use KimaiPlugin\MileageBundle\Service\MileageConfiguration;
@@ -54,6 +54,7 @@ class MileageApiController extends AbstractController
 
     public function __construct(
         private readonly TripRepository $tripRepository,
+        private readonly ProvidedMealsRepository $mealsRepository,
         private readonly VehicleRepository $vehicleRepository,
         private readonly TripSuggestionRepository $suggestionRepository,
         private readonly UserRepository $userRepository,
@@ -63,11 +64,10 @@ class MileageApiController extends AbstractController
         private readonly TaxCalculator $taxCalculator,
         private readonly MileageConfiguration $configuration,
         private readonly MonthLockService $lockService,
+        private readonly ClosedAmountService $closedAmounts,
         private readonly ValidatorInterface $validator,
         private readonly EntityManagerInterface $entityManager,
         private readonly TranslatorInterface $translator,
-        private readonly AttachmentRepository $attachmentRepository,
-        private readonly AttachmentStorage $attachmentStorage,
         private readonly PlaceRepository $placeRepository,
         private readonly CustomerRepository $customerRepository,
     ) {
@@ -130,16 +130,12 @@ class MileageApiController extends AbstractController
         $data = $this->payload($request);
 
         $date = isset($data['date']) ? TripMapper::parseDate($data['date']) : new \DateTimeImmutable('today');
-        $trip = $this->tripService->createTrip($user, $date ?? new \DateTimeImmutable('today'));
+        $date ??= new \DateTimeImmutable('today');
+        $isCommute = TripMapper::parsePurpose($data['purpose'] ?? null) === TripPurpose::COMMUTE;
+        $trip = $isCommute ? $this->tripService->createCommute($user, $date) : $this->tripService->createTrip($user, $date);
         $errors = [];
-        if (TripMapper::parsePurpose($data['purpose'] ?? null) === TripPurpose::COMMUTE) {
-            $commuteKm = $this->configuration->getCommuteKm($user);
-            $trip->setDistanceKm($commuteKm)
-                ->setStartLocation($this->configuration->getHomeAddress($user))
-                ->setDestination($this->configuration->getWorkAddress($user));
-            if ($commuteKm === null && (($data['distanceKm'] ?? null) === null || $data['distanceKm'] === '')) {
-                $errors['distanceKm'] = $this->translator->trans('mileage.commute.error.no_distance');
-            }
+        if ($isCommute && $this->configuration->getCommuteKm($user) === null && (($data['distanceKm'] ?? null) === null || $data['distanceKm'] === '')) {
+            $errors['distanceKm'] = $this->translator->trans('mileage.commute.error.no_distance');
         }
 
         return $this->save($trip, $data, Response::HTTP_CREATED, $errors);
@@ -157,15 +153,12 @@ class MileageApiController extends AbstractController
     public function delete(Trip $trip): Response
     {
         $user = $trip->getUser();
-        if ($user !== $this->getUser() ? !$this->isGranted('delete_other_mileage') : !$this->isGranted('delete_own_mileage')) {
+        if (!$this->canDeleteTripsOf($user)) {
             throw $this->createAccessDeniedException();
         }
         $this->assertNotLocked($trip);
-        // the rows go with the trip (FK cascade), the files have to be removed here
-        foreach ($this->attachmentRepository->findByTrip($trip) as $attachment) {
-            $this->attachmentStorage->delete($attachment);
-        }
-        $this->tripRepository->remove($trip);
+        $this->assertAmountsMayChange($this->closedAmounts->mayDelete($trip));
+        $this->tripService->delete($trip);
 
         return new Response(null, Response::HTTP_NO_CONTENT);
     }
@@ -217,6 +210,7 @@ class MileageApiController extends AbstractController
     public function deletePlace(Place $place): Response
     {
         $this->assertCanEdit($place->getUser());
+        $this->assertAmountsMayChange($this->closedAmounts->mayDelete($place));
         $this->placeRepository->remove($place);
 
         return new Response(null, Response::HTTP_NO_CONTENT);
@@ -227,6 +221,7 @@ class MileageApiController extends AbstractController
      */
     private function savePlace(Place $place, array $data, int $status): JsonResponse
     {
+        $before = $this->closedAmounts->amounts($place);
         $errors = PlaceInput::apply($place, $data, fn (int $id) => $this->customerRepository->find($id));
         foreach ($this->validator->validate($place) as $violation) {
             $errors[$violation->getPropertyPath() ?: 'place'] ??= $this->translator->trans((string) $violation->getMessage());
@@ -234,6 +229,7 @@ class MileageApiController extends AbstractController
         if ($errors !== []) {
             return $this->json(['errors' => $errors], Response::HTTP_BAD_REQUEST);
         }
+        $this->assertAmountsMayChange($place->getId() === null || $this->closedAmounts->mayChange($place, $before));
         $this->placeRepository->save($place);
 
         return $this->json(ApiInfo::places([$place])[0], $status);
@@ -285,7 +281,7 @@ class MileageApiController extends AbstractController
         if ($suggestion->getStatus() !== SuggestionStatus::OPEN) {
             return $this->json(['error' => 'suggestion is not open'], Response::HTTP_CONFLICT);
         }
-        if ($this->lockService->isLocked($user, $suggestion->getDate()) && !$this->isGranted('edit_locked_mileage')) {
+        if (!$this->lockService->mayChangeDay($user, $suggestion->getDate())) {
             throw $this->createAccessDeniedException('This month of the logbook is closed.');
         }
         $data = $this->payload($request);
@@ -317,15 +313,18 @@ class MileageApiController extends AbstractController
     {
         $user = $this->targetUser($request);
         $profile = TaxProfile::tryFrom((string) $request->query->get('profile')) ?? $this->configuration->getTaxProfile($user);
-        $summary = $this->taxCalculator->summarize($this->tripRepository->findByUserAndYear($user, $year), $year, $profile, $user->getDateTimezone());
+        $trips = $this->tripRepository->findByUserAndYear($user, $year);
+        $summary = $this->taxCalculator->summarize($trips, $year, $profile, $user->getDateTimezone(), providedMeals: $this->mealsRepository->findMeals($user, $year), places: $this->placeRepository->findByUser($user), rentalTrips: $this->tripRepository->findSharingRental($trips));
 
         return $this->json([
             'year' => $year,
             'profile' => $profile->value,
             'commute' => $summary['commute'],
+            'family' => $summary['family'],
             'business' => array_values(array_map(static fn (array $row) => ['vehicle' => $row['vehicle']->value] + array_diff_key($row, ['vehicle' => true]), $summary['business'])),
             'businessTotal' => $summary['business_total'],
             'meals' => array_diff_key($summary['meals'], ['days' => true, 'review' => true]) + ['review_count' => \count($summary['meals']['review'])],
+            'corrections' => (object) $summary['corrections'],
             'privateKm' => $summary['private']['km'],
             'totalKm' => $summary['total_km'],
             'total' => $summary['total'],
@@ -338,7 +337,8 @@ class MileageApiController extends AbstractController
      */
     private function save(Trip $trip, array $data, int $status, array $errors = []): JsonResponse
     {
-        $wasLocked = $trip->getId() !== null && $this->lockService->isTripLocked($trip);
+        $mayChange = $trip->getId() === null || $this->lockService->mayChange($trip);
+        $before = $this->closedAmounts->amounts($trip);
 
         $errors += $this->mapper->apply($trip, $data);
         if (\array_key_exists('vehicleId', $data)) {
@@ -359,11 +359,14 @@ class MileageApiController extends AbstractController
         if ($errors !== []) {
             return $this->json(['errors' => $errors], Response::HTTP_BAD_REQUEST);
         }
-        if ($wasLocked || $this->lockService->isTripLocked($trip)) {
-            $this->assertNotLocked($trip);
+        // Moving a trip out of a closed month is a change of that month, too.
+        if (!$mayChange) {
+            throw $this->createAccessDeniedException('This month of the logbook is closed.');
         }
+        $this->assertNotLocked($trip);
 
         $this->tripService->prepare($trip);
+        $this->assertAmountsMayChange($this->closedAmounts->mayChange($trip, $before));
         $this->tripRepository->save($trip);
 
         return $this->json($this->mapper->toArray($trip), $status);
@@ -519,14 +522,21 @@ class MileageApiController extends AbstractController
 
     private function assertCanEdit(?User $user): void
     {
-        if ($user === $this->getUser() ? !$this->isGranted('edit_own_mileage') : !$this->isGranted('edit_other_mileage')) {
+        if (!$this->canEditTripsOf($user)) {
             throw $this->createAccessDeniedException();
+        }
+    }
+
+    private function assertAmountsMayChange(bool $allowed): void
+    {
+        if (!$allowed) {
+            throw $this->createAccessDeniedException('This changes amounts of a closed month of the logbook.');
         }
     }
 
     private function assertNotLocked(Trip $trip): void
     {
-        if ($this->lockService->isTripLocked($trip) && !$this->isGranted('edit_locked_mileage')) {
+        if (!$this->lockService->mayChange($trip)) {
             throw $this->createAccessDeniedException('This month of the logbook is closed.');
         }
     }

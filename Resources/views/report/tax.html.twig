@@ -20,12 +20,18 @@
 {%- endmacro %}
 
 {% block stylesheets %}{{ parent() }}{% if not print %}{% include '@Mileage/_assets.html.twig' with {part: 'css'} %}{% endif %}{% endblock %}
-{% block javascripts %}{{ parent() }}{% if not print %}{% include '@Mileage/_assets.html.twig' with {part: 'js'} %}{% endif %}{% endblock %}
+{% block head %}{{ parent() }}{% if comparison is not null %}{{ encore_entry_script_tags('chart') }}{% endif %}{% endblock %}
+{% block javascripts %}{{ parent() }}{% if not print %}{% include '@Mileage/_assets.html.twig' with {part: 'js'} %}{% endif %}{% if comparison is not null %}{% include '@Mileage/report/_comparison_script.html.twig' %}{% endif %}{% endblock %}
 
 {% block print_title %}{{ 'mileage.menu.tax'|trans }} · {{ year }}{% endblock %}
 
 {% block page_intro %}
     {{ kit.context_line([target_user.displayName, profile.label|trans, 'mileage.tax.trip_count'|trans({'%count%': trip_count})]) }}
+    {{ parent() }}
+{% endblock %}
+
+{% block page_content_start %}
+    {% if not print %}{{ kit.result_callouts() }}{% endif %}
     {{ parent() }}
 {% endblock %}
 
@@ -41,14 +47,35 @@
 {% block main %}
     {% set c = summary.commute %}
     {% set meals = summary.meals %}
+    {% set family_tile = summary.family.trips > 0 ? [{label: 'mileage.tax.family.title'|trans, value: summary.family.amount|money('EUR')}] : [] %}
     {{ kit.kpi_bar([
         {label: (p ~ 'commute')|trans, value: c.amount|money('EUR'), hint: 'mileage.tax.commute_days_count'|trans({'%count%': c.days})},
+    ]|merge(family_tile)|merge([
         {label: (p ~ 'business')|trans, value: summary.business_total|money('EUR')},
         {label: 'mileage.meal.title'|trans, value: meals.amount|money('EUR')},
         {label: (p ~ 'total')|trans, value: summary.total|money('EUR'), highlight: true},
-    ]) }}
+    ])) }}
 
     {{ alert({type: 'warning', description: 'mileage.tax.disclaimer'|trans, icon: 'warning', dismissible: false, important: false}) }}
+
+    {% if summary.corrections|length > 0 or summary.corrections_open %}
+        <div class="card mb-3" id="mileage-corrections">
+            {{ _self.section('mileage.tax.corrections.title'|trans, summary.corrections|length > 0 ? 'mileage.tax.corrections.hint'|trans : '') }}
+            <div class="table-responsive">
+                <table class="table card-table table-vcenter mb-0">
+                    <tbody>
+                        {% for key, amount in summary.corrections %}
+                            <tr><td>{{ ('mileage.tax.corrections.' ~ key)|trans }}</td><td class="text-end kpu-num">{{ (-amount)|money('EUR') }}</td></tr>
+                        {% endfor %}
+                        {% if summary.corrections_open %}
+                            <tr><td colspan="2">{{ 'mileage.tax.corrections.open'|trans }}</td></tr>
+                        {% endif %}
+                        {% if summary.corrections|length > 0 %}<tr class="fw-bold"><td>{{ 'mileage.tax.corrections.sum'|trans }}</td><td class="text-end kpu-num">{{ summary.corrections|reduce((sum, amount) => sum - amount, 0)|money('EUR') }}</td></tr>{% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
 
     {% if findings|length > 0 %}
         <div class="card mb-3">
@@ -70,6 +97,8 @@
             </div>
         </div>
     {% endif %}
+
+    {% if comparison is not null %}{% include '@Mileage/report/_comparison.html.twig' %}{% endif %}
 
     <div class="card mb-3">
         {{ _self.section((p ~ 'commute')|trans, (p ~ 'commute_hint')|trans) }}
@@ -97,11 +126,45 @@
                         </td>
                         <td class="text-end kpu-num">{{ c.amount_other_capped|money('EUR') }}</td>
                     </tr>
-                    <tr class="fw-bold"><td>{{ 'mileage.tax.commute_total'|trans }}</td><td class="text-end kpu-num">{{ c.amount|money('EUR') }}</td></tr>
+                    <tr class="fw-bold">
+                        <td>
+                            {{ 'mileage.tax.commute_total'|trans }}
+                            {% if c.other > 0 %}<div class="small fw-normal text-body-secondary">{{ 'mileage.tax.family.other'|trans }}: {{ c.other|amount }}</div>{% endif %}
+                            {% if c.one_percent > 0 %}<div class="small fw-normal text-body-secondary">{{ 'mileage.tax.se.commute_netted'|trans }}: {{ c.one_percent|money('EUR') }}</div>{% endif %}
+                        </td>
+                        <td class="text-end kpu-num">{{ c.amount|money('EUR') }}</td>
+                    </tr>
                 </tbody>
             </table>
         </div>
     </div>
+
+    {% set family = summary.family %}
+    {% if family.trips > 0 %}
+        <div class="card mb-3">
+            {{ _self.section('mileage.tax.family.title'|trans, (p ~ 'family_hint')|trans) }}
+            <div class="table-responsive">
+                <table class="table card-table table-vcenter mb-0">
+                    <tbody>
+                        <tr>
+                            <td>
+                                {{ 'mileage.tax.family.weeks'|trans }}
+                                {% if not family.proven %}<div class="small text-body-secondary">{{ 'mileage.tax.family.not_proven'|trans }}</div>{% endif %}
+                                {% if family.extra|length > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.extra'|trans }}: {{ family.extra|map(d => _self.day(d))|join(', ') }}</div>{% endif %}
+                                {% if family.business_asset > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.business_asset'|trans }}: {{ family.business_asset|amount }}</div>{% endif %}
+                                {% if family.other > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.other'|trans }}: {{ family.other|amount }}</div>{% endif %}
+                                {% if family.provided > 0 %}<div class="small text-body-secondary">{{ 'mileage.tax.family.provided'|trans }}: {{ family.provided|amount }}</div>{% endif %}
+                            </td>
+                            <td class="text-end kpu-num">{{ family.weeks|amount }}</td>
+                        </tr>
+                        <tr><td>{{ 'mileage.tax.commute_km'|trans }}</td><td class="text-end kpu-num">{{ mileage.km(family.km, 0) }}</td></tr>
+                        <tr class="fw-bold"><td>{{ 'mileage.tax.family.total'|trans }}</td><td class="text-end kpu-num">{{ family.amount|money('EUR') }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer small text-body-secondary">{{ 'mileage.tax.family.footer'|trans }}</div>
+        </div>
+    {% endif %}
 
     <div class="card mb-3">
         {{ _self.section((p ~ 'business')|trans, (p ~ 'business_hint')|trans) }}
@@ -151,6 +214,7 @@
                 {{ 'mileage.meal.partial_days'|trans({'%count%': meals.partial_days, '%rate%': summary.rates.mealPartial|money('EUR')}) }} ·
                 {{ 'mileage.meal.full_days'|trans({'%count%': meals.full_days, '%rate%': summary.rates.mealFull|money('EUR')}) }}
                 {% if meals.excluded_days > 0 %} · {{ 'mileage.meal.excluded_days'|trans({'%count%': meals.excluded_days}) }}{% endif %}
+                {% if meals.cut > 0 %} · {{ 'mileage.meal.provided.cut'|trans({'%amount%': meals.cut|money('EUR')}) }}{% endif %}
                 — <strong>{{ meals.amount|money('EUR') }}</strong>
             </p>
             {% if meals.missing_times > 0 %}
@@ -168,11 +232,19 @@
                 </ul>
             {% endif %}
             {% if meals.days|length > 0 %}
+                {% set editable = print ? [] : meal_days %}
+                {% if editable|length > 0 %}
+                    <form method="post" id="mileage-meals-form" action="{{ path('mileage_tax_meals', {year: year, user: user_param, profile: profile.value}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('mileage_tax_meals') }}">
+                        <input type="hidden" name="days" value="{{ editable|join(',') }}">
+                    </form>
+                {% endif %}
                 <details {% if print %}open{% endif %}>
                     <summary>{{ 'mileage.meal.details'|trans }}</summary>
+                    {% if editable|length > 0 %}<p class="text-body-secondary small mt-2 mb-0">{{ 'mileage.meal.provided.hint'|trans }}</p>{% endif %}
                     <div class="table-responsive">
-                        <table class="table table-sm mt-2 mb-0">
-                            <thead><tr><th>{{ 'mileage.trip.date'|trans }}</th><th>{{ 'mileage.meal.kind'|trans }}</th><th class="text-end d-none d-sm-table-cell">{{ 'mileage.commute.hours'|trans }}</th><th class="d-none d-md-table-cell">{{ 'mileage.trip.destination'|trans }}</th><th class="text-end">{{ 'mileage.meal.amount'|trans }}</th></tr></thead>
+                        <table id="mileage-meals" class="table table-sm mt-2 mb-0">
+                            <thead><tr><th>{{ 'mileage.trip.date'|trans }}</th><th>{{ 'mileage.meal.kind'|trans }}</th><th class="text-end d-none d-sm-table-cell">{{ 'mileage.commute.hours'|trans }}</th><th class="d-none d-md-table-cell">{{ 'mileage.trip.destination'|trans }}</th>{% if not self_employed %}<th>{{ 'mileage.meal.provided'|trans }}</th>{% endif %}<th class="text-end">{{ 'mileage.meal.amount'|trans }}</th></tr></thead>
                             <tbody>
                                 {% for d in meals.days %}
                                     <tr class="{{ d.three_month ? 'text-body-secondary' : '' }}">
@@ -180,12 +252,22 @@
                                         <td>{{ ('mileage.meal.kind.' ~ d.kind)|trans }}{% if d.three_month %} ({{ 'mileage.meal.three_month'|trans }}){% endif %}{% if d.overnight %}<div class="text-body-secondary small">{{ ('mileage.meal.overnight.' ~ d.overnight)|trans }}</div>{% endif %}</td>
                                         <td class="text-end d-none d-sm-table-cell kpu-num">{{ d.kind == 'absence' ? (d.hours * 3600)|round|duration : '' }}</td>
                                         <td class="d-none d-md-table-cell">{{ d.destination }}</td>
+                                        {% if not self_employed %}<td>
+                                            {% if d.date in editable %}
+                                                {% for meal in meal_types %}
+                                                    <label class="form-check form-check-inline mb-0"><input type="checkbox" class="form-check-input" form="mileage-meals-form" name="meals[{{ d.date }}][]" value="{{ meal.value }}"{% if meal in d.meals %} checked{% endif %}> {{ meal.label|trans }}</label>
+                                                {% endfor %}
+                                            {% else %}
+                                                {{ d.meals|map(meal => meal.label|trans)|join(', ') }}
+                                            {% endif %}
+                                        </td>{% endif %}
                                         <td class="text-end kpu-num">{{ d.amount|money('EUR') }}</td>
                                     </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
+                    {% if editable|length > 0 %}<button type="submit" form="mileage-meals-form" class="btn btn-primary mt-2">{{ 'mileage.meal.provided.save'|trans }}</button>{% endif %}
                 </details>
             {% endif %}
         </div>
@@ -206,7 +288,7 @@
                                 <td class="text-end d-none d-md-table-cell text-nowrap kpu-num">{{ mileage.km(u.km.private, 0) }}</td>
                                 <td class="text-end d-none d-lg-table-cell kpu-num">{{ 'mileage.logbook.share'|trans({'%share%': u.private_share|round(2)|amount}) }}</td>
                                 <td class="text-end kpu-num">{{ u.one_percent is not null ? u.one_percent|money('EUR') : '–' }}</td>
-                                <td class="text-end d-none d-sm-table-cell kpu-num">{{ u.commute_addition is not null ? u.commute_addition|money('EUR') : '–' }}</td>
+                                <td class="text-end d-none d-sm-table-cell kpu-num">{{ u.commute_addition is not null ? u.commute_addition|money('EUR') : '–' }}{% if u.family_addition is not null %}<div class="small text-body-secondary">{{ 'mileage.trip.purpose.family'|trans }}: {{ u.family_addition|money('EUR') }}</div>{% endif %}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

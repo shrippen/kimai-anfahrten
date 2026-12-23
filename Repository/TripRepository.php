@@ -6,6 +6,7 @@ use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\Persistence\ManagerRegistry;
+use KimaiPlugin\MileageBundle\Entity\Place;
 use KimaiPlugin\MileageBundle\Entity\Rental;
 use KimaiPlugin\MileageBundle\Entity\Trip;
 use KimaiPlugin\MileageBundle\Entity\Vehicle;
@@ -77,11 +78,58 @@ class TripRepository extends ServiceEntityRepository
     }
 
     /**
+     * Trips that start or end at the place, the oldest first.
+     *
+     * @return list<Trip>
+     */
+    public function findByPlace(Place $place): array
+    {
+        return $this->createQueryBuilder('t')
+            ->andWhere('t.startPlace = :place OR t.endPlace = :place')
+            ->setParameter('place', $place)
+            ->orderBy('t.date', 'ASC')
+            ->addOrderBy('t.departureAt', 'ASC')
+            ->addOrderBy('t.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * Trips to a destination of one of these names, in the database's sense of equal (without regard to case).
+     *
+     * @param list<string> $names
+     * @return Trip[]
+     */
+    public function findByDestination(User $user, array $names): array
+    {
+        return $this->findBy(['user' => $user, 'destination' => $names]);
+    }
+
+    /**
      * @return Trip[]
      */
     public function findByRental(Rental $rental): array
     {
         return $this->findBy(['rental' => $rental], ['date' => 'ASC', 'departureAt' => 'ASC']);
+    }
+
+    /**
+     * All trips of the rentals these trips have, also those outside the period in question: they share the costs.
+     *
+     * @param Trip[] $trips
+     * @return Trip[]
+     */
+    public function findSharingRental(array $trips): array
+    {
+        $rentals = [];
+        foreach ($trips as $trip) {
+            $rental = $trip->getRental();
+            if ($rental !== null) {
+                $rentals[(int) $rental->getId()] = $rental;
+            }
+        }
+
+        return $rentals === [] ? [] : $this->findBy(['rental' => array_values($rentals)]);
     }
 
     /**
