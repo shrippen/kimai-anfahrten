@@ -2196,7 +2196,7 @@
       </trans-unit>
       <trans-unit id="m551" resname="mileage.place.no_home_before">
         <source>mileage.place.no_home_before</source>
-        <target>No other place is your home before "Valid from". Nights here before that day count as a journey. Create the former home, too, or set "Valid from" to the day since which you live here.</target>
+        <target>No other place is your home before "Valid from". Nights here before that day count as a journey or are listed under "To review". Create the former home, too, or set "Valid from" to the day since which you live here.</target>
       </trans-unit>
       <trans-unit id="m552" resname="mileage.meal.review.moved">
         <source>mileage.meal.review.moved</source>
@@ -2204,7 +2204,7 @@
       </trans-unit>
       <trans-unit id="m553" resname="mileage.place.as_other">
         <source>mileage.place.as_other</source>
-        <target>{0}No place got another type.|{1}A home or workplace was created as "Other", because it would count for closed months. Nights there count as a journey until you enter the type and "Valid from".|]1,Inf[%count% homes or workplaces were created as "Other", because they would count for closed months. Nights there count as a journey until you enter the type and "Valid from".</target>
+        <target>{0}No place got another type.|{1}A home or workplace was created as "Other", because it would count for closed months. Nights there count as a journey or are listed under "To review" until you enter the type and "Valid from".|]1,Inf[%count% homes or workplaces were created as "Other", because they would count for closed months. Nights there count as a journey or are listed under "To review" until you enter the type and "Valid from".</target>
       </trans-unit>
     </body>
   </file>

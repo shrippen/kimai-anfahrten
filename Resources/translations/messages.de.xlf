@@ -2196,7 +2196,7 @@
       </trans-unit>
       <trans-unit id="m551" resname="mileage.place.no_home_before">
         <source>mileage.place.no_home_before</source>
-        <target>Vor „Gilt ab“ gilt kein anderer Ort als Zuhause. Nächte hier vor diesem Tag zählen als Reise. Lege auch das frühere Zuhause an, oder setze „Gilt ab“ auf den Tag, seit dem du hier wohnst.</target>
+        <target>Vor „Gilt ab“ gilt kein anderer Ort als Zuhause. Nächte hier vor diesem Tag zählen als Reise oder stehen unter „Zu prüfen“. Lege auch das frühere Zuhause an, oder setze „Gilt ab“ auf den Tag, seit dem du hier wohnst.</target>
       </trans-unit>
       <trans-unit id="m552" resname="mileage.meal.review.moved">
         <source>mileage.meal.review.moved</source>
@@ -2204,7 +2204,7 @@
       </trans-unit>
       <trans-unit id="m553" resname="mileage.place.as_other">
         <source>mileage.place.as_other</source>
-        <target>{0}Kein Ort hat eine andere Art bekommen.|{1}Ein Zuhause oder eine Arbeitsstätte wurde als „Sonstiger Ort“ angelegt, sonst würde es für abgeschlossene Monate gelten. Nächte dort zählen als Reise, bis du Art und „Gilt ab“ einträgst.|]1,Inf[%count% Orte vom Typ Zuhause oder Arbeit wurden als „Sonstiger Ort“ angelegt, sonst würden sie für abgeschlossene Monate gelten. Nächte dort zählen als Reise, bis du Art und „Gilt ab“ einträgst.</target>
+        <target>{0}Kein Ort hat eine andere Art bekommen.|{1}Ein Zuhause oder eine Arbeitsstätte wurde als „Sonstiger Ort“ angelegt, sonst würde es für abgeschlossene Monate gelten. Nächte dort zählen als Reise oder stehen unter „Zu prüfen“, bis du Art und „Gilt ab“ einträgst.|]1,Inf[%count% Orte vom Typ Zuhause oder Arbeit wurden als „Sonstiger Ort“ angelegt, sonst würden sie für abgeschlossene Monate gelten. Nächte dort zählen als Reise oder stehen unter „Zu prüfen“, bis du Art und „Gilt ab“ einträgst.</target>
       </trans-unit>
     </body>
   </file>

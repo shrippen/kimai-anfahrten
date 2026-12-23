@@ -258,8 +258,8 @@ class PlaceController extends AbstractController
         }
 
         $changed = $this->closedAmounts->changedFields($place, $before);
-        if (array_diff($changed, ['validFrom', 'validTo']) === []) {
-            $form->get($changed[0])->addError(new FormError($this->translator->trans('mileage.place.valid_locked')));
+        if ($changed === ['validTo']) {
+            $form->get('validTo')->addError(new FormError($this->translator->trans('mileage.place.valid_locked')));
 
             return;
         }
