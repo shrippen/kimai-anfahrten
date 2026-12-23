@@ -24,6 +24,6 @@ Was weder README noch `ARCHITECTURE.md` sagen. Offene Arbeit: Issues auf Gitea.
 ## Oberfläche
 
 - Keine eigene Tab-Leiste: Unterseiten sind Kinder des Menüs „Fahrten“, Querverweise sind Seitenaktionen.
-- Der Fahrt-Editor bleibt eine Seite (Karte, Belege, Messung); der Rest öffnet im Modal.
+- Der Fahrt-Editor bleibt eine Seite (Karte, Belege, Messung), ebenso „Arbeitswege erzeugen“ und „CSV-Import“; Fahrzeug, Ort, Mietwagen, „Fahrten erkennen“ und „Ablehnen“ öffnen im Modal.
 - Zeitraum ohne „Woche“: Steuer und Fahrtenbuch rechnen jährlich, die Genehmigung monatlich.
 - Monatsstatus: `open` Offen, `locked` Gesperrt, `requested` Beantragt, `approved` Genehmigt, `rejected` Abgelehnt.
