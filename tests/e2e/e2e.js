@@ -251,7 +251,7 @@ async function updateHint(browser) {
   check(requests === 1 && (await hint.innerText()).includes('99.0.0'), 'admin sees the new version');
   await page.screenshot({ path: SHOTS + '/update-hint.png' });
   await page.goto(BASE + '/de/admin/system-config/');
-  const setting = page.locator('form', { hasText: 'Nach Updates suchen' });
+  const setting = page.locator('form', { has: page.locator('input[value="mileage.update_check"]') }); // HolidayBundle has the same label
   await setting.getByLabel('Nach Updates suchen').uncheck();
   await Promise.all([page.waitForNavigation(), setting.locator('[type=submit]').first().click()]);
   await forget();
