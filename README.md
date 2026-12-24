@@ -16,7 +16,7 @@ werden jeweils steuerlich passend behandelt.
 
 Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unter Zeiterfassung).
 
-![Fahrten](docs/fahrten.png)
+![Fahrten](docs/shots/trips-de-default.webp)
 
 ## Funktionen
 
@@ -49,9 +49,9 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
   außerhalb aller Orte endet (Radius einstellbar, Standard 200 m); die nächste Fahrt, die darin beginnt, startet an
   diesem Ort. Die Adresse kommt vom Geocoder der Dawarich-Instanz (`/api/v1/places/nearby`), sonst vom optional
   eingestellten Nominatim/Photon, und wird am Ort gespeichert. Im Ort-Dialog lässt sich eine **Adresse suchen**
-  (oder die des gewählten Kimai-Kunden) statt Koordinaten einzutippen; der Text geht an dieselbe Quelle. Nächtlicher Abgleich per Cronjob
+  (oder die des gewählten Kimai-Kunden) statt Koordinaten einzutippen; der Text geht an dieselbe Quelle.
 
-![Erkannte Fahrten](docs/erkannte-fahrten.png)
+![Erkannte Fahrten](docs/shots/suggestions-de-default.webp)
 
 **Fahrzeuge & Fahrtenbuch**
 - Fahrzeuge mit Kennzeichen, Halter, Nutzungszeitraum, km-Stand, Betriebsvermögen, 1-%-Regel/Fahrtenbuchmethode
@@ -67,11 +67,11 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
   Mietvorgangs ändert, der einen abgeschlossenen Monat berührt, oder ihn löscht. Ein Fahrzeug aus abgeschlossenen Monaten lässt sich nicht löschen, nur
   inaktiv setzen
 
-![Fahrtenbuch](docs/fahrtenbuch.png)
+![Fahrtenbuch](docs/shots/logbook-de-default.webp)
 
 **Steuer**
 - Steuerprofil pro Nutzer: **Selbstständig** (Betriebsausgaben/EÜR) oder **Arbeitnehmer** (Werbungskosten/Anlage N)
-- Entfernungspauschale mit den **Sätzen des jeweiligen Jahres** (bis 2025: 0,30 € bzw. 0,38 € ab km 21; ab 2026:
+- Entfernungspauschale mit den **Sätzen des jeweiligen Jahres** (2022–2025: 0,30 € bzw. 0,38 € ab km 21; ab 2026:
   0,38 € ab km 1), einmal pro Tag, 4.500-€-Deckel ohne PKW, höhere ÖPNV-Kosten.
   Nicht für „Sonstiges“ ohne eingetragenes Fahrzeug (z. B. Flüge) und nicht noch einmal für Fahrzeuge mit 1-%-Regel
 - **Geändert seit Version 0.11.0**: Ergab ein Jahr damals zu viel oder zu wenig, zeigt der Bericht oben, wie viel und warum
@@ -108,13 +108,13 @@ Das Plugin hat einen eigenen Bereich **Fahrten** in der Seitenleiste (direkt unt
 - Jahresbericht im Browser und als **PDF**
 - **Kundenübersicht**: Dienstreisen je Kunde mit km und Kosten, zum Übertragen in eine Rechnung (z. B. Invoice Ninja)
 
-![Steuerbericht](docs/steuerbericht.png)
+![Steuerbericht](docs/shots/tax-de-default.webp)
 
 **Team**
 - Optionale **Genehmigung durch die Teamleitung**: Monat einreichen → genehmigen oder mit Begründung ablehnen
 - Teambericht pro Monat; Teamleitungen sehen nur ihre Teammitglieder
 
-![Team-Genehmigung](docs/team-genehmigung.png)
+![Team-Genehmigung](docs/shots/team-de-default.webp)
 
 ## Installation
 
@@ -132,8 +132,8 @@ bin/console kimai:bundle:mileage:install
 Docker (offizielles Image):
 
 ```bash
-docker exec -it CONTAINER /opt/kimai/bin/console kimai:reload -n
-docker exec -it CONTAINER /opt/kimai/bin/console kimai:bundle:mileage:install
+docker exec -it -u www-data CONTAINER /opt/kimai/bin/console kimai:reload -n
+docker exec -it -u www-data CONTAINER /opt/kimai/bin/console kimai:bundle:mileage:install
 ```
 
 Danach unter **System → Rollen** (Abschnitt *Fahrten*) die Rechte prüfen.
@@ -256,6 +256,8 @@ bin/console kimai:bundle:mileage:import fahrten.csv --user=name [--dry-run] [--k
 ```
 
 ## Entwicklung
+
+Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```bash
 composer install
